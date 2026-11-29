@@ -483,16 +483,16 @@ describe("getReportsCsv", () => {
 		expect(fileName).toBe("transactions_breakdown_20261001_to_20261130.csv");
 		expect(body).toBe(
 			[
-				"Category,Oct 2026,Nov 2026,Total",
-				"INCOME,,,",
-				"'=HYPERLINK(1),€500.00,€0.00,€500.00",
-				"TOTAL INCOME,€500.00,€0.00,€500.00",
+				'"Category","Oct 2026","Nov 2026","Total"',
+				'"INCOME","","",""',
+				`"'=HYPERLINK(1)","€500.00","€0.00","€500.00"`,
+				'"TOTAL INCOME","€500.00","€0.00","€500.00"',
 				"",
-				"EXPENSES,,,",
-				"Groceries,€0.00,€29.00,€29.00",
-				"Food,€10.00,€0.00,€10.00",
-				"Uncategorized,€0.00,€3.00,€3.00",
-				"TOTAL EXPENSES,€10.00,€32.00,€42.00",
+				'"EXPENSES","","",""',
+				'"Groceries","€0.00","€29.00","€29.00"',
+				'"Food","€10.00","€0.00","€10.00"',
+				'"Uncategorized","€0.00","€3.00","€3.00"',
+				'"TOTAL EXPENSES","€10.00","€32.00","€42.00"',
 				"",
 			].join("\n"),
 		);
@@ -515,10 +515,10 @@ describe("getReportsCsv", () => {
 		const amount = `"${formatMoney({ amount: toMinorUnits(123_456), currency: "EUR" }, "fr-FR")}"`;
 
 		expect(body.split("\n")).toEqual([
-			"Category,Nov 2026,Total",
-			"EXPENSES,,",
-			`Uncategorized,${amount},${amount}`,
-			`TOTAL EXPENSES,${amount},${amount}`,
+			'"Category","Nov 2026","Total"',
+			'"EXPENSES","",""',
+			`"Uncategorized",${amount},${amount}`,
+			`"TOTAL EXPENSES",${amount},${amount}`,
 			"",
 		]);
 		expect(amount).toContain("1\u202f234,56");

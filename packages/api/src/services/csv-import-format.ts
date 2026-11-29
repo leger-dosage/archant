@@ -24,9 +24,10 @@ export type CsvTable = { headers: string[]; rows: CsvRow[] };
 
 /**
  * The text Archant's export `'`-prefixed so a spreadsheet would not run it as
- * a formula (`textCell` in `services/export.ts`), read back as it was.
+ * a formula (`textCell` in `services/export.ts`), read back as it was: one
+ * apostrophe off, since the export adds one to a text that already had some.
  */
-const unescapeFormula = (cell: string) => (/^'[=+\-@\t\r]/u.test(cell) ? cell.slice(1) : cell);
+const unescapeFormula = (cell: string) => (/^'+[=+\-@\t\r\n]/u.test(cell) ? cell.slice(1) : cell);
 
 /**
  * Sure's `Import.parse_csv_str`: the text trimmed, headers on the first line,
