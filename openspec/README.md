@@ -22,6 +22,8 @@ Use `pnpm exec openspec list` for current status. For work beyond the archived p
 
 ## Completed changes
 
+- [Read Mint amounts and guard CSV cells](changes/archive/2026-11-29-read-mint-amounts-and-guard-csv-cells/proposal.md), from Sure `cd7a0e43c` and `402ae5b62`.
+
 - Story 36.8: [Sign in through OpenID Connect](changes/archive/2026-11-19-sign-in-through-openid-connect/proposal.md).
 
 - 36.4 [Share each account with chosen members, and personal budgets](changes/archive/2026-11-19-share-each-account-with-chosen-members-and-personal-budgets/proposal.md).
