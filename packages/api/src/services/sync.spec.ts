@@ -1016,11 +1016,11 @@ describe("syncConnection", () => {
 		});
 	});
 
-	it("sends the stored address on balances and transactions to an IP-only bank, and never logs it", async () => {
+	it("sends a public stored address on balances and transactions to an IP-only bank, and never logs it", async () => {
 		const requests = mockProvider();
 		const connectionId = await newConnection({
 			requiredPsuHeaders: ["psu-ip-address"],
-			psuIpAddress: "203.0.113.7",
+			psuIpAddress: "81.2.69.142",
 		});
 		await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
 
@@ -1028,17 +1028,23 @@ describe("syncConnection", () => {
 
 		const data = requests.filter(({ path }) => path.startsWith("/accounts/"));
 		expect(data.length).toBeGreaterThan(1);
-		expect(data.every(({ psuIpAddress }) => psuIpAddress === "203.0.113.7")).toBe(true);
+		expect(data.every(({ psuIpAddress }) => psuIpAddress === "81.2.69.142")).toBe(true);
 		expect(
 			requests.filter(({ path }) => path.startsWith("/sessions/")).map((sent) => sent.psuIpAddress),
 		).toEqual([null]);
-		expect(logLines.join("\n")).not.toContain("203.0.113.7");
+		expect(logLines.join("\n")).not.toContain("81.2.69.142");
 	});
 
 	it.each([
-		["requires another header too", ["psu-ip-address", "psu-user-agent"], "203.0.113.7"],
-		["requires none", [], "203.0.113.7"],
+		["requires another header too", ["psu-ip-address", "psu-user-agent"], "81.2.69.142"],
+		["requires none", [], "81.2.69.142"],
 		["has no address stored", ["psu-ip-address"], null],
+		[
+			"requires the address alone, stored as a Tailscale one",
+			["psu-ip-address"],
+			"100.101.102.103",
+		],
+		["requires the address alone, stored as a private IPv6 one", ["psu-ip-address"], "fd00::1"],
 	])("sends no PSU header to a bank that %s", async (_name, requiredPsuHeaders, psuIpAddress) => {
 		const requests = mockProvider();
 		const connectionId = await newConnection({ requiredPsuHeaders, psuIpAddress });

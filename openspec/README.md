@@ -22,6 +22,8 @@ Use `pnpm exec openspec list` for current status. For work beyond the archived p
 
 ## Completed changes
 
+- [Send a PSU address only when it is public](changes/archive/2026-11-29-send-a-psu-address-only-when-public/proposal.md), from Sure's `a12a125ff`.
+
 - Story 36.8: [Sign in through OpenID Connect](changes/archive/2026-11-19-sign-in-through-openid-connect/proposal.md).
 
 - 36.4 [Share each account with chosen members, and personal budgets](changes/archive/2026-11-19-share-each-account-with-chosen-members-and-personal-budgets/proposal.md).
