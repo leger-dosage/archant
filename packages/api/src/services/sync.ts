@@ -31,6 +31,7 @@ import { resolveBankConnector } from "./bank-credentials.ts";
 import { includesPending } from "./bank-settings.ts";
 import { householdLocale } from "./household-locale.ts";
 import { ingest } from "./ledger/ingest.ts";
+import { cleanUpPending } from "./ledger/pending.ts";
 import { runAutomaticRecurring } from "./recurring/pipeline.ts";
 import { runRulesAfterSync } from "./rules.ts";
 
@@ -290,6 +291,24 @@ async function runSync(
 				},
 				"bank account synced",
 			);
+
+			// After the lines only, as Sure skips it when the batch raised; a
+			// failure is logged and the account stays synced, as Sure's rescue.
+			try {
+				const cleaned = await cleanUpPending(deps, item.accountId, connectionId, day);
+
+				if (cleaned.reconciled + cleaned.suggested + cleaned.stale > 0) {
+					deps.logger.info(
+						{ connectionId, accountId: item.accountId, ...cleaned },
+						"bank account pending cleaned up",
+					);
+				}
+			} catch (error) {
+				deps.logger.error(
+					{ connectionId, accountId: item.accountId, code: codeOf(error) },
+					"bank account pending cleanup failed",
+				);
+			}
 		} catch (error) {
 			const code = codeOf(error);
 

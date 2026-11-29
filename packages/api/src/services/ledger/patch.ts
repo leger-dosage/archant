@@ -91,6 +91,7 @@ export const editableColumns = {
 	label: transactions.label,
 	notes: transactions.notes,
 	excluded: transactions.excluded,
+	staleExcluded: transactions.staleExcluded,
 	oneTime: transactions.oneTime,
 	categoryId: transactions.categoryId,
 	merchantId: transactions.merchantId,
@@ -146,7 +147,10 @@ type RowChange = { next: EditableRow; changed: LockableField[] };
  * What `patch` changes on one row. A field changes only where the value
  * differs; a `user` write changes a locked field, any other origin leaves it
  * as it is (AD-10). Shared by the single and the bulk edit, so both lock the
- * same way.
+ * same way. `excluded` written on an entry the stale cleanup excluded is a
+ * change even at the same value, as Sure's `clear_auto_excluded_pending_mark`:
+ * a user excluding it from a page loaded before the sync chose it, and its
+ * booking must not count it again (AD-17).
  */
 export function changeOf(current: EditableRow, patch: TransactionPatch, origin: Origin): RowChange {
 	const locked = new Set(Object.keys(current.lockedFields));
@@ -158,7 +162,10 @@ export function changeOf(current: EditableRow, patch: TransactionPatch, origin: 
 		const value = patch[key];
 		const allowed = origin === "user" || !locked.has(field);
 
-		if (value !== undefined && !sameValue(current[key], value) && allowed) {
+		const differs =
+			!sameValue(current[key], value) || (field === "excluded" && current.staleExcluded);
+
+		if (value !== undefined && differs && allowed) {
 			changed.push(field);
 			Object.assign(next, { [key]: Array.isArray(value) ? [...new Set(value)] : value });
 		}
@@ -190,7 +197,9 @@ export function detailOf(
 	return {
 		...(changed.includes("label") ? { label: next.label } : {}),
 		...(changed.includes("notes") ? { notes: next.notes } : {}),
-		...(changed.includes("excluded") ? { excluded: next.excluded } : {}),
+		// Any write of `excluded` ends the cleanup's mark (AD-17), as Sure's
+		// `clear_auto_excluded_pending_mark`: a booking must not undo this choice.
+		...(changed.includes("excluded") ? { excluded: next.excluded, staleExcluded: false } : {}),
 		...(changed.includes("category")
 			? {
 					categoryId: next.categoryId,

@@ -22,6 +22,8 @@ Use `pnpm exec openspec list` for current status. For work beyond the archived p
 
 ## Completed changes
 
+- [Claim a pending line only when the match is unambiguous](changes/archive/2026-11-29-claim-pending-only-when-unambiguous/proposal.md), Sure's `a748b7927`.
+
 - Story 36.8: [Sign in through OpenID Connect](changes/archive/2026-11-19-sign-in-through-openid-connect/proposal.md).
 
 - 36.4 [Share each account with chosen members, and personal budgets](changes/archive/2026-11-19-share-each-account-with-chosen-members-and-personal-budgets/proposal.md).

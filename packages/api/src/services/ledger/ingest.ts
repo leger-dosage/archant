@@ -597,13 +597,14 @@ async function groupLines(
 		}
 	}
 
+	// An excluded entry is never claimed by amount, as Sure's `where(excluded: false)`:
+	// a stale one the cleanup excluded waits for its own reference (AD-17).
 	const survivors = pendingEntries
-		.filter(({ id }) => !claimed.has(id))
+		.filter(({ id, excluded }) => !claimed.has(id) && !excluded)
 		.map((row): PendingCandidate => ({
 			id: row.id,
 			date: row.date,
 			amount: toMinorUnits(row.amount),
-			createdAt: row.createdAt,
 		}));
 	const unpaired: typeof remaining = [];
 

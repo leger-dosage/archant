@@ -47,6 +47,7 @@ import { createAccount } from "./ledger/accounts.ts";
 import { balanceOn } from "./ledger/balances.ts";
 import { linkBankAccount } from "./ledger/bank-link.ts";
 import { deleteTransaction } from "./ledger/edits.ts";
+import * as pendingLedger from "./ledger/pending.ts";
 import * as recurringService from "./recurring/pipeline.ts";
 import { getNetWorth } from "./reports.ts";
 import * as ruleReader from "./rule-reader.ts";
@@ -186,6 +187,12 @@ async function transactionCount(accountId: string) {
 async function pendingOf(accountId: string) {
 	return temp.db.all<{ date: string; amount: number }>(
 		sql`select e.date, e.amount from entries e join transactions t on t.entry_id = e.id where e.account_id = ${accountId} and t.pending = 1 order by e.date`,
+	);
+}
+
+async function pendingExclusionOf(accountId: string) {
+	return temp.db.all<{ excluded: number; staleExcluded: number }>(
+		sql`select t.excluded, t.stale_excluded as staleExcluded from entries e join transactions t on t.entry_id = e.id where e.account_id = ${accountId} and t.pending = 1 order by e.date`,
 	);
 }
 
@@ -782,11 +789,50 @@ describe("syncConnection", () => {
 		await syncConnection(deps(), connectionId);
 		vi.setSystemTime(NOW + 2 * DAY);
 		await syncConnection(deps(), connectionId);
+		await expect(pendingExclusionOf(accountId)).resolves.toEqual([
+			{ excluded: 0, staleExcluded: 0 },
+		]);
 		vi.setSystemTime(NOW + 9 * DAY);
 		await syncConnection(deps(), connectionId);
 
 		await expect(pendingOf(accountId)).resolves.toEqual([{ date: "2026-09-23", amount: -1200 }]);
 		await expect(transactionCount(accountId)).resolves.toBe(6);
+		// More than 8 days old: excluded and marked, as Sure's stale cleanup since #4215.
+		await expect(pendingExclusionOf(accountId)).resolves.toEqual([
+			{ excluded: 1, staleExcluded: 1 },
+		]);
+	});
+
+	it("cleans up the pending entries of each account read, never of one that failed", async () => {
+		failingOn(FIXTURE_CARD_UID);
+		const cleanUp = vi.spyOn(pendingLedger, "cleanUpPending");
+		const connectionId = await newConnection();
+		const good = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+		await linkedAccount(connectionId, FIXTURE_CARD_UID);
+		const syncDeps = deps();
+
+		await syncConnection(syncDeps, connectionId);
+
+		expect(cleanUp.mock.calls).toEqual([[syncDeps, good.accountId, connectionId, "2026-09-24"]]);
+	});
+
+	it("keeps the account synced when the pending cleanup fails, and logs its code only", async () => {
+		mockProvider();
+		vi.spyOn(pendingLedger, "cleanUpPending").mockRejectedValue(new Error("amount 4290 refused"));
+		const connectionId = await newConnection();
+		const { accountId, bankAccountId } = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+
+		await expect(syncConnection(deps(), connectionId)).resolves.toEqual({
+			lastSyncedAt: NOW,
+			lastError: null,
+		});
+		await expect(transactionCount(accountId)).resolves.toBe(6);
+		await expect(bankAccountSyncedAt(bankAccountId)).resolves.toBe(NOW);
+		const failure = logLines
+			.map((line) => logLine.parse(JSON.parse(line)))
+			.find((line) => line["msg"] === "bank account pending cleanup failed");
+		expect(failure).toMatchObject({ connectionId, accountId, code: "INTERNAL_ERROR" });
+		expect(loggedFigures(logLines)).not.toContain("4290");
 	});
 
 	it("asks only for booked lines and leaves pending ones out once the household turns them off, as Sure", async () => {
