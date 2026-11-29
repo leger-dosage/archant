@@ -128,6 +128,12 @@ export const balanceSchema = z.object({
 	// The day the balance describes, which only chooses among the balances,
 	// as Sure's `select_current_balance`. Unread, the balance still counts.
 	reference_date: z.string().nullable().catch(null),
+	// Dates a balance without `reference_date` when it replaces a stale one,
+	// as Sure's `balance_freshness_date`.
+	last_change_date_time: z.string().nullable().catch(null),
+	// The booking a balance last counts, which settles a type listed twice,
+	// as Sure's `balance_by_last_committed_transaction`.
+	last_committed_transaction: z.string().min(1).nullable().catch(null),
 });
 
 export const balancesResponseSchema = z.object({ balances: z.array(balanceSchema) });

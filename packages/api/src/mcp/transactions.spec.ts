@@ -203,7 +203,7 @@ async function bankLine(accountId: string) {
 				balance: null,
 				rejected: [],
 			},
-			{ connectionId },
+			{ connectionId, pendingTotal: toMinorUnits(0) },
 			{ origin: "sync" },
 		);
 	const [id] = (await resync()).created;
@@ -1312,7 +1312,7 @@ describe("get_transactions sorted and filtered as Sure's", () => {
 				balance: null,
 				rejected: [],
 			},
-			{ connectionId },
+			{ connectionId, pendingTotal: toMinorUnits(0) },
 			{ origin: "sync" },
 		);
 

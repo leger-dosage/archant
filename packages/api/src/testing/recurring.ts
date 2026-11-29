@@ -155,7 +155,12 @@ export async function linkBank(accountId: string): Promise<string> {
 		createdAt: 0,
 		updatedAt: 0,
 	});
-	await linkBankAccount(deps(), accountId, { bankAccountId, balance: null }, { origin: "sync" });
+	await linkBankAccount(
+		deps(),
+		accountId,
+		{ bankAccountId, balance: null, pendingCounted: null },
+		{ origin: "sync" },
+	);
 
 	return connectionId;
 }
@@ -183,7 +188,7 @@ export async function syncRows(
 			balance: null,
 			rejected: [],
 		},
-		{ connectionId },
+		{ connectionId, pendingTotal: toMinorUnits(0) },
 		{ origin: "sync" },
 	);
 

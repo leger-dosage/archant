@@ -1550,7 +1550,7 @@ async function syncOwn(accountId: string, lines: NormalizedTransaction[]) {
 		{ db, timeZone: "Europe/Paris" },
 		accountId,
 		{ transactions: lines, balance: null, rejected: [] },
-		{ connectionId },
+		{ connectionId, pendingTotal: toMinorUnits(0) },
 		{ origin: "sync" },
 	);
 
