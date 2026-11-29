@@ -235,6 +235,19 @@ export function sanitizeNumber(value: string | undefined, format: NumberFormat):
 	return /^-?\d+\.?\d*$/u.test(sanitized) ? sanitized : "";
 }
 
+/**
+ * Sure's `MintImport#with_leading_zero`: `.50` as `0.50`, `-,50` as `-0,50`
+ * in a format whose decimal separator is the comma, since `sanitize_number`
+ * needs a digit before the separator and would read either as no number.
+ */
+export function withLeadingZero(value: string, format: NumberFormat): string {
+	const { separator } = NUMBER_PARTS[format];
+
+	return separator === ""
+		? value
+		: value.trim().replace(new RegExp(`^-?(?=${escape(separator)}\\d)`, "u"), (sign) => `${sign}0`);
+}
+
 /** A sanitised number as `parseDecimalAmount` and `parseQuantity` read it: `12.` is `12`. */
 export const plainDecimal = (sanitized: string) => sanitized.replace(/\.$/u, "");
 

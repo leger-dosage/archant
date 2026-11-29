@@ -3,7 +3,14 @@ import type { CsvRow } from "./csv-import-format.ts";
 import type { Sheet } from "./csv-import-sheet.ts";
 import type { SureIssue } from "./sure-import-preflight.ts";
 
-import { columnOf, csvIssue, csvValue, plainDecimal, sanitizeNumber } from "./csv-import-format.ts";
+import {
+	columnOf,
+	csvIssue,
+	csvValue,
+	plainDecimal,
+	sanitizeNumber,
+	withLeadingZero,
+} from "./csv-import-format.ts";
 import { cellOf, editOf, lineOf, numberOf } from "./csv-import-sheet.ts";
 
 // Sure's `MintImport`, `YnabImport` and `ActualImport` at 00dd977fb: a
@@ -151,8 +158,10 @@ function ynabTerms(sheet: Sheet, row: CsvRow, errors: SureIssue[]): AmountTerm[]
 
 /**
  * What a row's amount sums, before the signage convention: the amount
- * column as written; Mint's negated unless its type reads `credit`, as
- * Sure's `MintImport#signed_csv_amount`; YNAB's from its own columns.
+ * column as written; YNAB's from its own columns; Mint's as a magnitude,
+ * negated unless its type reads `credit`, as Sure's
+ * `MintImport#signed_csv_amount` since `cd7a0e43c`: the type column carries
+ * the direction, so a signed amount in it no longer comes out reversed.
  * `null` with an issue on the row's line when it does not read.
  */
 export function amountTermsOf(sheet: Sheet, row: CsvRow, errors: SureIssue[]): AmountTerm[] | null {
@@ -160,16 +169,23 @@ export function amountTermsOf(sheet: Sheet, row: CsvRow, errors: SureIssue[]): A
 		return ynabTerms(sheet, row, errors);
 	}
 
-	const decimal = numberOf(sheet, row, "amount", errors);
+	if (sheet.type !== "mint") {
+		const decimal = numberOf(sheet, row, "amount", errors);
+
+		return decimal === null ? null : [{ decimal, sign: 1, absolute: false }];
+	}
+
+	const decimal = numberOf(sheet, row, "amount", errors, (raw) =>
+		withLeadingZero(raw, sheet.configuration.numberFormat),
+	);
 
 	if (decimal === null) {
 		return null;
 	}
 
-	const credit =
-		sheet.type !== "mint" || csvValue(sheet.lookup, row.cells, MINT_TYPE_COLUMN) === "credit";
+	const credit = csvValue(sheet.lookup, row.cells, MINT_TYPE_COLUMN) === "credit";
 
-	return [{ decimal, sign: credit ? 1 : -1, absolute: false }];
+	return [{ decimal, sign: credit ? 1 : -1, absolute: true }];
 }
 
 /**
