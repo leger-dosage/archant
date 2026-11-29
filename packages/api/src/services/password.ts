@@ -3,6 +3,7 @@ import type { Auth } from "./auth.ts";
 import { getCurrentAdapter, runWithTransaction } from "@better-auth/core/context";
 
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../schemas/setup.ts";
+import { revokeAssistantGrants } from "./assistant-revocation.ts";
 
 /** Why a reset was refused, as a code the caller turns into its own words. */
 export type PasswordResetProblem =
@@ -30,8 +31,8 @@ export type PasswordDeps = { auth: Pick<Auth, "$context"> };
  * sits behind an admin session a shell does not have, and `setPassword`
  * refuses an account that already has one.
  *
- * Every session of the user is deleted, since whoever needs this has lost
- * control of the old password. Two-factor sign-in is turned off too: the
+ * Every session and every assistant of the user is revoked, since whoever
+ * needs this has lost control of the old password. Two-factor sign-in is turned off too: the
  * server shell is its recovery path, for a lost phone and for a lost
  * `BETTER_AUTH_SECRET` alike, which leaves the stored secret unreadable.
  */
@@ -76,6 +77,7 @@ export async function resetPassword(
 		// credentials, so a concurrent passkey sign-in cannot survive recovery.
 		await adapter.deleteMany({ model: "twoFactor", where: [{ field: "userId", value: userId }] });
 		await context.internalAdapter.deleteUserSessions(userId);
+		await revokeAssistantGrants(context, userId);
 
 		return { userId, twoFactorDisabled: wasEnabled };
 	});

@@ -448,7 +448,7 @@ Once a day is enough, whether from the daily time, the first visit or the cron: 
 
 ## Passwords
 
-Signed in, change the password in « Réglages » › « Sécurité ». That closes the sessions open on other devices.
+Signed in, change the password in « Réglages » › « Sécurité ». That closes the sessions open on other devices and disconnects every assistant you connected: reconnect each one, and it asks for your consent again. The two recoveries below do the same.
 
 ### Recover a password by email
 
@@ -458,7 +458,7 @@ Set `SMTP_ADDRESS` to your mail relay's hostname and `EMAIL_SENDER` to a sender 
 - For a relay using STARTTLS, set `SMTP_TLS_ENABLED=false` and the relay's port, usually 587. Archant requires the TLS upgrade except for an unauthenticated relay on loopback.
 - `SMTP_TLS_SKIP_VERIFY` defaults to `false`. Setting it to `true` disables verification of the relay's TLS certificate.
 
-Set the browser's public origin with `ARCHANT_URL` in Compose or `BETTER_AUTH_URL` on a plain Node host, then restart. The sign-in page shows « Mot de passe oublié ? » when the relay is configured. The link expires after fifteen minutes. Setting a new password closes browser sessions and invalidates earlier links. The member still needs their second factor.
+Set the browser's public origin with `ARCHANT_URL` in Compose or `BETTER_AUTH_URL` on a plain Node host, then restart. The sign-in page shows « Mot de passe oublié ? » when the relay is configured. The link expires after fifteen minutes. Setting a new password closes browser sessions, disconnects assistants and invalidates earlier links. The member still needs their second factor.
 
 ### Recover access from the server
 
@@ -470,7 +470,7 @@ pnpm api reset-password admin@example.com
 docker compose exec -it archant node packages/api/src/cli/reset-password.ts admin@example.com
 ```
 
-The command asks for the new password twice without echoing it, never accepts it as an argument, and closes every session of that user. It also turns two-factor sign-in off, and says so on a second line when it was on: a lost phone with no backup code left is recovered the same way. It needs `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`: from a checkout it reads them from the same `.env` the server does, and in the container they are already set. A terminal is required, hence `-it`.
+The command asks for the new password twice without echoing it, never accepts it as an argument, closes every session of that user and disconnects their assistants. It also turns two-factor sign-in off, and says so on a second line when it was on: a lost phone with no backup code left is recovered the same way. It needs `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`: from a checkout it reads them from the same `.env` the server does, and in the container they are already set. A terminal is required, hence `-it`.
 
 ### Two-factor sign-in
 

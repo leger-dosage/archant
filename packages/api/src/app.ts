@@ -29,6 +29,7 @@ import { withForwardedFor } from "./lib/client-address.ts";
 import {
 	attachmentContentSecurityPolicy,
 	contentSecurityPolicy,
+	PERMISSIONS_POLICY,
 } from "./lib/content-security-policy.ts";
 import { AppError } from "./lib/errors.ts";
 import { mcpHandler } from "./mcp/server.ts";
@@ -415,6 +416,7 @@ export function createApp(defaults: AppDeps) {
 		// third-party site could frame the sign-in page and steer a click, and
 		// `nosniff` stops a browser from running a file under a type it guessed.
 		// `DENY` agrees with the policy's `frame-ancestors 'none'`.
+		// `Permissions-Policy` refuses the device features nothing here uses.
 		// The policy keeps injected text from running script. It goes on JSON
 		// too: a browser ignores it there, and splitting by path buys nothing.
 		.use(
@@ -423,6 +425,7 @@ export function createApp(defaults: AppDeps) {
 				ATTACHMENT_FILE,
 				secureHeaders({
 					contentSecurityPolicy: contentSecurityPolicy(deps.bankApiUrl),
+					permissionsPolicy: PERMISSIONS_POLICY,
 					xFrameOptions: "DENY",
 				}),
 			),
@@ -435,6 +438,7 @@ export function createApp(defaults: AppDeps) {
 			ATTACHMENT_FILE,
 			secureHeaders({
 				contentSecurityPolicy: attachmentContentSecurityPolicy(deps.bankApiUrl),
+				permissionsPolicy: PERMISSIONS_POLICY,
 				xFrameOptions: "DENY",
 			}),
 		)

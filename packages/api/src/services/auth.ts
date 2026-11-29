@@ -36,6 +36,7 @@ import {
 } from "@archant/data/schema/oauth";
 
 import { firstNameSchema } from "../schemas/setup.ts";
+import { assistantTokenSweep, revokeAssistantGrants } from "./assistant-revocation.ts";
 import { emailPasswordReset } from "./email-password-reset.ts";
 import { localLoginPolicy } from "./local-login-policy.ts";
 import { oneTimeTotp } from "./one-time-totp.ts";
@@ -130,7 +131,11 @@ function untyped(plugin: { id: "oauth-provider" }): { id: "oauth-provider" } {
  * of a password-only sign-in before `mcp`'s hook would continue the OAuth
  * flow on it.
  */
-function assistantPlugins(baseURL: string, fetchMetadata: ClientMetadataResourceFetch) {
+function assistantPlugins(
+	db: Database,
+	baseURL: string,
+	fetchMetadata: ClientMetadataResourceFetch,
+) {
 	return [
 		// The key set signs the access tokens. No `set-auth-jwt` header on every
 		// session read: the interface never uses one, and each would cost a
@@ -157,6 +162,7 @@ function assistantPlugins(baseURL: string, fetchMetadata: ClientMetadataResource
 			}),
 		),
 		cimd({ fetchClientMetadataResource: fetchMetadata }),
+		assistantTokenSweep(db),
 	];
 }
 
@@ -283,9 +289,27 @@ export function createAuth({
 			...(emailRecovery ? [emailPasswordReset(baseURL, emailRecovery, logger)] : []),
 			localLoginPolicy(policy),
 			...(oidc ? [openIdProvider(oidc), openIdConnect(db, baseURL, oidc, policy)] : []),
-			...(assistantsAvailable(baseURL) ? assistantPlugins(baseURL, fetchMetadata) : []),
+			...(assistantsAvailable(baseURL) ? assistantPlugins(db, baseURL, fetchMetadata) : []),
 		],
 		databaseHooks: {
+			account: {
+				update: {
+					// `/change-password` writes the password inside its transaction,
+					// for the signed-in user alone; a reset by email or from the
+					// terminal revokes the same grants where it knows the user.
+					before: async (account, ctx) => {
+						if (
+							account.password !== undefined &&
+							ctx?.path === "/change-password" &&
+							ctx.context.session
+						) {
+							await revokeAssistantGrants(ctx.context, ctx.context.session.user.id);
+						}
+
+						return { data: account };
+					},
+				},
+			},
 			user: {
 				update: {
 					// `/update-user` takes any string as a name; the security form's
