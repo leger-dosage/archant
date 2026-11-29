@@ -454,7 +454,12 @@ describe("syncConnection", () => {
 				merchantId: anyId,
 				locks: "{}",
 			},
-			{ label: "Prélèvement", merchant: null, merchantId: null, locks: "{}" },
+			{
+				label: "ECHEANCE ASSURANCE - Prélèvement",
+				merchant: null,
+				merchantId: null,
+				locks: "{}",
+			},
 			{
 				label: "Carrefour Market",
 				merchant: "Carrefour Market",
@@ -614,6 +619,27 @@ describe("syncConnection", () => {
 		await expect(balanceOn(deps(), accountId, "2026-09-25")).resolves.toMatchObject({
 			amount: 123456,
 		});
+	});
+
+	it("finds a line stored under the bank's type alone, adding and renaming nothing, once lines take their payee", async () => {
+		mockProvider();
+		const connectionId = await newConnection();
+		const { accountId } = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+		await syncConnection(deps(), connectionId);
+		// The name an earlier version gave this reference-less line, keyed by its fingerprint alone.
+		await temp.db.run(
+			sql`update transactions set label = 'Prélèvement' where label = 'ECHEANCE ASSURANCE - Prélèvement'`,
+		);
+		vi.setSystemTime(NOW + DAY);
+
+		await syncConnection(deps(), connectionId);
+
+		await expect(transactionCount(accountId)).resolves.toBe(6);
+		await expect(
+			temp.db.all(
+				sql`select t.label from entries e join transactions t on t.entry_id = e.id where e.account_id = ${accountId} and e.date = '2026-09-18'`,
+			),
+		).resolves.toEqual([{ label: "Prélèvement" }]);
 	});
 
 	it("keeps the first day's bank balance as a snapshot when the next day brings another", async () => {

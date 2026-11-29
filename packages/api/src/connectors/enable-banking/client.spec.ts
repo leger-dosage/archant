@@ -1142,10 +1142,16 @@ describe("toTransaction", () => {
 		).toMatchObject({ amount: 1000 });
 	});
 
-	it("names a line from the bank's code, then the first remittance line, then its direction", () => {
+	it("names a line from its payee and the bank's code, the code, the first remittance line, then its direction", () => {
 		const bare = { creditor: null, debtor: { name: "  " } };
 
-		expect(toTransaction(line(bare), SINCE, [])).toMatchObject({ label: "Paiement carte" });
+		expect(toTransaction(line(bare), SINCE, [])).toMatchObject({
+			label: "CB BOULANGERIE - Paiement carte",
+			keyLabel: "Paiement carte",
+		});
+		expect(
+			toTransaction(line({ ...bare, remittance_information: ["20/09"] }), SINCE, []),
+		).toMatchObject({ label: "Paiement carte" });
 		expect(
 			toTransaction(line({ ...bare, bank_transaction_code: { description: 3 } }), SINCE, []),
 		).toMatchObject({ label: "CB BOULANGERIE" });
@@ -1240,7 +1246,11 @@ describe("toTransaction", () => {
 
 		expect(
 			toTransaction(line({ ...bare, debtor: { name: "Employeur" } }), SINCE, []),
-		).toMatchObject({ label: "Paiement carte", keyLabel: "Paiement carte", merchant: null });
+		).toMatchObject({
+			label: "CB BOULANGERIE - Paiement carte",
+			keyLabel: "Paiement carte",
+			merchant: null,
+		});
 		expect(
 			toTransaction(
 				line({
@@ -1361,7 +1371,13 @@ describe("fetchStatement", () => {
 				externalId: "20260923-0003",
 				pending: true,
 			},
-			{ label: "Prélèvement", amount: -6000, date: "2026-09-18", externalId: null, pending: false },
+			{
+				label: "ECHEANCE ASSURANCE - Prélèvement",
+				amount: -6000,
+				date: "2026-09-18",
+				externalId: null,
+				pending: false,
+			},
 			{
 				label: "NETFLIX.COM",
 				amount: -999,
@@ -1896,19 +1912,53 @@ describe("a refused period", () => {
 });
 
 describe("a line listed twice", () => {
-	it("keeps one copy of lines alike in every field but their reference", async () => {
+	it("keeps booked lines alike in every field but their reference apart, as Sure's #4566", async () => {
 		pages({
 			transactions: [
 				line({ entry_reference: "ref-1" }),
 				line({ entry_reference: "ref-2" }),
 				line({ entry_reference: "ref-3", transaction_id: "tx-3" }),
+				line({ entry_reference: "ref-4", transaction_id: "tx-3" }),
 			],
 			continuation_key: null,
 		});
 
 		const statement = await connector.fetchStatement(FIXTURE_CHECKING_UID, SINCE, TODAY, [], true);
 
-		expect(statement.transactions.map(({ externalId }) => externalId)).toEqual(["ref-1", "ref-3"]);
+		expect(statement.transactions.map(({ externalId }) => externalId)).toEqual([
+			"ref-1",
+			"ref-2",
+			"ref-3",
+			"ref-4",
+		]);
+	});
+
+	it("keeps one copy of a reference listed twice", () => {
+		expect(withoutRepeats([line(), line(), line({ entry_reference: "ref-2" })])).toEqual(
+			new Set([0, 2]),
+		);
+	});
+
+	it("drops pending and reference-less copies of a referenced booked line, wherever they stand", () => {
+		expect(
+			withoutRepeats([
+				line({ entry_reference: "pending", status: "PDNG" }),
+				line({ entry_reference: null }),
+				line({ entry_reference: "ref-1" }),
+				line({ entry_reference: "ref-2" }),
+				line({ entry_reference: null, status: "PDNG" }),
+			]),
+		).toEqual(new Set([2, 3]));
+	});
+
+	it("still collapses lines alike with no reference at all", () => {
+		expect(
+			withoutRepeats([
+				line({ entry_reference: null, status: "PDNG" }),
+				line({ entry_reference: null }),
+				line({ entry_reference: null }),
+			]),
+		).toEqual(new Set([1]));
 	});
 
 	it("keeps the booked copy of a line also listed as pending", async () => {
@@ -1946,7 +1996,6 @@ describe("a line listed twice", () => {
 		];
 
 		expect(withoutRepeats(variants).size).toBe(variants.length);
-		expect(withoutRepeats([line(), line({ entry_reference: "other" })])).toEqual(new Set([0]));
 	});
 
 	it("leaves unreadable, cancelled and informational lines to the mapping", () => {
