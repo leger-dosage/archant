@@ -679,7 +679,9 @@ describe("GET /api/recurring/bills", () => {
 				later: [{ dueOn: "2026-10-05" }],
 				inactive: [],
 				next: [{ dueOn: "2026-10-05" }],
-				totals: { remaining: 57_129, overdue: 57_129, dueSoon: 57_129, paid: 0 },
+				// An overdue bill is no bill due this week, as Sure's #4562.
+				totals: { remaining: 57_129, overdue: 57_129, dueSoon: 0, paid: 0 },
+				dueSoonUntil: "2026-09-27",
 				leftOut: [],
 				review: [
 					{

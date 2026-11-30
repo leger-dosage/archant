@@ -2769,7 +2769,7 @@
 			"title": "This month in numbers",
 			"remaining": "Remaining this month",
 			"overdue": "Overdue",
-			"dueSoon": "Due within 7 days",
+			"dueSoon": "Due within 7 days, until {{date}}",
 			"paid": "Paid this month"
 		},
 		"next": {
@@ -2886,7 +2886,7 @@
 			"description": "Every tracked bill and income, with what they cost per month. Open one to see its payments and its price changes.",
 			"search": "Search bills",
 			"status": "Status",
-			"anyStatus": "All statuses",
+			"currentBills": "Current bills",
 			"statuses": {
 				"overdue": "Overdue",
 				"due": "Due soon",
@@ -2915,6 +2915,7 @@
 			"perMonth": "{{amount}}/month",
 			"noMatch": "No results",
 			"noMatchDescription": "Try removing a filter or changing the search.",
+			"endedHidden": "Ended bills are hidden.",
 			"rollup": "Subscriptions",
 			"monthly": "Per month",
 			"annual": "Per year",
@@ -2995,6 +2996,13 @@
 			"confirm": "Add bill",
 			"dismiss": "Not a bill",
 			"added": "Bill added to your recurring transactions",
+			"dismissed": "Dismissed. It won't be suggested again."
+		},
+		"suggestedIncome": {
+			"title": "Possible new income",
+			"confirm": "Add income",
+			"dismiss": "Not income",
+			"added": "Income added to your recurring transactions",
 			"dismissed": "Dismissed. It won't be suggested again."
 		},
 		"actions": "Actions for {{name}}",

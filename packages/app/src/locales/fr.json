@@ -2769,7 +2769,7 @@
 			"title": "Ce mois-ci en chiffres",
 			"remaining": "Restant ce mois-ci",
 			"overdue": "En retard",
-			"dueSoon": "À payer sous 7 jours",
+			"dueSoon": "À payer sous 7 jours, jusqu'au {{date}}",
 			"paid": "Payé ce mois-ci"
 		},
 		"next": {
@@ -2886,7 +2886,7 @@
 			"description": "Chaque facture et chaque revenu suivis, avec ce qu'ils coûtent par mois. Ouvrez-en un pour voir ses paiements et ses changements de prix.",
 			"search": "Rechercher une facture",
 			"status": "Statut",
-			"anyStatus": "Tous les statuts",
+			"currentBills": "Factures en cours",
 			"statuses": {
 				"overdue": "En retard",
 				"due": "Bientôt due",
@@ -2915,6 +2915,7 @@
 			"perMonth": "{{amount}}/mois",
 			"noMatch": "Aucun résultat",
 			"noMatchDescription": "Essayez de retirer un filtre ou de modifier la recherche.",
+			"endedHidden": "Les factures terminées sont masquées.",
 			"rollup": "Abonnements",
 			"monthly": "Par mois",
 			"annual": "Par an",
@@ -2996,6 +2997,13 @@
 			"dismiss": "Ce n'est pas une facture",
 			"added": "Facture ajoutée à vos récurrences",
 			"dismissed": "Écartée. Elle ne sera plus proposée."
+		},
+		"suggestedIncome": {
+			"title": "Nouveaux revenus possibles",
+			"confirm": "Ajouter le revenu",
+			"dismiss": "Ce n'est pas un revenu",
+			"added": "Revenu ajouté à vos récurrences",
+			"dismissed": "Écarté. Il ne sera plus proposé."
 		},
 		"actions": "Actions pour {{name}}",
 		"edit": "Modifier",

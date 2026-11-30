@@ -603,7 +603,7 @@ test("« Toutes les factures » lists every bill with its type, frequency, month
 	await expect.poll(() => names(page)).toEqual([paused]);
 	await pick(page, "Statut", "Payée");
 	await expect(page.getByRole("heading", { name: "Aucun résultat" })).toBeVisible();
-	await pick(page, "Statut", "Tous les statuts");
+	await pick(page, "Statut", "Factures en cours");
 
 	await pick(page, "Type", "Revenu");
 	await expect(page).toHaveURL(/type=income/u);
