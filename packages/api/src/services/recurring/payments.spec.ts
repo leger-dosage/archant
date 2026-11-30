@@ -81,7 +81,8 @@ describe("confirmPayment", () => {
 			id: payment.id,
 			occurrenceId: (await august(series.id)).id,
 			entryId: late,
-			amount: 57_129,
+			// Within 7.5 % and the occurrence's only payment: what was paid, not the estimate.
+			amount: 57_136,
 			state: "confirmed",
 			source: "user_confirmed",
 			paidOn: "2026-08-10",
@@ -141,7 +142,7 @@ describe("rejectPayment", () => {
 });
 
 describe("addPayment with a transaction", () => {
-	it("pays the occurrence with what it still needs, then learns the label and the gap", async () => {
+	it("records the whole transaction once the gap it teaches covers it, and learns the label", async () => {
 		const accountId = await openAccount();
 		const series = await declareBill(deps(), {
 			kind: "bill",
@@ -158,7 +159,7 @@ describe("addPayment with a transaction", () => {
 
 		await expect(addPayment(deps(), occurrence.id, { entryId: paid })).resolves.toMatchObject({
 			entryId: paid,
-			amount: 10_000,
+			amount: 10_800,
 			state: "confirmed",
 			source: "user_confirmed",
 			paidOn: "2026-08-09",
@@ -185,11 +186,76 @@ describe("addPayment with a transaction", () => {
 			{ date: "2026-08-09", amount: -13_000, label: "EAU" },
 		]);
 
-		await addPayment(deps(), (await august(series.id)).id, { entryId: paid });
-
+		// Past any band: bounded by what the occurrence needs.
+		await expect(
+			addPayment(deps(), (await august(series.id)).id, { entryId: paid }),
+		).resolves.toMatchObject({ amount: 10_000 });
 		await expect(seriesRow(series.id)).resolves.toEqual({
 			nameAliases: [],
 			learnedTolerance: null,
+		});
+	});
+
+	it("records a bill paid above its estimate at what was paid, as Sure's #4709", async () => {
+		const accountId = await openAccount();
+		const series = await declareBill(deps(), {
+			kind: "bill",
+			name: "Électricité",
+			amount: "40,00",
+			accountId,
+			firstDueOn: "2026-08-05",
+			frequency: { preset: "monthly" },
+		});
+		const [august5 = "", september5 = ""] = await addRows(accountId, [
+			{ date: "2026-08-05", amount: -4680, label: "Électricité" },
+			{ date: "2026-08-07", amount: -4590, label: "Électricité" },
+		]);
+		const [august5th, september5th] = await occurrencesOf(series.id);
+
+		// 17 % above: capped, then the band it teaches covers it.
+		await expect(addPayment(deps(), august5th!.id, { entryId: august5 })).resolves.toMatchObject({
+			amount: 4680,
+		});
+		await expect(seriesRow(series.id)).resolves.toMatchObject({ learnedTolerance: 170 });
+		// Inside the learned band from the start, and that band closes the occurrence.
+		await expect(
+			addPayment(deps(), september5th!.id, { entryId: september5 }),
+		).resolves.toMatchObject({ amount: 4590 });
+		expect((await occurrencesOf(series.id)).slice(0, 2)).toMatchObject([
+			{ status: "paid", expectedAmount: 4000 },
+			{ status: "paid", expectedAmount: 4000 },
+		]);
+	});
+
+	it("keeps an amount the owner typed, though the band covers the whole transaction", async () => {
+		const accountId = await openAccount();
+		const series = await declareMortgage(accountId);
+		const [paid = ""] = await addRows(accountId, [{ date: "2026-08-05", amount: -57_136 }]);
+
+		await expect(
+			addPayment(deps(), (await august(series.id)).id, { entryId: paid, amount: "571,29" }),
+		).resolves.toMatchObject({ amount: 57_129 });
+	});
+
+	it("bounds a payment the occurrence or the transaction already shares", async () => {
+		const accountId = await openAccount();
+		const series = await declareMortgage(accountId);
+		const [first = "", second = ""] = await addRows(accountId, [
+			{ date: "2026-08-05", amount: -57_136 },
+			{ date: "2026-08-06", amount: -57_136 },
+		]);
+		const [august5, september, october] = await occurrencesOf(series.id);
+
+		// The occurrence has a payment already: what it still needs.
+		await addPayment(deps(), august5!.id, { amount: "100,00", paidOn: "2026-08-04" });
+		await expect(addPayment(deps(), august5!.id, { entryId: first })).resolves.toMatchObject({
+			amount: 47_129,
+		});
+		// The transaction pays another occurrence already: what the occurrence needs,
+		// though 571,31 € are left of it.
+		await addPayment(deps(), september!.id, { entryId: second, amount: "0,05" });
+		await expect(addPayment(deps(), october!.id, { entryId: second })).resolves.toMatchObject({
+			amount: 57_129,
 		});
 	});
 
@@ -253,6 +319,36 @@ describe("addPayment with a transaction", () => {
 			code: "VALIDATION_ERROR",
 			fields: [{ path: "entryId", code: "already_attached" }],
 		});
+	});
+});
+
+describe("a transaction that paid an ended bill", () => {
+	it("pays the bill that replaces it, as Sure's #3592, while an active bill keeps its share", async () => {
+		const accountId = await openAccount();
+		const ended = await declareMortgage(accountId);
+		const replacement = await declareMortgage(accountId, { amount: "571,36" });
+		const [paid = ""] = await addRows(accountId, [{ date: "2026-08-05", amount: -57_136 }]);
+		await addPayment(deps(), (await august(ended.id)).id, { entryId: paid });
+		const occurrence = await august(replacement.id);
+
+		await expect(paymentCandidates(deps(), occurrence.id)).resolves.toEqual([]);
+		await expect(
+			codeOf(addPayment(deps(), occurrence.id, { entryId: paid })),
+		).resolves.toMatchObject({ code: "PAYMENT_EXCEEDS_TRANSACTION" });
+
+		// A detected bill the owner deletes is ended, its payments kept.
+		await temp.db
+			.update(recurringTransactions)
+			.set({ status: "ended" })
+			.where(eq(recurringTransactions.id, ended.id));
+
+		await expect(paymentCandidates(deps(), occurrence.id)).resolves.toMatchObject([
+			{ entryId: paid },
+		]);
+		await expect(addPayment(deps(), occurrence.id, { entryId: paid })).resolves.toMatchObject({
+			amount: 57_136,
+		});
+		await expect(august(replacement.id)).resolves.toMatchObject({ status: "paid" });
 	});
 });
 
@@ -342,7 +438,7 @@ describe("a deleted transaction", () => {
 		await deleteTransaction(deps(), late, { origin: "user" });
 
 		await expect(payments()).resolves.toEqual([
-			expect.objectContaining({ id: payment.id, entryId: null, amount: 57_129 }),
+			expect.objectContaining({ id: payment.id, entryId: null, amount: 57_136 }),
 		]);
 		await expect(august(series.id)).resolves.toMatchObject({ status: "paid" });
 	});

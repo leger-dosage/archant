@@ -11,10 +11,9 @@ import type { MatchSignals } from "@archant/data/schema/recurring-occurrences";
 import { addDays, daysBetween, maxDate } from "../dates.ts";
 import { normalizeLabel } from "../normalize-label.ts";
 import {
-	AMOUNT_TOLERANCE,
-	MAX_LEARNED_TOLERANCE,
 	derivedState,
 	effectiveDueOn,
+	effectiveTolerance,
 	resolvedExpected,
 	roundHalfUp,
 } from "./occurrences.ts";
@@ -192,18 +191,15 @@ function identityOf(series: MatchSeries): { identity: number; signals: MatchSign
 
 /**
  * Sure's `amount_score`: 3000 for the exact amount, else 2500 down to 1500 at
- * the band's edge, the band being the larger of 7.5 % and the learned
- * tolerance, never past 25 %; `null` outside it.
+ * the band's edge, the band being the series' `effectiveTolerance`; `null`
+ * outside it.
  */
 function amountScore(series: MatchSeries, expected: MinorUnits, actual: MinorUnits): number | null {
 	if (actual === expected) {
 		return EXACT_AMOUNT_SCORE;
 	}
 
-	const tolerance = Math.min(
-		Math.max(AMOUNT_TOLERANCE, series.learnedTolerance ?? 0),
-		MAX_LEARNED_TOLERANCE,
-	);
+	const tolerance = effectiveTolerance(series.learnedTolerance);
 	const distance = Math.abs(actual - expected);
 	// `band = expected × tolerance / 1000`, kept as a fraction.
 	const band = Math.abs(expected) * tolerance;
