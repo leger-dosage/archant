@@ -33,6 +33,7 @@ import {
 import { AppError } from "./lib/errors.ts";
 import { mcpHandler } from "./mcp/server.ts";
 import { accountsRoutes } from "./routes/accounts.ts";
+import { apiTokensRoutes } from "./routes/api-tokens.ts";
 import { assistantsRoutes } from "./routes/assistants.ts";
 import { attachmentsRoutes } from "./routes/attachments.ts";
 import { bankConnectionsRoutes } from "./routes/bank-connections.ts";
@@ -48,7 +49,7 @@ import { importsRoutes } from "./routes/imports.ts";
 import { invitationsRoutes } from "./routes/invitations.ts";
 import { membersRoutes } from "./routes/members.ts";
 import { merchantsRoutes } from "./routes/merchants.ts";
-import { requireSession } from "./routes/middleware/auth.ts";
+import { authenticateBearerBeforeCsrf, requireSession } from "./routes/middleware/auth.ts";
 import { dailyPrices } from "./routes/middleware/daily-prices.ts";
 import { dailyRecurring } from "./routes/middleware/daily-recurring.ts";
 import { dailySync } from "./routes/middleware/daily-sync.ts";
@@ -70,6 +71,7 @@ import { tradesRoutes } from "./routes/trades.ts";
 import { transactionsRoutes } from "./routes/transactions.ts";
 import { transfersRoutes } from "./routes/transfers.ts";
 import { versionRoutes } from "./routes/version.ts";
+import { resolveApiTokenOwner } from "./services/api-tokens.ts";
 import { assistantsAvailable } from "./services/auth.ts";
 import {
 	DEVICE_COOKIE,
@@ -138,6 +140,30 @@ export type AppDeps = ServiceDeps &
  * checked once its token is.
  */
 const MAX_BODY_BYTES = 64 * 1024;
+
+/** A validated machine credential may skip browser CSRF state, not same-origin checks. */
+function browserCsrf(deps: AppDeps) {
+	const protect = csrf({ origin: new URL(deps.trustedOrigin).origin });
+
+	return createMiddleware<SessionEnv>(async (c, next) => {
+		if (c.get("authType") === "api-key") {
+			if (
+				["POST", "PUT", "PATCH", "DELETE"].includes(c.req.method) &&
+				c.req.header("origin") === "null"
+			) {
+				throw new AppError(
+					"ORIGIN_MISMATCH",
+					"This server is configured for another address. Set ARCHANT_URL to the address in the address bar, then restart.",
+				);
+			}
+
+			await next();
+			return;
+		}
+
+		await protect(c, next);
+	});
+}
 
 /** Where an attachment's bytes are served, under a policy of their own. */
 const ATTACHMENT_FILE = "/api/transactions/:id/attachments/:attachmentId";
@@ -275,6 +301,7 @@ function deviceCookie(deps: AppDeps) {
  */
 function createApi(deps: AppDeps) {
 	return new Hono()
+		.route("/api-tokens", apiTokensRoutes(deps))
 		.route("/accounts", accountsRoutes(deps))
 		.route("/transactions", transactionsRoutes(deps))
 		.route("/transactions/:id/attachments", attachmentsRoutes(deps))
@@ -384,6 +411,7 @@ export function createApp(defaults: AppDeps) {
 			return requestZone.getStore() ?? defaults.timeZone;
 		},
 	};
+	const apiTokenOwner = (userId: string) => resolveApiTokenOwner(deps, userId);
 	const inHouseholdTimeZone = createMiddleware(async (_c, next) => {
 		const timeZone = await householdTimeZone(deps.db, defaults.timeZone);
 		await requestZone.run(timeZone, next);
@@ -455,9 +483,10 @@ export function createApp(defaults: AppDeps) {
 				bodyLimit({ maxSize: MAX_BODY_BYTES, onError: tooLarge }),
 			),
 		)
-		// Before `csrf()` and Better Auth, so a browser on another address than
-		// `BETTER_AUTH_URL` gets one code that says what to fix, setup included.
+		// Before CSRF and authentication, so writes from another address are
+		// refused even when a caller presents a machine credential.
 		.use("/api/*", sameOrigin(deps))
+		.use("/api/*", authenticateBearerBeforeCsrf(deps.auth, apiTokenOwner))
 		// A form post needs no preflight, so a foreign page could submit an
 		// upload with the session cookie attached. JSON requests are left to the
 		// browser's CORS preflight, which this API never answers.
@@ -471,7 +500,7 @@ export function createApp(defaults: AppDeps) {
 			// token. `/api/mcp` takes a bearer token and has its own origin check.
 			except(
 				["/api/sync", "/api/mcp", "/api/auth/oauth2/token", "/api/auth/oauth2/revoke"],
-				csrf({ origin: new URL(deps.trustedOrigin).origin }),
+				browserCsrf(deps),
 			),
 		)
 		.on("POST", "/api/auth/sign-in/email", signInCeiling(deps))
@@ -514,7 +543,7 @@ export function createApp(defaults: AppDeps) {
 		// then the token check and the tools.
 		.use("/api/mcp", sameOrigin(deps, { strict: true }))
 		.all("/api/mcp", async (c) => (mcp === null ? notFound(c) : mcp(c.req.raw)))
-		.use("/api/*", requireSession(deps.auth))
+		.use("/api/*", requireSession(deps.auth, { resolveApiTokenOwner: apiTokenOwner }))
 		// Before the day's sync and every route: a guest's write is refused
 		// before anything reads it, and their reads still start the sync.
 		.use("/api/*", guestReadOnly())

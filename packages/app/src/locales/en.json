@@ -30,6 +30,7 @@
 		"pageTitle": "{{page}} · {{app}}"
 	},
 	"common": {
+		"loading": "Loading…",
 		"close": "Close",
 		"retry": "Try again",
 		"cancel": "Cancel",
@@ -3558,6 +3559,7 @@
 			"data": "Data",
 			"members": "Members",
 			"investments": "Investments",
+			"apiAccess": "API access",
 			"security": "Security"
 		},
 		"version": "Version {{version}}",
@@ -3585,8 +3587,40 @@
 				"description": "Add, edit, pause and track each bill from that page.",
 				"action": "Open all bills"
 			}
+		},
+		"apiTokens": {
+			"title": "API access",
+			"description": "Create a Bearer token for a trusted connector. Every token has full administrator access and stays valid until revoked or its owner loses the administrator role.",
+			"guide": "Read the API token guide",
+			"authority": "Full administrator access",
+			"name": "Connector name",
+			"namePlaceholder": "Bank importer",
+			"create": "Create token",
+			"list": "API tokens",
+			"created": "The token was created.",
+			"createdAt": "created {{date}}",
+			"lastUsedAt": "last used {{date}}",
+			"neverUsed": "never used",
+			"revoke": "Revoke",
+			"revokeNamed": "Revoke token {{name}}",
+			"revoked": "Token {{name}} was revoked.",
+			"empty": {
+				"title": "No API tokens",
+				"description": "Create a separate token for each connector so you can revoke one without interrupting the others."
+			},
+			"secretDialog": {
+				"title": "Copy your token",
+				"description": "This secret will not be shown again. Copy it now and store it securely. It grants full administrator access to the household.",
+				"copy": "Copy token",
+				"close": "I copied the token"
+			},
+			"revokeDialog": {
+				"title": "Revoke {{name}}?",
+				"description": "Future requests from this connector will be refused. Other tokens and your sessions will remain active."
+			}
 		}
 	},
+
 	"assistants": {
 		"title": "AI assistants",
 		"description": "Let Claude Code, VS Code or Cursor read your accounts and, if you allow it, categorize your transactions. Each assistant connects with your consent and disconnects in one click.",

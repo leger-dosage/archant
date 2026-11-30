@@ -34,6 +34,7 @@ import { Route as AuthedGoalsIndexRouteImport } from './routes/_authed.goals.ind
 import { Route as AuthedGoalsGoalIdRouteImport } from './routes/_authed.goals.$goalId'
 import { Route as AuthedReportsPrintRouteImport } from './routes/_authed.reports_.print'
 import { Route as AuthedSettingsIndexRouteImport } from './routes/_authed.settings.index'
+import { Route as AuthedSettingsApiAccessRouteImport } from './routes/_authed.settings.api-access'
 import { Route as AuthedSettingsAssistantsRouteImport } from './routes/_authed.settings.assistants'
 import { Route as AuthedSettingsBanksRouteImport } from './routes/_authed.settings.banks'
 import { Route as AuthedSettingsCategoriesRouteImport } from './routes/_authed.settings.categories'
@@ -178,6 +179,11 @@ const AuthedSettingsIndexRoute = AuthedSettingsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthedSettingsRoute,
 } as any)
+const AuthedSettingsApiAccessRoute = AuthedSettingsApiAccessRouteImport.update({
+  id: '/api-access',
+  path: '/api-access',
+  getParentRoute: () => AuthedSettingsRoute,
+} as any)
 const AuthedSettingsAssistantsRoute =
   AuthedSettingsAssistantsRouteImport.update({
     id: '/assistants',
@@ -305,6 +311,7 @@ export interface FileRoutesByFullPath {
   '/budgets/$month': typeof AuthedBudgetsMonthRoute
   '/goals/$goalId': typeof AuthedGoalsGoalIdRoute
   '/reports/print': typeof AuthedReportsPrintRoute
+  '/settings/api-access': typeof AuthedSettingsApiAccessRoute
   '/settings/assistants': typeof AuthedSettingsAssistantsRoute
   '/settings/banks': typeof AuthedSettingsBanksRoute
   '/settings/categories': typeof AuthedSettingsCategoriesRoute
@@ -349,6 +356,7 @@ export interface FileRoutesByTo {
   '/budgets/$month': typeof AuthedBudgetsMonthRoute
   '/goals/$goalId': typeof AuthedGoalsGoalIdRoute
   '/reports/print': typeof AuthedReportsPrintRoute
+  '/settings/api-access': typeof AuthedSettingsApiAccessRoute
   '/settings/assistants': typeof AuthedSettingsAssistantsRoute
   '/settings/banks': typeof AuthedSettingsBanksRoute
   '/settings/categories': typeof AuthedSettingsCategoriesRoute
@@ -396,6 +404,7 @@ export interface FileRoutesById {
   '/_authed/budgets/$month': typeof AuthedBudgetsMonthRoute
   '/_authed/goals/$goalId': typeof AuthedGoalsGoalIdRoute
   '/_authed/reports_/print': typeof AuthedReportsPrintRoute
+  '/_authed/settings/api-access': typeof AuthedSettingsApiAccessRoute
   '/_authed/settings/assistants': typeof AuthedSettingsAssistantsRoute
   '/_authed/settings/banks': typeof AuthedSettingsBanksRoute
   '/_authed/settings/categories': typeof AuthedSettingsCategoriesRoute
@@ -443,6 +452,7 @@ export interface FileRouteTypes {
     | '/budgets/$month'
     | '/goals/$goalId'
     | '/reports/print'
+    | '/settings/api-access'
     | '/settings/assistants'
     | '/settings/banks'
     | '/settings/categories'
@@ -487,6 +497,7 @@ export interface FileRouteTypes {
     | '/budgets/$month'
     | '/goals/$goalId'
     | '/reports/print'
+    | '/settings/api-access'
     | '/settings/assistants'
     | '/settings/banks'
     | '/settings/categories'
@@ -533,6 +544,7 @@ export interface FileRouteTypes {
     | '/_authed/budgets/$month'
     | '/_authed/goals/$goalId'
     | '/_authed/reports_/print'
+    | '/_authed/settings/api-access'
     | '/_authed/settings/assistants'
     | '/_authed/settings/banks'
     | '/_authed/settings/categories'
@@ -745,6 +757,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedSettingsIndexRouteImport
       parentRoute: typeof AuthedSettingsRoute
     }
+    '/_authed/settings/api-access': {
+      id: '/_authed/settings/api-access'
+      path: '/api-access'
+      fullPath: '/settings/api-access'
+      preLoaderRoute: typeof AuthedSettingsApiAccessRouteImport
+      parentRoute: typeof AuthedSettingsRoute
+    }
     '/_authed/settings/assistants': {
       id: '/_authed/settings/assistants'
       path: '/assistants'
@@ -894,6 +913,7 @@ const AuthedBillsRouteWithChildren = AuthedBillsRoute._addFileChildren(
 )
 
 interface AuthedSettingsRouteChildren {
+  AuthedSettingsApiAccessRoute: typeof AuthedSettingsApiAccessRoute
   AuthedSettingsAssistantsRoute: typeof AuthedSettingsAssistantsRoute
   AuthedSettingsBanksRoute: typeof AuthedSettingsBanksRoute
   AuthedSettingsCategoriesRoute: typeof AuthedSettingsCategoriesRoute
@@ -914,6 +934,7 @@ interface AuthedSettingsRouteChildren {
 }
 
 const AuthedSettingsRouteChildren: AuthedSettingsRouteChildren = {
+  AuthedSettingsApiAccessRoute: AuthedSettingsApiAccessRoute,
   AuthedSettingsAssistantsRoute: AuthedSettingsAssistantsRoute,
   AuthedSettingsBanksRoute: AuthedSettingsBanksRoute,
   AuthedSettingsCategoriesRoute: AuthedSettingsCategoriesRoute,

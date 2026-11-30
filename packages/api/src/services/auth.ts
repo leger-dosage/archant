@@ -3,6 +3,7 @@ import type { SendPasswordReset } from "./email-password-reset.ts";
 import type { OpenIdConnectConfig } from "./openid-provider.ts";
 import type { ClientMetadataResourceFetch } from "@better-auth/oauth-provider";
 
+import { apiKey } from "@better-auth/api-key";
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { mcp } from "@better-auth/mcp";
@@ -14,6 +15,7 @@ import { randomBytes } from "node:crypto";
 
 import type { Database } from "@archant/data/client";
 import {
+	apiKeys,
 	authAccounts,
 	passkeys,
 	rateLimits,
@@ -169,6 +171,17 @@ const OAUTH_CLIENT_PATHS = ["/oauth2/create-client", "/oauth2/update-client"];
 
 const PASSWORD_RESET_PATHS = ["/request-password-reset", "/reset-password"];
 
+// The plugin's HTTP manager accepts any session; Archant's routes enforce the administrator-only contract.
+const API_KEY_PATHS = [
+	"/api-key/create",
+	"/api-key/delete",
+	"/api-key/delete-all-expired-api-keys",
+	"/api-key/get",
+	"/api-key/list",
+	"/api-key/update",
+	"/api-key/verify",
+];
+
 /**
  * The admin plugin supplies the `role` field and the server-side `createUser`
  * setup uses; its HTTP endpoints would let the signed-in admin create a
@@ -200,6 +213,7 @@ const ADMIN_PATHS = [
  */
 export const AUTH_SCHEMA = {
 	users,
+	apikeys: apiKeys,
 	sessions,
 	auth_accountss: authAccounts,
 	verifications,
@@ -263,6 +277,18 @@ export function createAuth({
 		// No public sign-up: setup creates the administrator.
 		emailAndPassword: { enabled: true, disableSignUp: true },
 		plugins: [
+			// Connectors need durable full-authority keys, not the plugin's session hook or its default 10-requests/day quota.
+			apiKey({
+				defaultKeyLength: 64,
+				defaultPrefix: "archant_",
+				disableKeyHashing: false,
+				enableSessionForAPIKeys: false,
+				keyExpiration: { defaultExpiresIn: null, disableCustomExpiresTime: true },
+				maximumNameLength: 80,
+				rateLimit: { enabled: false },
+				requireName: true,
+				startingCharactersConfig: { shouldStore: false },
+			}),
 			// A user created without a role reads and writes nothing more than a
 			// guest: every creation names its role, and a forgotten one fails
 			// closed (AD-21).
@@ -311,6 +337,7 @@ export function createAuth({
 			},
 		},
 		disabledPaths: [
+			...API_KEY_PATHS,
 			...ADMIN_PATHS,
 			...OAUTH_CLIENT_PATHS,
 			...(emailRecovery ? [] : PASSWORD_RESET_PATHS),

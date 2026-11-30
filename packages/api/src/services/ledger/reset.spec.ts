@@ -5,7 +5,7 @@ import { toMicros } from "@archant/data/micros";
 import { toMinorUnits } from "@archant/data/money";
 import { accounts } from "@archant/data/schema/accounts";
 import { assistantCalls } from "@archant/data/schema/assistant-calls";
-import { sessions, users } from "@archant/data/schema/auth";
+import { apiKeys, sessions, users } from "@archant/data/schema/auth";
 import { bankAccounts } from "@archant/data/schema/bank-accounts";
 import { bankConnections } from "@archant/data/schema/bank-connections";
 import { entries } from "@archant/data/schema/entries";
@@ -89,6 +89,7 @@ const RESET = [
 /** What it keeps: the users and their sign-in, the instance's settings, goals and the global securities. */
 const KEPT = [
 	"budget_shares",
+	"apikeys",
 	"__drizzle_migrations",
 	"assistant_calls",
 	"auth_accounts",
@@ -271,6 +272,14 @@ async function household({ syncStartedAt = null }: { syncStartedAt?: number | nu
 		name: "Dominique",
 		email: `${userId}@example.test`,
 		role: "admin",
+		createdAt: new Date(now),
+		updatedAt: new Date(now),
+	});
+	await temp.db.insert(apiKeys).values({
+		id: crypto.randomUUID(),
+		referenceId: userId,
+		key: `hashed-api-key-${userId}`,
+		name: "Bank connector",
 		createdAt: new Date(now),
 		updatedAt: new Date(now),
 	});

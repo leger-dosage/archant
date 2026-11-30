@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import type { Database } from "@archant/data/client";
 import { toMinorUnits } from "@archant/data/money";
+import { apiKeys } from "@archant/data/schema/auth";
 
 import { createLogger } from "../lib/logger.ts";
 import {
@@ -2526,7 +2527,16 @@ describe("exportArchive", () => {
 		await db.run(
 			sql`insert into settings (key, value, updated_at) values ('enable_banking_private_key', 'encrypted-private-key', 0)`,
 		);
+		await db.insert(apiKeys).values({
+			id: "api-token-row-fixture",
+			referenceId: "admin-user-fixture",
+			key: "api-token-hash-fixture",
+			name: "Bank connector",
+		});
 		const secrets = [
+			...(await db.all<{ value: string }>(sql`select id as value from apikeys`)),
+			...(await db.all<{ value: string }>(sql`select key as value from apikeys`)),
+
 			...(await db.all<{ value: string }>(sql`select token as value from sessions`)),
 			...(await db.all<{ value: string }>(sql`select key as value from entry_keys`)),
 			...(await db.all<{ value: string }>(

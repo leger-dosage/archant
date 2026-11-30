@@ -367,7 +367,7 @@ Archant asks each bank for 180 days of consent, or less when the bank allows les
 
 ## Connecting an assistant
 
-An AI assistant on your own machine can read Archant through MCP, the Model Context Protocol, at `/api/mcp`. It signs in as you, with your password and your second factor, and acts only with what you allow on the consent page. There is no API key to create or paste.
+An AI assistant on your own machine can read Archant through MCP, the Model Context Protocol, at `/api/mcp`. It signs in as you, with your password and your second factor, and acts only with what you allow on the consent page. MCP uses OAuth and needs no API key. A separate full-authority Bearer token is available for trusted custom connectors; see [API access tokens](#api-access-tokens).
 
 Assistants need `ARCHANT_URL` on HTTPS, or on `localhost` for development. On plain HTTP elsewhere the server starts without them: `/api/mcp` answers `404`, and « Réglages » › « Assistants IA » says HTTPS is required. [hosting.md](hosting.md#4-serve-archant-over-https) gets a certificate with Tailscale.
 
@@ -418,6 +418,24 @@ An assistant granted read only that calls a write tool gets a `403` with `WWW-Au
 The page lists each connected assistant with its access, the date you allowed it and its last call. « Déconnecter » takes effect at the assistant's next call: its access token is refused before its ten minutes are up, and its refresh token is deleted.
 
 Claude Desktop, claude.ai and ChatGPT reach an MCP server from their vendor's cloud, not from your machine, so they cannot reach an instance on a private network and are not supported. Do not open Archant to the internet for them.
+
+## API access tokens
+
+For a trusted custom connector that calls the household REST API, create a named token in « Settings » › « API access » at `/settings/api-access`. Archant displays the secret once; copy it directly into the connector's secret manager. It cannot be recovered later. Create a separate token for each connector so one can be revoked without interrupting the others.
+
+Every token has the **full authority of an administrator**. It has no per-token scopes, account allowlist or expiry, and applies the same current role and account permissions as that administrator. Protect it like an administrator password: use HTTPS, do not put it in a URL, browser storage, source code, shell history, logs or an exported archive. The API stores only the plugin's hash, never the plaintext. Do not put this client credential in Archant's server environment; configure it only in the client that sends requests.
+
+Send it only to ordinary household API routes, in the `Authorization` header:
+
+```bash
+curl --fail-with-body \
+  --header "Authorization: Bearer $ARCHANT_API_TOKEN" \
+  https://archant.example.org/api/accounts
+```
+
+The token does not sign in to Better Auth, initial setup, health checks, scheduled bank sync or MCP. MCP clients should use the OAuth consent flow in [Connecting an assistant](#connecting-an-assistant). A malformed, unknown or revoked Bearer credential is refused even if the request also has a browser session cookie. CLI Bearer writes need no browser CSRF state, but a supplied foreign Origin is still refused.
+
+The administrator-only management API is `POST /api/api-tokens` with `{"name":"Bank importer"}`, `GET /api/api-tokens` for metadata and `DELETE /api/api-tokens/<id>` to revoke. Management requires an administrator's Better Auth session; a token cannot create, list or revoke tokens. « Révoquer » at `/settings/api-access` immediately refuses subsequent requests using that key. Demoting or removing its owner also revokes every key, and a later promotion does not restore them.
 
 ## Scheduled synchronisation
 

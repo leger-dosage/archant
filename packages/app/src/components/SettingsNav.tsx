@@ -9,6 +9,7 @@ import {
 	ChevronLeftIcon,
 	DatabaseIcon,
 	DownloadIcon,
+	KeyRoundIcon,
 	RepeatIcon,
 	ShapesIcon,
 	ShieldCheckIcon,
@@ -42,6 +43,12 @@ export const SETTINGS_SECTIONS = [
 		adminOnly: true,
 		label: "settings.sections.assistants",
 		icon: BotIcon,
+	},
+	{
+		to: "/settings/api-access",
+		adminOnly: true,
+		label: "settings.sections.apiAccess",
+		icon: KeyRoundIcon,
 	},
 	// Sure's « Importations », with its icon, beside the export.
 	{ to: "/settings/imports", label: "settings.sections.imports", icon: DownloadIcon },

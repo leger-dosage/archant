@@ -181,4 +181,7 @@ test("a member creates a ledger account and cannot open household administration
 	await expect(settings.getByRole("link", { name: "Transactions récurrentes" })).toBeVisible();
 	await expect(settings.getByRole("link", { name: "Banques", exact: true })).toHaveCount(0);
 	await expect(settings.getByRole("link", { name: "Membres", exact: true })).toHaveCount(0);
+	await expect(settings.getByRole("link", { name: "Accès API", exact: true })).toHaveCount(0);
+	await page.goto("/settings/api-access");
+	await expect(page).toHaveURL(`${WEB_URL}/settings/security`);
 });
