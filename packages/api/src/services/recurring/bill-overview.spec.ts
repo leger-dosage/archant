@@ -11,7 +11,7 @@ import { recurringTransactions } from "@archant/data/schema/recurring-transactio
 import { account, addRows, bill, firstOf, refusal } from "../../testing/bills.ts";
 import { deps, temp, useRecurringDatabase } from "../../testing/recurring.ts";
 import { billsOverview, occurrenceDetail, upcomingRecurring } from "./bill-overview.ts";
-import { declareBill } from "./bills.ts";
+import { declareBill, editBill } from "./bills.ts";
 import { addPayment, editOccurrence, skipOccurrence } from "./payments.ts";
 import { setRecurringStatus } from "./series.ts";
 
@@ -206,6 +206,24 @@ describe("billsOverview", () => {
 		expect(overview.totals.dueSoon).toBe(1000 + 1000 + 3999);
 		expect(overview.dueSoonUntil).toBe("2026-11-03");
 		expect(overview.leftOut).toEqual([{ id: hosting.id, name: "Hébergement" }]);
+	});
+
+	it("counts an overdue cycle once when its due day moves into the next seven days", async () => {
+		vi.setSystemTime(new Date("2026-10-28T10:00:00Z"));
+		const accountId = await account();
+		const late = await declareBill(
+			deps(),
+			bill(accountId, { name: "Électricité", firstDueOn: "2026-10-24" }),
+		);
+
+		await editBill(deps(), late.id, { frequency: { preset: "monthly", dayOfMonth: "30" } });
+		const overview = await billsOverview(deps());
+
+		// The overdue row is October's cycle, so no second October row falls due on the 30th.
+		expect(shown(overview.attention)).toEqual(["Électricité 2026-10-24"]);
+		expect(overview.month).toEqual([]);
+		expect(shown(overview.later)).toEqual(["Électricité 2026-11-30"]);
+		expect(overview.totals).toMatchObject({ remaining: 8420, overdue: 8420, dueSoon: 0 });
 	});
 
 	it("keeps the month's paid ones in place, and counts what a partial one still needs", async () => {

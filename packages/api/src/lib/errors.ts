@@ -210,6 +210,12 @@ export const ERROR_STATUSES = {
 	 * Sure's `over_allocated`. Nothing is written.
 	 */
 	PAYMENT_EXCEEDS_TRANSACTION: 409,
+	/**
+	 * A transaction attached to an occurrence while the other side of its
+	 * split, its parent or one of its lines, already pays a bill: both are the
+	 * same money, as Sure's `split_counterpart_allocated`. Nothing is written.
+	 */
+	SPLIT_COUNTERPART_ALLOCATED: 409,
 	/** A sync of this bank connection is running; its lease frees itself after ten minutes. */
 	SYNC_IN_PROGRESS: 409,
 	/** This bank connection's consent has ended: nothing is read until it is renewed. */

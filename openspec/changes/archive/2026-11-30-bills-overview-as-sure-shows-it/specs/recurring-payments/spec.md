@@ -15,6 +15,11 @@ Archant SHALL list and total the Bills overview's occurrences by their effective
 - **WHEN** open bills of active series fall due from today through six days on, some next month
 - **THEN** « À payer sous 7 jours » sums what remains on each of them, a second occurrence of one bill included, overdue bills left out, and names its last day.
 
+#### Scenario: A due day moved past an overdue occurrence
+
+- **WHEN** an overdue bill's due day moves to a date of the same cycle within the next seven days
+- **THEN** the overdue occurrence stays the cycle's only one, in « Requiert votre attention », and « À payer sous 7 jours » does not count it again.
+
 ### Requirement: Current bills and suggested bills
 
 Archant SHALL keep ended series and income suggestions out of the lists of current bills, as Sure.

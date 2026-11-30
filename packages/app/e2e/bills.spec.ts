@@ -205,7 +205,8 @@ test("a suggested payment reads as Sure's, and « Appliquer » or « Pas cette f
 	const [applied, refused] = bills.map(({ label, name }) =>
 		queue.getByRole("listitem").filter({ hasText: `${label} ressemble à un paiement de ${name}` }),
 	);
-	await expect(applied!).toContainText(euros(57_129));
+	// Within 7.5 % of 571,29 € and alone on its transaction: what was paid, as Sure's #4710.
+	await expect(applied!).toContainText(euros(60_000));
 	await expect(applied!).toContainText(/\d+\s%/u);
 	await expect(
 		applied!.getByRole("list", { name: "Pourquoi cette correspondance" }).getByRole("listitem"),
@@ -784,10 +785,11 @@ test("a bill opens as a drawer with its summary, « Payer », « Aperçu », « 
 	// « Aperçu » starts open, as Sure's.
 	const rules = drawer.getByRole("region", { name: "Comment cette facture est reconnue" });
 	await expect(rules.getByRole("listitem")).toContainText(["Mensuelle", account.name]);
-	// Linked by hand, the 15,99 € payment taught the matcher its label and an 18,5 % tolerance.
+	// Linked by hand, the 15,99 € payment taught the matcher its label and an 18,6 % tolerance,
+	// 18,53 % rounded up so that payment stays inside its own band.
 	await expect(rules).toContainText(`Correspond aussi à ${name} prélèvement`);
 	await expect(rules).toContainText(
-		"Les montants situés à 18,5\u202f% près du montant habituel correspondent à cette facture",
+		"Les montants situés à 18,6\u202f% près du montant habituel correspondent à cette facture",
 	);
 	await expect(drawer.getByText("Moyenne payée")).toBeVisible();
 	await expect(drawer).toContainText(`de ${euros(1599)} à ${euros(1599)}`);
