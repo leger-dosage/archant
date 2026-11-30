@@ -198,6 +198,10 @@ export const queryKeys = {
 		all: ["assistants"] as const,
 		client: (clientId: string) => ["assistants", "client", clientId] as const,
 	},
+	/** Administrator-managed machine credentials; list responses never contain secrets. */
+	apiTokens: {
+		all: ["api-tokens"] as const,
+	},
 	/**
 	 * The pending invitations, one query: inviting or revoking invalidates
 	 * `all`. `preview(token)` is the link's page's, read once, outside it.

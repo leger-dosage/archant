@@ -4,7 +4,7 @@ import type { ServiceDeps } from "./deps.ts";
 import { and, inArray, asc, count, eq, gt, isNull, ne, or } from "drizzle-orm";
 
 import { accounts } from "@archant/data/schema/accounts";
-import { users } from "@archant/data/schema/auth";
+import { apiKeys, users } from "@archant/data/schema/auth";
 import { invitations } from "@archant/data/schema/invitations";
 import { oauthAccessTokens, oauthConsents, oauthRefreshTokens } from "@archant/data/schema/oauth";
 import { accountShares } from "@archant/data/schema/sharing";
@@ -114,6 +114,7 @@ export async function setMemberRole(
 			}
 
 			if (current.role === "admin" && role !== "admin") {
+				await tx.delete(apiKeys).where(eq(apiKeys.referenceId, memberId));
 				await tx
 					.delete(invitations)
 					.where(and(eq(invitations.inviterId, memberId), isNull(invitations.acceptedAt)));
@@ -171,6 +172,7 @@ export async function removeMember(
 				);
 			await tx.update(accounts).set({ ownerId: successor }).where(eq(accounts.ownerId, memberId));
 			await tx.delete(invitations).where(eq(invitations.email, current.email));
+			await tx.delete(apiKeys).where(eq(apiKeys.referenceId, memberId));
 
 			const removed = await tx
 				.delete(users)

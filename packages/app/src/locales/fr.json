@@ -30,6 +30,7 @@
 		"pageTitle": "{{page}} · {{app}}"
 	},
 	"common": {
+		"loading": "Chargement…",
 		"close": "Fermer",
 		"retry": "Réessayer",
 		"cancel": "Annuler",
@@ -3558,6 +3559,7 @@
 			"data": "Données",
 			"members": "Membres",
 			"investments": "Placements",
+			"apiAccess": "Accès API",
 			"security": "Sécurité"
 		},
 		"version": "Version {{version}}",
@@ -3585,8 +3587,40 @@
 				"description": "Déclarez, modifiez, mettez en pause et suivez chaque facture depuis cette page.",
 				"action": "Ouvrir toutes les factures"
 			}
+		},
+		"apiTokens": {
+			"title": "Accès API",
+			"description": "Créez un jeton Bearer pour un connecteur de confiance. Chaque jeton a tous les droits d'administrateur et reste valable jusqu'à sa révocation ou au retrait du rôle.",
+			"guide": "Lire le guide des jetons API",
+			"authority": "Accès complet administrateur",
+			"name": "Nom du connecteur",
+			"namePlaceholder": "Importateur bancaire",
+			"create": "Créer un jeton",
+			"list": "Jetons API",
+			"created": "Le jeton a été créé.",
+			"createdAt": "créé le {{date}}",
+			"lastUsedAt": "utilisé le {{date}}",
+			"neverUsed": "jamais utilisé",
+			"revoke": "Révoquer",
+			"revokeNamed": "Révoquer le jeton {{name}}",
+			"revoked": "Le jeton {{name}} a été révoqué.",
+			"empty": {
+				"title": "Aucun jeton API",
+				"description": "Créez un jeton distinct pour chaque connecteur afin de pouvoir le révoquer sans interrompre les autres."
+			},
+			"secretDialog": {
+				"title": "Copiez votre jeton",
+				"description": "Ce secret ne sera plus affiché. Copiez-le maintenant et stockez-le de manière sûre. Il donne accès au foyer avec tous les droits d'administrateur.",
+				"copy": "Copier le jeton",
+				"close": "J'ai copié le jeton"
+			},
+			"revokeDialog": {
+				"title": "Révoquer {{name}} ?",
+				"description": "Les requêtes suivantes de ce connecteur seront refusées. Les autres jetons et vos sessions resteront actifs."
+			}
 		}
 	},
+
 	"assistants": {
 		"title": "Assistants IA",
 		"description": "Laissez Claude Code, VS Code ou Cursor lire vos comptes et, si vous l'autorisez, classer vos opérations. Chaque assistant se connecte avec votre accord et se déconnecte d'un clic.",

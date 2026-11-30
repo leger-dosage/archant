@@ -55,6 +55,7 @@ const WRITING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 /** The reads only an administrator gets (AD-21). */
 const ADMIN_READS = [
+	"/api/api-tokens",
 	"/api/bank-connections/setup",
 	"/api/bank-connections/settings",
 	"/api/assistants",
@@ -71,6 +72,7 @@ const WRITER_READS = {
 };
 
 const ADMIN_WRITE_GROUPS = [
+	"/api/api-tokens",
 	"/api/bank-connections",
 	"/api/assistants",
 	"/api/invitations",

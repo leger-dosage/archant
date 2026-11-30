@@ -32,8 +32,8 @@ import { isSplitChild } from "./shared.ts";
  * Sure's `Family::FinancialDataReset#delete_financial_data!`, mapped to
  * Archant's tables: every account and what it holds, imports, categories,
  * tags, merchants, rules and their runs, budgets, recurring series and bank
- * connections go; users, sessions, assistants, invitations, settings, goals
- * and the securities with their prices stay, as Sure keeps its users, its
+ * connections go; users, sessions, API keys, assistants, invitations, settings,
+ * goals and the securities with their prices stay, as Sure keeps its users, its
  * goals and its global securities. A goal only loses the accounts backing
  * it, and a user their default account, through their foreign keys.
  *

@@ -382,6 +382,7 @@ export const LEFT_OUT = {
 		ownerId: "Ownership references a user of this instance and is kept by database backups.",
 	},
 	assistant_calls: "The log of what assistants did, with their client ids: not money.",
+	apikeys: SECRETS,
 	auth_accounts: SECRETS,
 	bank_accounts:
 		"Provider ids and IBAN hashes: the archive holds the accounts and, as Sure's `institution_name`, their bank's name, never the bank account behind them.",
