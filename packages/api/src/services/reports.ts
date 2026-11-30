@@ -769,10 +769,14 @@ export type CashFlowStatistics = {
 
 /**
  * Sure's monthly statistics over every row of `getCashFlowMonths`, so they
- * never depend on the month shown.
+ * never depend on the month shown; `currentMonth` is today's month as
+ * `rows` group it, which bounds a category's average.
  */
-export function statisticsOf(rows: readonly MonthlyCashFlowRow[]): CashFlowStatistics {
-	return { family: familyStats(rows), categories: categoryStats(rows) };
+export function statisticsOf(
+	rows: readonly MonthlyCashFlowRow[],
+	currentMonth: IsoMonth,
+): CashFlowStatistics {
+	return { family: familyStats(rows), categories: categoryStats(rows, currentMonth) };
 }
 
 /**
@@ -781,7 +785,7 @@ export function statisticsOf(rows: readonly MonthlyCashFlowRow[]): CashFlowStati
  * a reserve uses to set its target.
  */
 export async function getCashFlowStatistics(deps: ServiceDeps): Promise<CashFlowStatistics> {
-	return statisticsOf(await getCashFlowMonths(deps));
+	return statisticsOf(await getCashFlowMonths(deps), today(deps.timeZone).slice(0, 7));
 }
 
 /** Sure's `MAX_MONTH_BUCKETS`: the monthly series of a period holds 36 months at most. */

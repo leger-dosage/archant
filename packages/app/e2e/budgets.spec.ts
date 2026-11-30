@@ -483,8 +483,10 @@ test("a month is spread over its categories, which show their status and open a 
 		await expect(sheet).toContainText(`Dépenses de février 2024${euros(75_000)}`);
 		await expect(sheet).toContainText(`Statut${euros(25_000)} restants`);
 		await expect(sheet).toContainText(`Budgété${euros(100_000)}`);
-		// December, its one month with a row of its own.
-		await expect(sheet).toContainText(`Moyenne mensuelle${euros(10_000)}`);
+		// December 2023, its one month with a row of its own, lies more than
+		// twelve months before the household's latest rows: Sure's #5018 average
+		// reads zero there, while the median keeps the whole history.
+		await expect(sheet).toContainText(`Moyenne mensuelle${euros(0)}`);
 		await expect(sheet).toContainText(`Médiane mensuelle${euros(10_000)}`);
 		const recent = sheet.getByRole("list", { name: "Opérations récentes" });
 		await expect(recent.getByRole("listitem")).toHaveCount(2);
