@@ -26,4 +26,4 @@ Two more Sure changes touch the same proposals. `2c700c0f9` (#3722) proposes a p
 
 ## Impact
 
-AD-11 in `docs/architecture.md` is reversed on « a pending transfer counts exactly as a confirmed one ». An upgrade changes totals: every transfer still `pending`, including those made before statuses existed (migration 0065), counts as two standard lines until confirmed. No migration is needed: Archant keeps a transfer's kind on the transfer row, never on its lines.
+AD-11 in `docs/architecture.md` is reversed on « a pending transfer counts exactly as a confirmed one ». An upgrade changes totals only for proposals: every transfer still `pending` counts as two standard lines until confirmed. Migration 0065 gave every transfer then existing `pending`, hand-paired ones included, and Archant cannot tell those apart from automatic ones, so migration 0118 confirms every transfer created before 0065 was written, as the app confirms one: historical totals stay as they were.

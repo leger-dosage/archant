@@ -20,6 +20,7 @@
 - [x] 4.1 The list, the sheet, the row icon and the day totals show a pending side as a standard row with its proposal actions; the bulk bar says how many splits it skipped; the error code is translated.
 - [x] 4.2 The sample household's transfers are confirmed.
 - [x] 4.3 The assistant's instructions say a proposal counts as its two lines.
+- [x] 4.4 Migration 0118 confirms every transfer created before 0065, with what confirming gives its sides; test it in `migrate.spec.ts`.
 
 ## 5. Documents and verification
 

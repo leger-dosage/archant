@@ -57,6 +57,13 @@ Archant SHALL suggest eligible matches without confirming them for the administr
 - **THEN** it proposes no pair between them, as Sure's `2c700c0f9`.
 - **AND** the picker lists only counterparts in accounts the member can edit.
 
+#### Scenario: Transfers older than statuses stay confirmed
+
+- **GIVEN** a database upgraded from before migration 0065, which gave every transfer then existing `pending`, hand-paired ones included
+- **WHEN** migration 0118 runs
+- **THEN** every pending transfer created before 0065 was written is confirmed, and its sides take what confirming gives: neither stays one-time, and a contribution's outflow without a category takes « Contributions aux investissements », created in the household's language when missing.
+- **AND** a transfer created after that moment keeps its status, so a proposal still waits for review.
+
 ### Requirement: Split lines that are transfer sides
 
 Archant SHALL keep a split whole while one of its lines is a side of a confirmed transfer.
