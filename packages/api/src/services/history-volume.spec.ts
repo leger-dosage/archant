@@ -590,17 +590,29 @@ describe("NFR10 at 100,000 transactions", () => {
 	});
 
 	it("answers the assistant's balance sheet over ten years by month and 400 days by day in under 150 ms each", async () => {
-		const decade = { period: "last_10_years", interval: "1 month" } as const;
-		const days = {
-			from: addDays(today(TIME_ZONE), -399),
-			to: today(TIME_ZONE),
-			interval: "1 day",
-		} as const;
+		// The decade's point count follows the day: from the 29th of a month on,
+		// the monthly steps settle on the 28th after February, and the series
+		// gains the 28th of this month before today. The test passed on
+		// 2026-11-28 and failed the next day, so it pins that day.
+		vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 10, 29, 12) });
 
-		expect((await getBalanceSheet(deps(), decade)).series.netWorth).toHaveLength(121);
-		expect((await getBalanceSheet(deps(), days)).series.netWorth).toHaveLength(400);
-		await expect(timed(async () => getBalanceSheet(deps(), decade))).resolves.toBeLessThan(PAGE_MS);
-		await expect(timed(async () => getBalanceSheet(deps(), days))).resolves.toBeLessThan(PAGE_MS);
+		try {
+			const decade = { period: "last_10_years", interval: "1 month" } as const;
+			const days = {
+				from: addDays(today(TIME_ZONE), -399),
+				to: today(TIME_ZONE),
+				interval: "1 day",
+			} as const;
+
+			expect((await getBalanceSheet(deps(), decade)).series.netWorth).toHaveLength(122);
+			expect((await getBalanceSheet(deps(), days)).series.netWorth).toHaveLength(400);
+			await expect(timed(async () => getBalanceSheet(deps(), decade))).resolves.toBeLessThan(
+				PAGE_MS,
+			);
+			await expect(timed(async () => getBalanceSheet(deps(), days))).resolves.toBeLessThan(PAGE_MS);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	// Before the import below, which adds its own lines.
