@@ -352,33 +352,81 @@ describe("a transaction that paid an ended bill", () => {
 	});
 });
 
-describe("addPayment with a transaction on a split", () => {
-	it("refuses the split's parent, whose lines carry the money, and takes a line", async () => {
-		const accountId = await openAccount();
-		const series = await declareMortgage(accountId);
-		const [parent = ""] = await addRows(accountId, [{ date: "2026-08-05", amount: -60_000 }]);
-		const split = await splitTransaction(
-			deps(),
-			parent,
-			[
-				{ label: "Prêt immobilier", amount: toMinorUnits(-57_129), categoryId: null },
-				{ label: "Assurance", amount: toMinorUnits(-2871), categoryId: null },
-			],
-			{ origin: "user" },
-		);
+const byId = (a: string | undefined, b: string | undefined) => (a ?? "").localeCompare(b ?? "");
+
+/** The mortgage, and an August charge split into `lines` before any match. */
+async function splitCharge(total: number, lines: { label: string; amount: number }[]) {
+	const accountId = await openAccount();
+	const series = await declareMortgage(accountId);
+	const [parent = ""] = await addRows(accountId, [{ date: "2026-08-05", amount: total }]);
+	const split = await splitTransaction(
+		deps(),
+		parent,
+		lines.map((line) => ({ ...line, amount: toMinorUnits(line.amount), categoryId: null })),
+		{ origin: "user" },
+	);
+
+	return { accountId, series, parent, lines: split.childIds };
+}
+
+describe("a bill paid by a split charge", () => {
+	it("is settled by the matcher with the charge split before it ran", async () => {
+		const { series, parent } = await splitCharge(-57_129, [
+			{ label: "Prêt immobilier", amount: -50_000 },
+			{ label: "Assurance", amount: -7129 },
+		]);
+
+		await runRecurring(deps(), { backfill: false });
+
+		await expect(payments()).resolves.toMatchObject([{ entryId: parent, state: "confirmed" }]);
+		await expect(august(series.id)).resolves.toMatchObject({ status: "paid" });
+	});
+
+	it("takes one side of the split only, the parent first, and says why it refuses the other", async () => {
+		const { series, parent, lines } = await splitCharge(-60_000, [
+			{ label: "Prêt immobilier", amount: -57_129 },
+			{ label: "Assurance", amount: -2871 },
+		]);
 		const occurrence = await august(series.id);
 
+		expect(
+			(await paymentCandidates(deps(), occurrence.id)).map((one) => one.entryId).toSorted(byId),
+		).toEqual([parent, lines[0]].toSorted(byId));
+
+		await runRecurring(deps(), { backfill: false });
+		const [suggestion] = await payments();
+
+		expect(suggestion).toMatchObject({ entryId: parent, state: "suggested" });
 		await expect(
-			codeOf(addPayment(deps(), occurrence.id, { entryId: parent })),
-		).resolves.toMatchObject({
-			code: "VALIDATION_ERROR",
-			fields: [{ path: "entryId", code: "split_parent" }],
-		});
-		await expect(
-			addPayment(deps(), occurrence.id, { entryId: split.childIds[0]! }),
-		).resolves.toMatchObject({
+			codeOf(addPayment(deps(), occurrence.id, { entryId: lines[0]! })),
+		).resolves.toMatchObject({ code: "SPLIT_COUNTERPART_ALLOCATED" });
+
+		await rejectPayment(deps(), suggestion!.id);
+		await expect(addPayment(deps(), occurrence.id, { entryId: lines[0]! })).resolves.toMatchObject({
 			amount: 57_129,
 		});
+		await expect(paymentCandidates(deps(), occurrence.id)).resolves.toEqual([]);
+	});
+
+	it("lets a line pay once the parent's bill has ended, as Sure's active allocations", async () => {
+		const { accountId, series, lines } = await splitCharge(-57_129, [
+			{ label: "Prêt immobilier", amount: -50_000 },
+			{ label: "Assurance", amount: -7129 },
+		]);
+
+		await runRecurring(deps(), { backfill: false });
+		await temp.db
+			.update(recurringTransactions)
+			.set({ status: "ended" })
+			.where(eq(recurringTransactions.id, series.id));
+		const insurance = await declareMortgage(accountId, {
+			name: "Assurance",
+			amount: "71,29",
+		});
+
+		await expect(
+			addPayment(deps(), (await august(insurance.id)).id, { entryId: lines[1]! }),
+		).resolves.toMatchObject({ amount: 7129 });
 	});
 });
 
@@ -837,7 +885,7 @@ describe("otherPaymentCandidates", () => {
 		await expect(otherPaymentCandidates(deps(), occurrence.id, "nothing")).resolves.toEqual([]);
 	});
 
-	it("keeps to the series' account, sign and currency, and leaves out the ranked, the held and the split parent", async () => {
+	it("keeps to the series' account, sign and currency, leaves out the ranked and the held, and offers a split's parent", async () => {
 		const accountId = await openAccount();
 		const elsewhere = await openAccount();
 		const series = await declareMortgage(accountId);
@@ -871,7 +919,9 @@ describe("otherPaymentCandidates", () => {
 		const found = ids(await otherPaymentCandidates(deps(), occurrence.id));
 
 		expect(found).toContain(kept);
-		for (const left of [ranked, held, inflow, parent, dollars, away]) {
+		// The charge the bank made, as Sure's `candidate_scope`.
+		expect(found).toContain(parent);
+		for (const left of [ranked, held, inflow, dollars, away]) {
 			expect(found).not.toContain(left);
 		}
 	});
