@@ -16,6 +16,7 @@ import {
 	inArray,
 	isNull,
 	lte,
+	ne,
 	not,
 	notInArray,
 	or,
@@ -832,13 +833,19 @@ export async function cashFlowByDay(
 
 /**
  * A category's rows on one side of Sure's reports breakdown, with how many
- * there are. `outflow` is the side: Sure counts a zero amount as income, so
- * the sum alone cannot tell.
+ * there are. `outflow` is the side, Sure's grouping key.
  */
 export type ActivityRow = CashFlowRow & { outflow: boolean; count: number };
 
 /** Sure's `entry.amount > 0 ? "expense" : "income"`, in Archant's signs (AD-5). */
 const outflowKey = sql<number>`${entries.amount} < 0`;
+
+/**
+ * A 0.00 entry, such as a bank's card authorisation, moved no money: Sure
+ * `e0bd32933` leaves it on neither side of the breakdown and its export,
+ * where its sign test had filed it as income.
+ */
+const movedMoney = ne(entries.amount, 0);
 
 /**
  * `activityCondition`'s rows from `from` to `to`, both inclusive, summed and
@@ -866,16 +873,18 @@ export async function activityByCategory(
 		.innerJoin(transactions, eq(transactions.entryId, entries.id))
 		.leftJoin(asOutflow, eq(asOutflow.outflowTransactionId, entries.id))
 		.leftJoin(asInflow, eq(asInflow.inflowTransactionId, entries.id))
-		.where(where)
+		.where(and(where, movedMoney))
 		.groupBy(transactions.categoryId, outflowKey);
 
 	return rows.map(toRecord);
 }
 
 /**
- * The trades of `accountIds` from `from` to `to`, both inclusive, summed and
- * counted per sign: what Sure's breakdown lists under « Autres
- * investissements », a trade having no category in Archant.
+ * The dividends and interest of `accountIds` from `from` to `to`, both
+ * inclusive, summed and counted per sign: what Sure's breakdown lists under
+ * « Autres investissements », a trade having no category in Archant. A buy or
+ * a sale moves value between cash and securities, so Sure `7041f6890` keeps
+ * only quantity-zero trades, which in Archant are exactly the incomes.
  */
 export async function activityTrades(
 	deps: ServiceDeps,
@@ -898,6 +907,8 @@ export async function activityTrades(
 				inArray(entries.accountId, [...range.accountIds]),
 				gte(entries.date, range.from),
 				lte(entries.date, range.to),
+				not(quantityNotZero(trades.quantity)),
+				movedMoney,
 			),
 		)
 		.groupBy(outflowKey);
@@ -931,7 +942,7 @@ export async function transactionsByCategoryMonth(
 		.innerJoin(transactions, eq(transactions.entryId, entries.id))
 		.leftJoin(asOutflow, eq(asOutflow.outflowTransactionId, entries.id))
 		.leftJoin(asInflow, eq(asInflow.inflowTransactionId, entries.id))
-		.where(where)
+		.where(and(where, movedMoney))
 		.groupBy(month, transactions.categoryId, outflowKey);
 
 	return rows.map(toRecord);

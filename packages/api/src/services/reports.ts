@@ -118,6 +118,25 @@ export async function reportedAccounts(
 }
 
 /**
+ * The accounts whose period sales the reports' investment card lists, as
+ * Sure's `period_sell_trades`: those holding securities, included in reports
+ * and held in the reporting currency (AD-6), closed ones too. Sure
+ * `5e2ef77bb` reads a closed account's disposal, which `reportedAccounts`
+ * would drop with the account.
+ */
+export async function saleAccounts(deps: ServiceDeps) {
+	const currency = await getReportingCurrency(deps.db);
+	const rows = await deps.db.select().from(accounts).where(accountScope(deps, "finance"));
+
+	return {
+		currency,
+		counted: rows.filter(
+			(row) => holdsSecurities(row.type) && !row.excludedFromReports && row.currency === currency,
+		),
+	};
+}
+
+/**
  * The accounts every cash-flow report counts, as Sure's
  * `IncomeStatement#eligible_accounts`: `reportedAccounts`' without the
  * tax-advantaged ones, a PEA, an assurance-vie, a retirement plan or a
