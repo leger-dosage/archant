@@ -23,6 +23,9 @@ Use `pnpm exec openspec list` for current status. For work beyond the archived p
 ## Completed changes
 
 - [Count empty months in category averages](changes/archive/2026-11-30-count-empty-months-in-category-averages/proposal.md).
+- [Follow Sure's reports breakdown](changes/archive/2026-11-30-follow-sure-reports-breakdown/proposal.md).
+- [The bills overview as Sure now shows it](changes/archive/2026-11-30-bills-overview-as-sure-shows-it/proposal.md).
+- [Bill matching and occurrence fixes from Sure](changes/archive/2026-11-30-fix-bill-matching-and-occurrences/proposal.md).
 
 - Story 36.8: [Sign in through OpenID Connect](changes/archive/2026-11-19-sign-in-through-openid-connect/proposal.md).
 
