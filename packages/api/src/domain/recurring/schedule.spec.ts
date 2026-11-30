@@ -9,6 +9,7 @@ import {
 	cycleFor,
 	dueFrom,
 	firstOccurrenceAfter,
+	halfCycleDays,
 	matchesDay,
 	monthlyEquivalent,
 	monthlyRollup,
@@ -18,6 +19,7 @@ import {
 	occurrencesBetween,
 	occurrencesPerYear,
 	planEnd,
+	stoodInFor,
 } from "./schedule.ts";
 
 const TODAY = "2026-09-21";
@@ -203,6 +205,45 @@ describe("occurrencesPerYear", () => {
 		expect(occurrencesPerYear(schedule([weekly(MONDAY, 2)]))).toBeCloseTo(26.09, 2);
 		expect(occurrencesPerYear(schedule([yearly(1, 1)]))).toBe(1);
 		expect(occurrencesPerYear(schedule([yearly(1, 1, 2)]))).toBe(0.5);
+	});
+});
+
+describe("halfCycleDays", () => {
+	it("reaches just under half the cycle, at least a day", () => {
+		expect(halfCycleDays(schedule([monthly(5)]))).toBe(14);
+		expect(halfCycleDays(schedule([monthly(1), monthly(15)]))).toBe(7);
+		expect(halfCycleDays(schedule([weekly(MONDAY)]))).toBe(3);
+		expect(halfCycleDays(schedule([yearly(1, 1)]))).toBe(182);
+	});
+});
+
+const kept = (date: string) => ({ originalDueOn: date, dueOn: date });
+
+describe("stoodInFor", () => {
+	it("gives a row the schedule no longer produces its nearest date within half a cycle", () => {
+		expect(
+			stoodInFor(schedule([monthly(12)]), [kept("2026-10-05")], "2026-09-20", "2026-11-30"),
+		).toEqual(new Set(["2026-10-12"]));
+	});
+
+	it("gives a row the schedule produces, or with no date within half a cycle, nothing", () => {
+		expect(
+			stoodInFor(schedule([monthly(12)]), [kept("2026-10-12")], "2026-09-20", "2026-11-30"),
+		).toEqual(new Set());
+		expect(
+			stoodInFor(schedule([monthly(12)]), [kept("2026-12-28")], "2026-09-20", "2026-11-30"),
+		).toEqual(new Set());
+	});
+
+	it("stands for one date only, the earlier on a tie", () => {
+		expect(
+			stoodInFor(
+				schedule([monthly(1), monthly(9)]),
+				[kept("2026-10-05")],
+				"2026-09-20",
+				"2026-11-30",
+			),
+		).toEqual(new Set(["2026-10-01"]));
 	});
 });
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { deps, matchedPair, splitInTwo, useLedgerDatabase } from "../../testing/ledger.ts";
+import { entries } from "@archant/data/schema/entries";
+
+import { add, deps, matchedPair, splitInTwo, useLedgerDatabase } from "../../testing/ledger.ts";
 import {
 	matchableTransactions,
 	paymentTransaction,
@@ -32,13 +34,48 @@ describe("matchableTransactions", () => {
 			// A split excludes its parent (AD-20).
 			excluded: true,
 		});
-		expect(rows.find((row) => row.id === split.food)).toMatchObject({ splitParent: false });
+		expect(rows.find((row) => row.id === split.food)).toMatchObject({
+			splitParent: false,
+			parentEntryId: split.parent,
+		});
 		await expect(paymentTransaction(deps().db, split.parent)).resolves.toMatchObject({
 			splitParent: true,
+			converted: false,
+		});
+		await expect(paymentTransaction(deps().db, split.food)).resolves.toMatchObject({
+			parentEntryId: split.parent,
 		});
 		await expect(
 			matchableTransactions(deps().db, { start: "2026-09-14", end: "2026-09-19" }),
 		).resolves.toEqual([]);
+	});
+});
+
+describe("a transaction converted into a trade", () => {
+	it("is no split parent a bill can claim (AD-22)", async () => {
+		const pair = await matchedPair("2026-09-21");
+		const converted = await add(pair.checking.id, { date: "2026-09-22" });
+		const now = Date.now();
+
+		await deps().db.insert(entries).values({
+			id: crypto.randomUUID(),
+			accountId: pair.checking.id,
+			kind: "trade",
+			date: "2026-09-22",
+			amount: -1000,
+			currency: "EUR",
+			parentEntryId: converted,
+			createdAt: now,
+			updatedAt: now,
+		});
+
+		const rows = await matchableTransactions(deps().db, { start: "2026-09-22", end: "2026-09-22" });
+
+		expect(rows.find((row) => row.id === converted)).toMatchObject({ splitParent: false });
+		await expect(paymentTransaction(deps().db, converted)).resolves.toMatchObject({
+			splitParent: false,
+			converted: true,
+		});
 	});
 });
 
@@ -53,7 +90,9 @@ describe("paymentTransaction", () => {
 			date: "2026-09-20",
 			currency: "EUR",
 			label: "Boulangerie",
+			parentEntryId: null,
 			splitParent: false,
+			converted: false,
 			transfer: { kind: "internal_move", intoAccountId: pair.livret.id },
 		});
 		await expect(paymentTransaction(deps().db, "nope")).resolves.toBeNull();
