@@ -99,17 +99,18 @@ describe("billsOverview", () => {
 				autopay: false,
 			},
 		]);
+		// By effective date, as Sure's `@month_rows`.
 		expect(shown(overview.month)).toEqual([
-			"Assurance 2026-10-01",
 			"Internet 2026-10-04",
+			"Assurance 2026-10-01",
 			"Loyer 2026-10-25",
 		]);
 		// Inside its grace: due, not overdue; postponed: upcoming, on its new date.
 		expect(
 			overview.month.map(({ state, days, effectiveDueOn }) => ({ state, days, effectiveDueOn })),
 		).toEqual([
-			{ state: "upcoming", days: 6, effectiveDueOn: "2026-10-12" },
 			{ state: "due", days: -2, effectiveDueOn: "2026-10-04" },
+			{ state: "upcoming", days: 6, effectiveDueOn: "2026-10-12" },
 			{ state: "upcoming", days: 19, effectiveDueOn: "2026-10-25" },
 		]);
 		// November and December are open: one row each, November's.
@@ -123,18 +124,88 @@ describe("billsOverview", () => {
 		// Today on: the grace day of 4 October is past, so not next.
 		expect(shown(overview.next).slice(0, 2)).toEqual(["Assurance 2026-10-01", "Loyer 2026-10-25"]);
 		expect(overview.next).toHaveLength(4);
+		// Today to six days on: neither the overdue one nor the one in its grace.
 		expect(overview.totals).toEqual({
 			remaining: 8420 + 3999 + 4500 + 80_000,
 			overdue: 8420,
-			dueSoon: 8420 + 3999 + 4500,
+			dueSoon: 4500,
 			paid: 0,
 		});
+		expect(overview.dueSoonUntil).toBe("2026-10-12");
 		expect(overview).toMatchObject({
 			currency: "EUR",
 			leftOut: [],
 			review: [],
 			hasTransactions: false,
 		});
+	});
+
+	it("files a bill snoozed into next month there, paid or not, as Sure's #4106", async () => {
+		vi.setSystemTime(new Date("2026-10-30T10:00:00Z"));
+		const accountId = await account();
+		const insurance = await declareBill(
+			deps(),
+			bill(accountId, { name: "Assurance", amount: "45,00", firstDueOn: "2026-10-23" }),
+		);
+		const occurrenceId = (await firstOf(insurance.id)).id;
+		await editOccurrence(deps(), occurrenceId, { snoozedUntil: "2026-11-05" });
+
+		const open = await billsOverview(deps());
+
+		expect(open.month).toEqual([]);
+		expect(shown(open.later)).toEqual(["Assurance 2026-10-23"]);
+		expect(open.totals.remaining).toBe(0);
+
+		await addPayment(deps(), occurrenceId, { amount: "45,00", paidOn: "2026-10-29" });
+
+		const paidEarly = await billsOverview(deps());
+
+		expect(paidEarly.month).toEqual([]);
+		expect(paidEarly.totals.paid).toBe(0);
+
+		vi.setSystemTime(new Date("2026-11-03T10:00:00Z"));
+		const november = await billsOverview(deps());
+
+		expect(shown(november.month)).toEqual(["Assurance 2026-10-23", "Assurance 2026-11-23"]);
+		expect(november.month[0]).toMatchObject({ state: "paid", effectiveDueOn: "2026-11-05" });
+		expect(november.totals.paid).toBe(4500);
+	});
+
+	it("counts the next seven days across the month's end, a second occurrence of one bill included, as Sure's #4562", async () => {
+		vi.setSystemTime(new Date("2026-10-28T10:00:00Z"));
+		const accountId = await account();
+		const dollars = await account("USD", "Compte USD");
+		await declareBill(deps(), bill(accountId, { name: "Électricité", firstDueOn: "2026-10-05" }));
+		const basket = await declareBill(
+			deps(),
+			bill(accountId, {
+				name: "Panier",
+				amount: "10,00",
+				firstDueOn: "2026-10-24",
+				frequency: { preset: "weekly" },
+			}),
+		);
+		await editOccurrence(deps(), (await firstOf(basket.id)).id, { snoozedUntil: "2026-10-29" });
+		await declareBill(
+			deps(),
+			bill(accountId, { name: "Internet", amount: "39,99", firstDueOn: "2026-11-02" }),
+		);
+		await declareBill(
+			deps(),
+			bill(accountId, { name: "Loyer", amount: "800,00", firstDueOn: "2026-11-04" }),
+		);
+		const hosting = await declareBill(
+			deps(),
+			bill(dollars, { name: "Hébergement", amount: "20,00", firstDueOn: "2026-11-01" }),
+		);
+
+		const overview = await billsOverview(deps());
+
+		// Panier on 29 and 31 October, Internet on 2 November; not Loyer on the
+		// 4th, nor Électricité, overdue since 5 October and next due 5 November.
+		expect(overview.totals.dueSoon).toBe(1000 + 1000 + 3999);
+		expect(overview.dueSoonUntil).toBe("2026-11-03");
+		expect(overview.leftOut).toEqual([{ id: hosting.id, name: "Hébergement" }]);
 	});
 
 	it("keeps the month's paid ones in place, and counts what a partial one still needs", async () => {
