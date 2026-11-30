@@ -6,7 +6,7 @@ import type { ServiceDeps } from "../deps.ts";
 import type { OccurrenceTransaction } from "../ledger/recurring.ts";
 import type { Transaction } from "../ledger/shared.ts";
 
-import { and, eq, inArray, sum } from "drizzle-orm";
+import { and, eq, inArray, ne, sum } from "drizzle-orm";
 
 import type { MinorUnits } from "@archant/data/money";
 import { parseAmount, toMinorUnits } from "@archant/data/money";
@@ -45,6 +45,7 @@ import {
 	matchableTransactions,
 	occurrenceTransactions,
 	paymentTransaction,
+	splitCounterparts,
 } from "../ledger/recurring.ts";
 import { KEYS_PER_LOOKUP, inSequence, invalidField } from "../ledger/shared.ts";
 import { requireOccurrence, requirePayment, requireSeries } from "./access.ts";
@@ -73,6 +74,39 @@ const exceeds = () =>
 		"PAYMENT_EXCEEDS_TRANSACTION",
 		"The transaction's amount is already spent on other payments.",
 	);
+
+/**
+ * Sure's `guard_entry_capacity!` for a split: whether `counterparts`, the
+ * other side of a transaction's split, already pay a bill, a suggestion
+ * included, but for an ended series.
+ */
+async function counterpartAllocated(tx: Reader, counterparts: readonly string[]): Promise<boolean> {
+	if (counterparts.length === 0) {
+		return false;
+	}
+
+	const row = await tx
+		.select({ id: recurringAllocations.id })
+		.from(recurringAllocations)
+		.innerJoin(
+			recurringOccurrences,
+			eq(recurringOccurrences.id, recurringAllocations.recurringOccurrenceId),
+		)
+		.innerJoin(
+			recurringTransactions,
+			eq(recurringTransactions.id, recurringOccurrences.recurringTransactionId),
+		)
+		.where(
+			and(
+				inArray(recurringAllocations.entryId, [...counterparts]),
+				// Sure's `active_allocations`: a deleted bill's payments block nothing.
+				ne(recurringTransactions.status, "ended"),
+			),
+		)
+		.get();
+
+	return row !== undefined;
+}
 
 /** An occurrence with what its expected amount resolves from. */
 async function occurrenceOf(tx: Reader, occurrenceId: string) {
@@ -415,8 +449,10 @@ async function learnFromAttach(
  * Sure's `allocate!` from a transaction the owner picked: a confirmed payment
  * of `amount`, else of what the occurrence still needs, bounded by what the
  * transaction has left, dated `paidOn` or on the transaction's day, which
- * then teaches the series, as Sure's. A split's parent is refused, its lines
- * carrying the money (AD-20), and so is a transaction in another currency,
+ * then teaches the series, as Sure's. A split's parent pays as the charge the
+ * bank made, but neither side of a split pays once the other does, answering
+ * `SPLIT_COUNTERPART_ALLOCATED`; a transaction converted into a trade is
+ * refused (AD-22), and so is a transaction in another currency,
  * there being no rate (AD-6), and so is a transfer side for a series that is
  * no recurring transfer, as Sure's `candidate_scope`; one whose amount is
  * spent, or an amount past what it has left, answers
@@ -444,8 +480,8 @@ async function attachEntry(
 				throw notFound("transaction");
 			}
 
-			// Its lines carry the money (AD-20): attach one of them instead.
-			if (entry.splitParent) {
+			// Its trade carries the money now (AD-22).
+			if (entry.converted) {
 				throw invalidField("entryId", "split_parent");
 			}
 
@@ -470,6 +506,13 @@ async function attachEntry(
 
 			if (held !== undefined) {
 				throw invalidField("entryId", "already_attached");
+			}
+
+			if (await counterpartAllocated(tx, await splitCounterparts(tx, entry))) {
+				throw new AppError(
+					"SPLIT_COUNTERPART_ALLOCATED",
+					"The other side of this split already pays a bill.",
+				);
 			}
 
 			const chosen =
@@ -1027,9 +1070,15 @@ export async function paymentCandidates(
 			.flatMap((entry): PaymentCandidate[] => {
 				const scored = explain(series, occurrence, entry, day);
 
+				// A split's parent and its lines are the same money: once one side pays, the other has nothing left.
+				const counterpartPays =
+					(entry.parentEntryId !== null && spent.has(entry.parentEntryId)) ||
+					found.some((line) => line.parentEntryId === entry.id && spent.has(line.id));
+
 				if (
 					scored === null ||
 					left.has(entry.id) ||
+					counterpartPays ||
 					Math.abs(entry.amount) - (spent.get(entry.id) ?? 0) <= 0
 				) {
 					return [];
