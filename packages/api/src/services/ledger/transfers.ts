@@ -14,10 +14,12 @@ import { classificationOf } from "@archant/data/account-types";
 import type { MinorUnits } from "@archant/data/money";
 import { toMinorUnits } from "@archant/data/money";
 import { accounts } from "@archant/data/schema/accounts";
+import { users } from "@archant/data/schema/auth";
 import type { CategoryOrigin } from "@archant/data/schema/categories";
 import { categories } from "@archant/data/schema/categories";
 import { entries } from "@archant/data/schema/entries";
 import { rejectedTransfers } from "@archant/data/schema/rejected-transfers";
+import { accountShares } from "@archant/data/schema/sharing";
 import { taggings } from "@archant/data/schema/taggings";
 import { transactions } from "@archant/data/schema/transactions";
 import { transferFees } from "@archant/data/schema/transfer-fees";
@@ -320,11 +322,12 @@ export function proposalCandidateQuery(
 }
 
 /**
- * Clears the one-time flag of each side a transfer write touches, as Sure's
- * `Family::AutoTransferMatchable` and `Transfer::Creator` overwrite both
- * kinds and `Transfer#destroy!` resets them to `standard`: a side just
- * paired is not one-time, and an undone one counts again as the plain
- * transaction it was.
+ * Clears the one-time flag of each side a confirmed transfer touches, as
+ * Sure's `Transfer#confirm!` and `Transfer::Creator` overwrite both kinds and
+ * `Transfer#destroy!` resets a confirmed transfer's to `standard`: a side
+ * just confirmed is not one-time, and an undone one counts again as the
+ * plain transaction it was. A proposal never set a kind, so neither
+ * proposing nor undoing one touches the flag.
  */
 export async function clearOneTime(tx: Pick<Transaction, "update">, ids: readonly string[]) {
 	await inSequence(ids, KEYS_PER_LOOKUP, (chunk) =>
@@ -336,10 +339,14 @@ export async function clearOneTime(tx: Pick<Transaction, "update">, ids: readonl
 }
 
 /** Both sides of `transfer`, as `clearOneTime` takes them. */
-export const sidesOf = (transfer: TransferSides) => [
+const sidesOf = (transfer: TransferSides) => [
 	transfer.outflowTransactionId,
 	transfer.inflowTransactionId,
 ];
+
+/** The sides of the confirmed transfers among `undone`, the ones an undo resets. */
+export const confirmedSides = (undone: readonly (TransferSides & Pick<Transfer, "status">)[]) =>
+	undone.flatMap((transfer) => (transfer.status === "confirmed" ? sidesOf(transfer) : []));
 
 /** The side ranking reads of a pair: its id, its account and the account a rule expects. */
 const expecting = (side: { id: string; accountId: string; expectedAccountId: string | null }) => ({
@@ -357,8 +364,12 @@ const expecting = (side: { id: string; accountId: string; expectedAccountId: str
  * from both sides, through `narrowToExpected`; `greedyMatches` then takes
  * the closest pairs. Every candidate is read before the first transfer is
  * written, so the result depends neither on line order nor on which account
- * synced first. No balance, lock or tag moves; a contribution's outflow
- * without a category takes « Contributions aux investissements », as Sure's.
+ * synced first. A pair is proposed only when one member can confirm or
+ * reject it (`commonWriter`). A proposal moves nothing: no balance, lock,
+ * tag, category or one-time flag, as Sure's since `d55eac220`. A pair a
+ * rule's expected account settles is written `confirmed`, as Sure's
+ * `SetAsTransferOrPayment` confirms the transfer it makes, and takes what
+ * confirming gives (`confirmSides`).
  * An immediate rule run gives the entries whose expected counterpart changed.
  * Rank all pairs as usual, then write only pairs that involve those entries.
  * Returns the inflow ids so ingestion can identify deposits booked in this write.
@@ -369,7 +380,10 @@ export async function matchTransfers(
 	only?: ReadonlySet<string>,
 	allowed?: readonly string[],
 ): Promise<string[]> {
-	const rows = accepted(await proposalCandidateQuery(tx, allowed), PROPOSAL);
+	const writable = await commonWriter(tx);
+	const rows = accepted(await proposalCandidateQuery(tx, allowed), PROPOSAL).filter(
+		({ source, candidate }) => writable(source.accountId, candidate.accountId),
+	);
 	// Each line with what it sees of the other side of each of its pairs.
 	const lines = new Map<string, { side: ExpectingSide; candidates: ExpectingSide[] }>();
 	const meet = (side: ExpectingSide, other: ExpectingSide) => {
@@ -404,12 +418,83 @@ export async function matchTransfers(
 		.filter(
 			({ outflowId, inflowId }) => only === undefined || only.has(outflowId) || only.has(inflowId),
 		)
-		.map(({ row }) => transferBetween(row.source, row.candidate, "pending", now));
+		.map(({ row: { source, candidate } }) =>
+			transferBetween(
+				source,
+				candidate,
+				source.expectedAccountId === candidate.accountId ||
+					candidate.expectedAccountId === source.accountId
+					? "confirmed"
+					: "pending",
+				now,
+			),
+		);
 
 	await inSequence(links, ROWS_PER_INSERT, (chunk) => tx.insert(transfers).values(chunk));
-	await clearOneTime(tx, links.flatMap(sidesOf));
-	await categoriseContributions(tx, links, "rule", now);
+	await confirmSides(
+		tx,
+		links.filter((link) => link.status === "confirmed"),
+		"rule",
+		now,
+	);
 	return links.map((link) => link.inflowTransactionId);
+}
+
+/**
+ * What confirming gives a transfer's sides, as Sure's `Transfer#confirm!`
+ * sets both kinds: neither is one-time any more, and a contribution's outflow
+ * without a category takes « Contributions aux investissements ».
+ */
+async function confirmSides(
+	tx: Pick<Transaction, "select" | "insert" | "update">,
+	confirmed: readonly Transfer[],
+	origin: CategoryOrigin,
+	now: number,
+): Promise<void> {
+	await clearOneTime(tx, confirmed.flatMap(sidesOf));
+	await categoriseContributions(tx, confirmed, origin, now);
+}
+
+/**
+ * Whether the matcher may pair a line of `a` with one of `b`, as Sure's
+ * `require_common_writer` (`2c700c0f9`): one member who is not a guest can
+ * edit both, owning each or holding it in `full_control`, so someone can
+ * always confirm or reject the proposal. Both sides, where Sure lets an
+ * account without an owner pass, since confirming and rejecting need `edit`
+ * on both here (`requireTransfer`). An account has no owner only before the
+ * household's first member, so two of them still pair. Read once a run: the
+ * accounts and their shares are few, and the candidate query keeps its plan.
+ */
+async function commonWriter(
+	db: Pick<Transaction, "select">,
+): Promise<(a: string, b: string) => boolean> {
+	const owned = await db
+		.select({ id: accounts.id, writerId: accounts.ownerId, role: users.role })
+		.from(accounts)
+		.leftJoin(users, eq(users.id, accounts.ownerId));
+	const shared = await db
+		.select({ id: accountShares.accountId, writerId: accountShares.userId, role: users.role })
+		.from(accountShares)
+		.innerJoin(users, eq(users.id, accountShares.userId))
+		.where(eq(accountShares.permission, "full_control"));
+	const ownerless = new Set(owned.filter((row) => row.writerId === null).map((row) => row.id));
+	const writers = new Map<string, Set<string>>();
+
+	for (const { id, writerId, role } of [...owned, ...shared]) {
+		if (writerId !== null && role !== null && role !== "guest") {
+			writers.set(id, (writers.get(id) ?? new Set()).add(writerId));
+		}
+	}
+
+	return (a, b) => {
+		if (ownerless.has(a) && ownerless.has(b)) {
+			return true;
+		}
+
+		const ofA = writers.get(a) ?? new Set<string>();
+
+		return [...(writers.get(b) ?? [])].some((writer) => ofA.has(writer));
+	};
 }
 
 /**
@@ -429,7 +514,9 @@ export async function transferCandidates(
 		throw new AppError("NOT_FOUND", "No transaction has this id.");
 	}
 
-	const rows = await handCandidates(deps.db, entryId, undefined, entryScope(deps));
+	// Only counterparts the member can edit, as Sure's `writable_transfer_match_candidates`:
+	// pairing writes both sides, so `matchTransfer` refuses any other.
+	const rows = await handCandidates(deps.db, entryId, undefined, entryScope(deps, "edit"));
 
 	return (
 		rows
@@ -494,8 +581,7 @@ export async function matchTransfer(
 			const transfer = transferBetween(pair.source, pair.candidate, "confirmed", now);
 
 			await tx.insert(transfers).values(transfer);
-			await clearOneTime(tx, sidesOf(transfer));
-			await categoriseContributions(tx, [transfer], categoryOriginOf(options.origin), now);
+			await confirmSides(tx, [transfer], categoryOriginOf(options.origin), now);
 
 			return transfer;
 		},
@@ -505,28 +591,36 @@ export async function matchTransfer(
 
 /**
  * Confirms a transfer the matcher proposed, as Sure's `Transfer#confirm!`:
- * only its status changes, and confirming a confirmed transfer changes
- * nothing. Throws `NOT_FOUND` for an unknown id.
+ * from now on its two sides count as one transfer, neither is one-time and a
+ * contribution's outflow without a category takes « Contributions aux
+ * investissements » (`confirmSides`). Confirming a confirmed transfer
+ * changes nothing. Throws `NOT_FOUND` for an unknown id.
  */
 export async function confirmTransfer(
 	deps: ServiceDeps,
 	transferId: string,
-	_options: { origin: Origin },
+	options: { origin: Origin },
 ): Promise<TransferSides> {
 	return deps.db.transaction(
 		async (tx) => {
 			await requireTransfer({ ...deps, db: tx }, transferId, "edit");
-			const [confirmed] = await tx
-				.update(transfers)
-				.set({ status: "confirmed" })
-				.where(eq(transfers.id, transferId))
-				.returning(sidesColumns);
+			const found = await tx.select().from(transfers).where(eq(transfers.id, transferId)).get();
 
-			if (confirmed === undefined) {
+			if (found === undefined) {
 				throw new AppError("NOT_FOUND", "No transfer has this id.");
 			}
 
-			return confirmed;
+			if (found.status === "pending") {
+				const confirmed = { ...found, status: "confirmed" as const };
+
+				await tx.update(transfers).set({ status: "confirmed" }).where(eq(transfers.id, transferId));
+				await confirmSides(tx, [confirmed], categoryOriginOf(options.origin), Date.now());
+			}
+
+			return {
+				outflowTransactionId: found.outflowTransactionId,
+				inflowTransactionId: found.inflowTransactionId,
+			};
 		},
 		{ behavior: "immediate" },
 	);
@@ -556,7 +650,8 @@ const sidesColumns = {
 
 /**
  * Deletes a transfer, both sides becoming standard transactions again, their
- * category, locks and tags as they were, and returns the two sides. Throws
+ * category, locks and tags as they were, a proposal's one-time flags
+ * included, and returns the two sides. Throws
  * `NOT_FOUND` for an unknown id.
  */
 export async function unmatchTransfer(
@@ -573,7 +668,7 @@ export async function unmatchTransfer(
 				throw new AppError("NOT_FOUND", "No transfer has this id.");
 			}
 
-			await clearOneTime(tx, sidesOf(deleted));
+			await clearOneTime(tx, confirmedSides([deleted]));
 			await deleteFees(tx, deleted.feeLines, deps.timeZone);
 
 			return {
@@ -611,7 +706,7 @@ export async function rejectTransfer(
 				inflowTransactionId: deleted.inflowTransactionId,
 			};
 
-			await clearOneTime(tx, sidesOf(sides));
+			await clearOneTime(tx, confirmedSides([deleted]));
 			await deleteFees(tx, deleted.feeLines, deps.timeZone);
 			await tx.insert(rejectedTransfers).values({
 				id: crypto.randomUUID(),
@@ -641,7 +736,7 @@ async function deleteTransferRow(tx: Transaction, transferId: string) {
 	const [deleted] = await tx
 		.delete(transfers)
 		.where(eq(transfers.id, transferId))
-		.returning(sidesColumns);
+		.returning({ ...sidesColumns, status: transfers.status });
 
 	return deleted === undefined ? undefined : { ...deleted, feeLines };
 }

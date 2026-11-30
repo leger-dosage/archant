@@ -2,7 +2,10 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { toMinorUnits } from "@archant/data/money";
+import { accounts } from "@archant/data/schema/accounts";
+import { users } from "@archant/data/schema/auth";
 import { categories } from "@archant/data/schema/categories";
+import { accountShares } from "@archant/data/schema/sharing";
 import { transfers } from "@archant/data/schema/transfers";
 
 import {
@@ -20,6 +23,7 @@ import {
 	importStatement,
 	line,
 	lockedFields,
+	confirmedPair,
 	matchedPair,
 	newCategory,
 	newTag,
@@ -355,7 +359,7 @@ describe("a transfer when a side goes", () => {
 
 		await expect(
 			bulkDeleteTransactions(deps(), { ids: [outflow, inflow] }, { origin: "user" }),
-		).resolves.toBe(2);
+		).resolves.toEqual({ deleted: 2, skipped: 0 });
 		await expect(transferRows(outflow)).resolves.toEqual([]);
 	});
 
@@ -705,8 +709,68 @@ const flag = async (...ids: string[]) =>
 const oneTimeOf = async (...ids: string[]) =>
 	Promise.all(ids.map(async (id) => (await findTransaction(deps(), id))?.oneTime));
 
+/** A member of `role` owning `accountIds`, each private to them. */
+async function ownedBy(role: "member" | "guest", ...accountIds: string[]) {
+	const id = crypto.randomUUID();
+	await temp.db.insert(users).values({ id, name: role, email: `${id}@example.test`, role });
+	await oneByOne(accountIds, async (accountId) => {
+		await temp.db.update(accounts).set({ ownerId: id }).where(eq(accounts.id, accountId));
+		await temp.db.delete(accountShares).where(eq(accountShares.accountId, accountId));
+	});
+
+	return id;
+}
+
+describe("a common writer, as Sure's `2c700c0f9`", () => {
+	it("proposes no pair between two members' private accounts, then one once a member can edit both", async () => {
+		const { checking: joint, livret } = await openHousehold();
+		await ownedBy("member", joint.id);
+		const saver = await ownedBy("member", livret.id);
+		const amount = transferAmount();
+		const outflow = await add(joint.id, { date: "2026-09-10", amount: toMinorUnits(-amount) });
+		await add(livret.id, { date: "2026-09-11", amount: toMinorUnits(amount) });
+
+		await expect(transferRows(outflow)).resolves.toEqual([]);
+
+		await temp.db
+			.insert(accountShares)
+			.values({ accountId: joint.id, userId: saver, permission: "full_control" });
+		await add(livret.id, { date: "2026-09-30", amount: toMinorUnits(1) });
+
+		await expect(transferRows(outflow)).resolves.toMatchObject([{ status: "pending" }]);
+	});
+
+	it("counts no guest as a writer, and a read-only share as none", async () => {
+		const { checking: joint, livret } = await openHousehold();
+		await ownedBy("member", joint.id);
+		const guest = await ownedBy("guest", livret.id);
+		const member = await ownedBy("member");
+		await temp.db.insert(accountShares).values([
+			{ accountId: joint.id, userId: guest, permission: "full_control" },
+			{ accountId: livret.id, userId: member, permission: "read_only" },
+			{ accountId: joint.id, userId: member, permission: "full_control" },
+		]);
+		const amount = transferAmount();
+		const outflow = await add(joint.id, { date: "2026-09-10", amount: toMinorUnits(-amount) });
+		await add(livret.id, { date: "2026-09-11", amount: toMinorUnits(amount) });
+
+		await expect(transferRows(outflow)).resolves.toEqual([]);
+	});
+
+	it("proposes no pair between an account without an owner and a member's, where Sure lets one through", async () => {
+		const { checking: joint, livret } = await openHousehold();
+		await ownedBy("member", livret.id);
+		await temp.db.update(accounts).set({ ownerId: null }).where(eq(accounts.id, joint.id));
+		const amount = transferAmount();
+		const outflow = await add(joint.id, { date: "2026-09-10", amount: toMinorUnits(-amount) });
+		await add(livret.id, { date: "2026-09-11", amount: toMinorUnits(amount) });
+
+		await expect(transferRows(outflow)).resolves.toEqual([]);
+	});
+});
+
 describe("one-time sides", () => {
-	it("clears the flag of both sides the matcher pairs, as Sure's `Transfer::Creator`", async () => {
+	it("leaves the flag of a side the matcher proposes, as Sure's since `d55eac220`", async () => {
 		const { checking: joint, livret } = await openHousehold();
 		const amount = transferAmount();
 		const outflow = await add(joint.id, { date: "2026-09-10", amount: toMinorUnits(-amount) });
@@ -714,8 +778,8 @@ describe("one-time sides", () => {
 
 		const inflow = await add(livret.id, { date: "2026-09-11", amount: toMinorUnits(amount) });
 
-		await expect(transferRows(outflow)).resolves.toHaveLength(1);
-		await expect(oneTimeOf(outflow, inflow)).resolves.toEqual([false, false]);
+		await expect(transferRows(outflow)).resolves.toMatchObject([{ status: "pending" }]);
+		await expect(oneTimeOf(outflow, inflow)).resolves.toEqual([true, false]);
 	});
 
 	it("clears the flag of both sides paired by hand", async () => {
@@ -730,22 +794,22 @@ describe("one-time sides", () => {
 		await expect(oneTimeOf(outflow, inflow)).resolves.toEqual([false, false]);
 	});
 
-	it("keeps a flag the owner ticked on a pending side when confirming, as Sure's `Transfer#confirm!` sets the status alone", async () => {
+	it("clears a flag the owner ticked on a pending side when confirming, as Sure's `Transfer#confirm!` sets both kinds", async () => {
 		const { outflow, inflow, transfer } = await matchedPair();
 		await flag(outflow);
 
 		await confirmTransfer(deps(), transfer.id, asUser);
 
-		await expect(oneTimeOf(outflow, inflow)).resolves.toEqual([true, false]);
+		await expect(oneTimeOf(outflow, inflow)).resolves.toEqual([false, false]);
 	});
 
 	it.each([
 		["unmatched", unmatchTransfer],
 		["rejected", rejectTransfer],
 	])(
-		"clears the flag of both sides of a transfer %s, as Sure resets them to `standard`",
+		"clears the flag of both sides of a confirmed transfer %s, as Sure resets them to `standard`",
 		async (_name, write) => {
-			const { outflow, inflow, transfer } = await matchedPair();
+			const { outflow, inflow, transfer } = await confirmedPair();
 			await flag(outflow, inflow);
 			await expect(oneTimeOf(outflow, inflow)).resolves.toEqual([true, true]);
 
@@ -755,8 +819,23 @@ describe("one-time sides", () => {
 		},
 	);
 
+	it.each([
+		["unmatched", unmatchTransfer],
+		["rejected", rejectTransfer],
+	])(
+		"keeps the flags of a proposal %s, as Sure's pending transfer never set a kind",
+		async (_name, write) => {
+			const { outflow, inflow, transfer } = await matchedPair();
+			await flag(outflow, inflow);
+
+			await write(deps(), transfer.id, asUser);
+
+			await expect(oneTimeOf(outflow, inflow)).resolves.toEqual([true, true]);
+		},
+	);
+
 	it("keeps the flag an amount change sets on its own side, and clears the other side's", async () => {
-		const { outflow, inflow, amount } = await matchedPair();
+		const { outflow, inflow, amount } = await confirmedPair();
 		await flag(inflow);
 
 		await updateTransaction(
@@ -771,7 +850,7 @@ describe("one-time sides", () => {
 	});
 
 	it("clears the flag of both sides when an amount change undoes the transfer", async () => {
-		const { outflow, inflow, amount } = await matchedPair();
+		const { outflow, inflow, amount } = await confirmedPair();
 		await flag(outflow, inflow);
 
 		await updateTransaction(
@@ -951,29 +1030,43 @@ async function deleteContributionsCategory() {
 }
 
 describe("the investment contributions category", () => {
-	it("goes on a proposed contribution's outflow, created as Sure's, the inflow and the locks untouched", async () => {
+	it("goes on a proposed contribution's outflow once confirmed, created as Sure's, never on the proposal", async () => {
 		await deleteContributionsCategory();
 		const { checking: joint } = await openHousehold();
 		const pea = await openPea();
 		const amount = transferAmount();
 		const outflow = await add(joint.id, { date: "2026-09-10", amount: toMinorUnits(-amount) });
-		const locks = await lockedFields(outflow);
 
 		const inflow = await add(pea.id, { date: "2026-09-12", amount: toMinorUnits(amount) });
 
-		await expect(transferRows(outflow)).resolves.toMatchObject([
-			{ kind: "investment_contribution", status: "pending" },
-		]);
+		const [proposal] = await transferRows(outflow);
+		expect(proposal).toMatchObject({ kind: "investment_contribution", status: "pending" });
+		await expect(contributionsCategory()).resolves.toBeUndefined();
+		await expect(categoryOf(outflow)).resolves.toBeNull();
+
+		await confirmTransfer(deps(), proposal?.id ?? "", asUser);
+
 		const created = await contributionsCategory();
 		expect(created).toMatchObject({ color: "#0d9488", icon: "trending-up" });
 		await expect(categoryOf(outflow)).resolves.toBe(created?.id);
-		await expect(categoryOriginOf(outflow)).resolves.toBe("rule");
-		await expect(lockedFields(outflow)).resolves.toEqual(locks);
+		await expect(categoryOriginOf(outflow)).resolves.toBe("user");
 		await expect(categoryOf(inflow)).resolves.toBeNull();
 
-		const [proposal] = await transferRows(outflow);
 		await rejectTransfer(deps(), proposal?.id ?? "", asUser);
 		await expect(categoryOf(outflow)).resolves.toBe(created?.id);
+	});
+
+	it("leaves a rejected proposal's outflow without the category, as Sure's", async () => {
+		const { checking: joint } = await openHousehold();
+		const pea = await openPea();
+		const amount = transferAmount();
+		const outflow = await add(joint.id, { date: "2026-09-10", amount: toMinorUnits(-amount) });
+		await add(pea.id, { date: "2026-09-12", amount: toMinorUnits(amount) });
+		const [proposal] = await transferRows(outflow);
+
+		await rejectTransfer(deps(), proposal?.id ?? "", asUser);
+
+		await expect(categoryOf(outflow)).resolves.toBeNull();
 	});
 
 	it("goes on a contribution paired by hand, found again case aside and kept once the pair is refused", async () => {

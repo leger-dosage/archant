@@ -131,6 +131,12 @@ export const ERROR_STATUSES = {
 	 */
 	NOT_SPLITTABLE: 409,
 	/**
+	 * An unsplit, an edit of the lines or a deletion of a split one of whose
+	 * lines is a side of a confirmed transfer, as Sure's
+	 * `SplitPartTransferredError`: the transfer goes first. Nothing is written.
+	 */
+	SPLIT_PART_TRANSFERRED: 409,
+	/**
 	 * A change to the date, the amount or the exclusion of a split's parent or
 	 * child, a child deleted alone, or a merge into either: the split is edited
 	 * as a whole (AD-20). Also an edit that moves a converted trade's date or

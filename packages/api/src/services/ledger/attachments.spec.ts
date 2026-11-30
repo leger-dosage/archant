@@ -205,7 +205,10 @@ describe("every ledger delete", () => {
 		const kept = await add(account.id, { label: "Pharmacie" });
 		await attachEach([id, parent, food, kept]);
 
-		await expect(bulkDeleteTransactions(deps(), { ids: [id, parent] }, asUser)).resolves.toBe(2);
+		await expect(bulkDeleteTransactions(deps(), { ids: [id, parent] }, asUser)).resolves.toEqual({
+			deleted: 2,
+			skipped: 0,
+		});
 
 		await expect(rowsOf(id)).resolves.toEqual([]);
 		await expect(rowsOf(parent)).resolves.toEqual([]);

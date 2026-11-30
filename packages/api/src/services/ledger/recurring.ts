@@ -10,8 +10,8 @@ import {
 	gt,
 	gte,
 	inArray,
-	isNull,
 	lt,
+	not,
 	notInArray,
 	or,
 	sql,
@@ -25,6 +25,7 @@ import { entries } from "@archant/data/schema/entries";
 import { merchants } from "@archant/data/schema/merchants";
 import { transactions } from "@archant/data/schema/transactions";
 import { transfers } from "@archant/data/schema/transfers";
+import type { TransferKind, TransferStatus } from "@archant/data/transfer-kinds";
 
 import { accountIdFilter } from "../account-access.ts";
 import { contains } from "./filter.ts";
@@ -32,6 +33,7 @@ import {
 	KEYS_PER_LOOKUP,
 	asInflow,
 	asOutflow,
+	confirmedSide,
 	counterpartAccount,
 	counterpartEntry,
 	inSequence,
@@ -67,6 +69,7 @@ export async function matchableTransactions(
 			excluded: transactions.excluded,
 			splitParent: sql<number>`${isSplitParent(entries.id)}`,
 			transferKind: transferColumns.transferKind,
+			transferStatus: transferColumns.transferStatus,
 			intoAccountId: counterpartEntry.accountId,
 		})
 		.from(entries)
@@ -89,12 +92,20 @@ export async function matchableTransactions(
 		)
 		.orderBy(entries.date, entries.createdAt, entries.id);
 
-	return rows.map(({ transferKind, intoAccountId, splitParent, ...row }) => ({
+	return rows.map(({ transferKind, transferStatus, intoAccountId, splitParent, ...row }) => ({
 		...row,
 		amount: toMinorUnits(row.amount),
 		splitParent: Boolean(splitParent),
-		transfer: transferKind === null ? null : { kind: transferKind, intoAccountId },
+		transfer: matchSideOf(transferKind, transferStatus, intoAccountId),
 	}));
+}
+
+function matchSideOf(
+	kind: TransferKind | null,
+	status: TransferStatus | null,
+	intoAccountId: string | null,
+): MatchEntry["transfer"] {
+	return kind === null || status === null ? null : { kind, status, intoAccountId };
 }
 
 /** A transaction « Ajouter une facture » may start from, as its picker lists it. */
@@ -148,8 +159,9 @@ export async function pickerTransactions(
 				sign === "outflow" ? lt(entries.amount, 0) : gt(entries.amount, 0),
 				eq(transactions.excluded, false),
 				notSplitParent,
-				isNull(asOutflow.id),
-				isNull(asInflow.id),
+				// A proposal's sides are standard lines until confirmed (`countedTransfer`).
+				not(confirmedSide(asOutflow)),
+				not(confirmedSide(asInflow)),
 				q === ""
 					? undefined
 					: or(
@@ -223,7 +235,9 @@ export async function occurrenceTransactions(
 				scope.sign === "outflow" ? lt(entries.amount, 0) : gt(entries.amount, 0),
 				notSplitParent,
 				scope.held.length === 0 ? undefined : notInArray(entries.id, [...scope.held]),
-				scope.transfers ? undefined : and(isNull(asOutflow.id), isNull(asInflow.id)),
+				scope.transfers
+					? undefined
+					: and(not(confirmedSide(asOutflow)), not(confirmedSide(asInflow))),
 				// A search looks past the window: the payment hunted for is usually one it left out.
 				scope.q === ""
 					? between(entries.date, scope.window.start, scope.window.end)
@@ -339,6 +353,7 @@ export async function paymentTransaction(
 			label: transactions.label,
 			splitParent: sql<number>`${isSplitParent(entries.id)}`,
 			transferKind: transferColumns.transferKind,
+			transferStatus: transferColumns.transferStatus,
 			intoAccountId: counterpartEntry.accountId,
 		})
 		.from(entries)
@@ -353,13 +368,13 @@ export async function paymentTransaction(
 		return null;
 	}
 
-	const { transferKind, intoAccountId, ...rest } = row;
+	const { transferKind, transferStatus, intoAccountId, ...rest } = row;
 
 	return {
 		...rest,
 		amount: toMinorUnits(row.amount),
 		splitParent: Boolean(row.splitParent),
-		transfer: transferKind === null ? null : { kind: transferKind, intoAccountId },
+		transfer: matchSideOf(transferKind, transferStatus, intoAccountId),
 	};
 }
 

@@ -19,7 +19,7 @@ describe("matchableTransactions", () => {
 
 		expect(rows.find((row) => row.id === pair.outflow)).toMatchObject({
 			splitParent: false,
-			transfer: { kind: "internal_move", intoAccountId: pair.livret.id },
+			transfer: { kind: "internal_move", status: "pending", intoAccountId: pair.livret.id },
 		});
 		expect(rows.find((row) => row.id === pair.inflow)).toMatchObject({
 			transfer: { kind: "internal_move", intoAccountId: null },
@@ -54,7 +54,7 @@ describe("paymentTransaction", () => {
 			currency: "EUR",
 			label: "Boulangerie",
 			splitParent: false,
-			transfer: { kind: "internal_move", intoAccountId: pair.livret.id },
+			transfer: { kind: "internal_move", status: "pending", intoAccountId: pair.livret.id },
 		});
 		await expect(paymentTransaction(deps().db, "nope")).resolves.toBeNull();
 	});

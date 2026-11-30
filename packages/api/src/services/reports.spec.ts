@@ -21,7 +21,7 @@ import { revalueHoldings } from "./ledger/holdings.ts";
 import { ingest } from "./ledger/ingest.ts";
 import { findTransaction } from "./ledger/queries.ts";
 import { recordTrade } from "./ledger/trades.ts";
-import { matchTransfer } from "./ledger/transfers.ts";
+import { confirmTransfer, matchTransfer } from "./ledger/transfers.ts";
 import {
 	getBalanceSheet,
 	getCashFlowStatistics,
@@ -303,9 +303,12 @@ describe("getDashboardCashFlow", () => {
 		await spend(pea, "2026-09-17", -1_500);
 		const outflow = await spend(checking, "2026-09-18", -20_000);
 		const inflow = await spend(pea, "2026-09-18", 20_000);
-		// The matcher may have proposed the pair already.
-		if ((await findTransaction(deps(), outflow))?.transfer === null) {
+		// The matcher may have proposed the pair already; only a confirmed one sets the category.
+		const proposed = (await findTransaction(deps(), outflow))?.transfer ?? null;
+		if (proposed === null) {
 			await matchTransfer(deps(), outflow, inflow, { origin: "user" });
+		} else {
+			await confirmTransfer(deps(), proposed.id, { origin: "user" });
 		}
 
 		const contributions = (await findTransaction(deps(), outflow))?.categoryId ?? null;

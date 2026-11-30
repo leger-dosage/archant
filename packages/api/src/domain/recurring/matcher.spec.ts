@@ -234,10 +234,10 @@ describe("matchPayments", () => {
 				entry("e1", "2026-08-05", MORTGAGE_AMOUNT, { excluded: true }),
 				entry("e2", "2026-09-05", MORTGAGE_AMOUNT, { splitParent: true }),
 				entry("e3", "2026-10-05", MORTGAGE_AMOUNT, {
-					transfer: { kind: "internal_move", intoAccountId: "s9" },
+					transfer: { kind: "internal_move", status: "confirmed", intoAccountId: "s9" },
 				}),
 				entry("e4", "2026-11-05", MORTGAGE_AMOUNT, {
-					transfer: { kind: "loan_payment", intoAccountId: "l1" },
+					transfer: { kind: "loan_payment", status: "confirmed", intoAccountId: "l1" },
 				}),
 			],
 			context("2026-11-05"),
@@ -245,6 +245,22 @@ describe("matchPayments", () => {
 		);
 
 		expect(decisions).toEqual([]);
+	});
+
+	it("pays a bill with a proposal's outflow, a standard row until confirmed, as Sure's", () => {
+		const decisions = matchPayments(
+			byId(series()),
+			[occurrence("o1", "2026-08-05")],
+			[
+				entry("e1", "2026-08-05", MORTGAGE_AMOUNT, {
+					transfer: { kind: "loan_payment", status: "pending", intoAccountId: "l1" },
+				}),
+			],
+			context("2026-08-05"),
+			live,
+		);
+
+		expect(decisions).toEqual([expect.objectContaining({ occurrenceId: "o1", entryId: "e1" })]);
 	});
 
 	it("pays a recurring transfer with the outflow of a transfer into its destination, scored 4000 for it", () => {
@@ -255,7 +271,7 @@ describe("matchPayments", () => {
 			[
 				entry("e1", "2026-08-05", MORTGAGE_AMOUNT, {
 					label: "VIR SEPA PRET",
-					transfer: { kind: "loan_payment", intoAccountId: "l1" },
+					transfer: { kind: "loan_payment", status: "confirmed", intoAccountId: "l1" },
 				}),
 			],
 			context("2026-08-05"),
@@ -286,14 +302,14 @@ describe("matchPayments", () => {
 			[
 				entry("e1", "2026-08-05", MORTGAGE_AMOUNT),
 				entry("e2", "2026-09-05", MORTGAGE_AMOUNT, {
-					transfer: { kind: "internal_move", intoAccountId: "s1" },
+					transfer: { kind: "internal_move", status: "confirmed", intoAccountId: "s1" },
 				}),
 				entry("e3", "2026-10-05", -MORTGAGE_AMOUNT, {
-					transfer: { kind: "loan_payment", intoAccountId: null },
+					transfer: { kind: "loan_payment", status: "confirmed", intoAccountId: null },
 				}),
 				entry("e4", "2026-11-05", MORTGAGE_AMOUNT, {
 					accountId: "a2",
-					transfer: { kind: "loan_payment", intoAccountId: "l1" },
+					transfer: { kind: "loan_payment", status: "confirmed", intoAccountId: "l1" },
 				}),
 			],
 			context("2026-11-05"),
@@ -614,7 +630,7 @@ describe("entryWindow", () => {
 /** A loan payment's outflow on the due date, into `intoAccountId`. */
 const outflow = (intoAccountId: string) =>
 	entry("e1", "2026-08-05", MORTGAGE_AMOUNT, {
-		transfer: { kind: "loan_payment", intoAccountId },
+		transfer: { kind: "loan_payment", status: "confirmed", intoAccountId },
 	});
 
 describe("explain", () => {

@@ -52,6 +52,7 @@ import {
 	KEYS_PER_LOOKUP,
 	asInflow,
 	asOutflow,
+	confirmedSide,
 	counterpartAccount,
 	counterpartTransaction,
 	counterpartEntry,
@@ -972,7 +973,11 @@ export async function biggestExpenses(
 				// The transfer's outflow is the expense, even on an import with a reversed sign.
 				or(
 					outflowKey,
-					and(inArray(asOutflow.kind, [...EXPENSE_TRANSFER_KINDS]), not(eq(entries.amount, 0))),
+					and(
+						confirmedSide(asOutflow),
+						inArray(asOutflow.kind, [...EXPENSE_TRANSFER_KINDS]),
+						not(eq(entries.amount, 0)),
+					),
 				),
 				or(
 					isNull(transactions.investmentActivityLabel),
@@ -1097,8 +1102,9 @@ export async function investmentFunding(
 				eq(transactions.oneTime, false),
 				notSplitParent,
 				inArray(transactions.investmentActivityLabel, ["Contribution", "Withdrawal"]),
-				or(isNull(asOutflow.id), eq(asOutflow.kind, "investment_contribution")),
-				or(isNull(asInflow.id), eq(asInflow.kind, "investment_contribution")),
+				// A proposal leaves its sides standard lines (`countedTransfer`).
+				or(not(confirmedSide(asOutflow)), eq(asOutflow.kind, "investment_contribution")),
+				or(not(confirmedSide(asInflow)), eq(asInflow.kind, "investment_contribution")),
 			),
 		)
 		.groupBy(transactions.investmentActivityLabel);

@@ -137,6 +137,53 @@ export async function refuseSplit(
 	}
 }
 
+/**
+ * The parents among `parentIds` one of whose lines is a side of a confirmed
+ * transfer, as Sure's `split_part_transferred?` (`bc0718059`): unsplitting,
+ * replacing the lines or deleting the parent would delete that side with its
+ * transfer and leave the other side alone. A proposal does not count: it
+ * goes with its line. Read inside the caller's immediate transaction, so a
+ * confirmation cannot slip in before its write.
+ */
+export async function transferredSplits(
+	tx: Pick<Transaction, "select">,
+	parentIds: readonly string[],
+): Promise<Set<string>> {
+	const found = new Set<string>();
+
+	await inSequence(parentIds, KEYS_PER_LOOKUP, async (chunk) => {
+		const rows = await tx
+			// Never null: the condition reads a parent.
+			.select({ parentId: sql<string>`${entries.parentEntryId}` })
+			.from(entries)
+			.where(
+				and(
+					inArray(entries.parentEntryId, chunk),
+					sql`exists (select 1 from ${transfers} where (${transfers.outflowTransactionId} = ${entries.id} or ${transfers.inflowTransactionId} = ${entries.id}) and ${transfers.status} = 'confirmed')`,
+				),
+			);
+
+		for (const { parentId } of rows) {
+			found.add(parentId);
+		}
+	});
+
+	return found;
+}
+
+/** Throws `SPLIT_PART_TRANSFERRED` when `transferredSplits` finds `parentId`. */
+export async function refuseTransferredSplit(
+	tx: Pick<Transaction, "select">,
+	parentId: string,
+): Promise<void> {
+	if ((await transferredSplits(tx, [parentId])).size > 0) {
+		throw new AppError(
+			"SPLIT_PART_TRANSFERRED",
+			"A line of this split is a side of a transfer; remove that transfer first.",
+		);
+	}
+}
+
 // A quantity is canonical decimal text (`decimals.ts`), so its sign reads from
 // the text: zero is exactly `'0'`, below zero starts with `-`. The literals
 // stay in the query's text, never bound: SQLite proves a partial index
@@ -238,6 +285,15 @@ export const asInflow = alias(transfers, "as_inflow");
 export const counterpartEntry = alias(entries, "counterpart_entry");
 export const counterpartAccount = alias(accounts, "counterpart_account");
 export const counterpartTransaction = alias(transactions, "counterpart_transaction");
+
+/**
+ * Whether `side`, `asOutflow` or `asInflow` left-joined on a row, is a
+ * confirmed transfer: the only one that counts (`countedTransfer`). `is`
+ * rather than `=`, so a row in no transfer reads false, never null.
+ */
+export function confirmedSide(side: typeof asOutflow | typeof asInflow): SQL {
+	return sql`(${side.status} is 'confirmed')`;
+}
 
 export const counterpartIdOf = sql`coalesce(${asOutflow.inflowTransactionId}, ${asInflow.outflowTransactionId})`;
 

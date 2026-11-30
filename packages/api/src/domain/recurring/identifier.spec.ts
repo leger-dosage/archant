@@ -3,7 +3,7 @@ import type { ClaimableSeries, RecurringCandidate, RecurringPattern } from "./id
 import { describe, expect, it } from "vitest";
 
 import { toMinorUnits } from "@archant/data/money";
-import type { TransferKind } from "@archant/data/transfer-kinds";
+import type { TransferKind, TransferStatus } from "@archant/data/transfer-kinds";
 
 import {
 	claimOf,
@@ -34,7 +34,15 @@ function row(date: string, overrides: Partial<RecurringCandidate> = {}): Recurri
 	};
 }
 
-const side = (kind: TransferKind, intoAccountId: string | null) => ({ kind, intoAccountId });
+const side = (
+	kind: TransferKind,
+	intoAccountId: string | null,
+	status: TransferStatus = "confirmed",
+) => ({
+	kind,
+	status,
+	intoAccountId,
+});
 
 const rows = (dates: readonly string[], overrides: Partial<RecurringCandidate> = {}) =>
 	dates.map((date) => row(date, overrides));
@@ -352,6 +360,14 @@ describe("detectRecurring", () => {
 		expect(
 			detectRecurring(rows(dates, { transfer: side("investment_contribution", "i1") }), TODAY),
 		).toEqual([]);
+	});
+
+	it("groups a proposal's sides as standard rows, as Sure's until the owner confirms", () => {
+		const dates = ["2026-07-05", "2026-08-05", "2026-09-05"];
+
+		expect(
+			detectRecurring(rows(dates, { transfer: side("internal_move", "s1", "pending") }), TODAY),
+		).toHaveLength(1);
 	});
 
 	it("counts income as well as expenses", () => {

@@ -786,15 +786,17 @@ test("« Sorties » and « Entrées / sorties d'argent » count only the month's
 		amount: "-13,00",
 	});
 	await api.excludeTransaction(excluded);
-	// Linked as an internal move on creation: same amount, opposite signs, a day apart.
-	await api.addTransaction(checking.id, {
+	// Proposed as an internal move on creation, same amount, opposite signs, a
+	// day apart, then confirmed: a proposal counts as its two lines (Sure's `d55eac220`).
+	const move = await api.addTransaction(checking.id, {
 		date: "2024-03-10",
 		label: "VIR LIVRET",
 		amount: "-517,00",
 	});
 	await api.addTransaction(livret.id, { date: "2024-03-11", label: "VIR", amount: "517,00" });
-	// Linked as « Paiement » on creation, the inflow being on a card.
-	await api.addTransaction(checking.id, {
+	await api.confirmTransfer(move);
+	// Proposed as « Paiement » on creation, the inflow being on a card, then confirmed.
+	const payment = await api.addTransaction(checking.id, {
 		date: "2024-03-14",
 		label: "PRLV CARTE",
 		amount: "-233,00",
@@ -804,6 +806,7 @@ test("« Sorties » and « Entrées / sorties d'argent » count only the month's
 		label: "PAIEMENT",
 		amount: "233,00",
 	});
+	await api.confirmTransfer(payment);
 	await api.addTransaction(excludedAccount.id, {
 		date: "2024-03-12",
 		label: "Ailleurs",

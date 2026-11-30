@@ -21,6 +21,7 @@ import { updateTransaction } from "../services/ledger/edits.ts";
 import { ingest } from "../services/ledger/ingest.ts";
 import { findTransaction } from "../services/ledger/queries.ts";
 import { oneByOne } from "../services/ledger/shared.ts";
+import { confirmTransfer } from "../services/ledger/transfers.ts";
 import { declareBill } from "../services/recurring/bills.ts";
 import { createTempDatabase } from "./temp-database.ts";
 
@@ -128,6 +129,8 @@ export async function transferBetween(
 	if (transfer === null || transfer === undefined) {
 		throw new Error(`No transfer paired ${outflow}.`);
 	}
+	// Confirmed, so its sides count as a transfer (Sure's `d55eac220`).
+	await confirmTransfer(deps(), transfer.id, { origin: "user" });
 
 	return { outflow, transferId: transfer.id };
 }
@@ -261,4 +264,20 @@ export function payments() {
 			eq(recurringOccurrences.id, recurringAllocations.recurringOccurrenceId),
 		)
 		.orderBy(asc(recurringOccurrences.dueOn), asc(recurringAllocations.createdAt));
+}
+
+/**
+ * Confirms the proposal `entryId` sits in, as « Confirmer la correspondance »:
+ * only a confirmed transfer keeps its sides out of bills (Sure's `d55eac220`).
+ */
+export async function confirmProposalOf(
+	entryId: string,
+	readerDeps: Parameters<typeof confirmTransfer>[0] = deps(),
+) {
+	const transfer = (await findTransaction(readerDeps, entryId))?.transfer;
+
+	if (transfer === null || transfer === undefined) {
+		throw new Error("The matcher proposed no transfer for this line.");
+	}
+	await confirmTransfer(readerDeps, transfer.id, { origin: "user" });
 }

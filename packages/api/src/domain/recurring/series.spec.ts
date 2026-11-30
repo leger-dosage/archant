@@ -120,9 +120,12 @@ describe("occurrencesOf", () => {
 			row("2026-09-05", { ...noMerchant, currency: "USD" }),
 			row("2026-09-05", {
 				...noMerchant,
-				transfer: { kind: "internal_move", intoAccountId: "s9" },
+				transfer: { kind: "internal_move", status: "confirmed", intoAccountId: "s9" },
 			}),
-			row("2026-09-05", { ...noMerchant, transfer: { kind: "loan_payment", intoAccountId: "l1" } }),
+			row("2026-09-05", {
+				...noMerchant,
+				transfer: { kind: "loan_payment", status: "confirmed", intoAccountId: "l1" },
+			}),
 		];
 
 		expect(occurrencesOf(series(), candidates, TODAY)).toEqual([]);
@@ -132,19 +135,21 @@ describe("occurrencesOf", () => {
 		const transfer = series({ destinationAccountId: "l1", merchantId: null, labelKey: null });
 		const paid = row("2026-09-05", {
 			label: "VIR SEPA",
-			transfer: { kind: "loan_payment", intoAccountId: "l1" },
+			transfer: { kind: "loan_payment", status: "confirmed", intoAccountId: "l1" },
 		});
 		const candidates = [
 			paid,
-			row("2026-08-05", { transfer: { kind: "internal_move", intoAccountId: "s9" } }),
+			row("2026-08-05", {
+				transfer: { kind: "internal_move", status: "confirmed", intoAccountId: "s9" },
+			}),
 			row("2026-07-05", {
 				amount: toMinorUnits(1399),
-				transfer: { kind: "loan_payment", intoAccountId: null },
+				transfer: { kind: "loan_payment", status: "confirmed", intoAccountId: null },
 			}),
 			row("2026-07-05"),
 			row("2026-06-05", {
 				accountId: "a2",
-				transfer: { kind: "loan_payment", intoAccountId: "l1" },
+				transfer: { kind: "loan_payment", status: "confirmed", intoAccountId: "l1" },
 			}),
 		];
 
@@ -450,7 +455,7 @@ const active = (overrides: Partial<StoredSeries> = {}) =>
 
 /** A loan payment's outflow on 5 September, into `intoAccountId`. */
 const outflow = (intoAccountId: string) =>
-	row("2026-09-05", { transfer: { kind: "loan_payment", intoAccountId } });
+	row("2026-09-05", { transfer: { kind: "loan_payment", status: "confirmed", intoAccountId } });
 
 describe("cleanerSteps", () => {
 	const noMerchant = { merchantId: null, label: "PRLV NETFLIX" };

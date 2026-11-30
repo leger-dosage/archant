@@ -19,7 +19,7 @@ import {
 import type { AccountType } from "@archant/data/account-types";
 import type { CategoryIcon } from "@archant/data/category-presets";
 import type { MinorUnits } from "@archant/data/money";
-import type { TransferKind } from "@archant/data/transfer-kinds";
+import type { TransferKind, TransferStatus } from "@archant/data/transfer-kinds";
 
 import { CATEGORY_ICON_COMPONENTS } from "@/lib/category-icons";
 import { adjustToContrast } from "@/lib/contrast";
@@ -154,12 +154,15 @@ export function resolveTint(subject: TintSubject, mode: ResolvedTheme): Tint {
 
 /**
  * A transaction row's icon, first match: a transfer side that shows no
- * category, then its category, then its merchant's first letter, else
+ * category (a proposal's side shows its own, as Sure's), then its category, then its merchant's first letter, else
  * « Sans catégorie ». A spent loan payment shows its category, as its pill
  * does. `category` and `merchantName` are `null` when absent or not loaded.
  */
 export function rowSubject(
-	transaction: { amount: MinorUnits; transfer: { kind: TransferKind } | null },
+	transaction: {
+		amount: MinorUnits;
+		transfer: { kind: TransferKind; status: TransferStatus } | null;
+	},
 	category: { color: string; icon: CategoryIcon } | null,
 	merchantName: string | null,
 ): TintSubject {

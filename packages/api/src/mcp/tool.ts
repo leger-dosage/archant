@@ -147,6 +147,7 @@ const SURE_REFUSALS = {
 	invalid_merchant: "VALIDATION_ERROR",
 	invalid_tags: "VALIDATION_ERROR",
 	split_child: "TRANSACTION_SPLIT",
+	split_part_transferred: "SPLIT_PART_TRANSFERRED",
 	invalid_source_citation: "VALIDATION_ERROR",
 	unknown_account_ids: "VALIDATION_ERROR",
 	too_many_periods: "VALIDATION_ERROR",
