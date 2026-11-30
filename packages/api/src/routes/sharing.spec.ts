@@ -8,6 +8,7 @@ import { users } from "@archant/data/schema/auth";
 import { recurringPriceChanges } from "@archant/data/schema/recurring-occurrences";
 import { recurringTransactions } from "@archant/data/schema/recurring-transactions";
 
+import { today } from "../domain/dates.ts";
 import { declareBill, editBill } from "../services/recurring/bills.ts";
 import { buildApp, expense, temp, useSignedInApp, valid } from "../testing/app.ts";
 import { addTestUser, buildTestApp, createTestAuth, withSession } from "../testing/auth.ts";
@@ -318,7 +319,7 @@ it("leaves the price changes of a subscription on an unshared account out of a m
 	await temp.db.insert(recurringPriceChanges).values({
 		id: "private-price-change",
 		recurringTransactionId: series.id,
-		effectiveOn: new Date().toISOString().slice(0, 10),
+		effectiveOn: today(owner.timeZone),
 		previousAmount: 1000,
 		newAmount: 1200,
 		currency: "EUR",

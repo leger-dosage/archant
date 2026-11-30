@@ -625,12 +625,17 @@ test("« Toutes les factures » lists every bill with its type, frequency, month
 	await expect(page.getByRole("heading", { name: "Aucun résultat" })).toBeVisible();
 });
 
-/** A subscription of `amount` due today, paid twice at `paid`, so detection records its new price. */
+/**
+ * A subscription of `amount` due today, paid twice at `paid` today, so detection
+ * records its new price. Everything happens today: the second payment settles
+ * the occurrence due next month, which the drawer's twelve months, ending this
+ * month, never show, and the price change stays in this year, even on the 1st.
+ */
 async function repriced(api: Api, accountId: string, name: string, amount: string, paid: string) {
-	const id = await declare(api, accountId, name, amount, 1);
+	const id = await declare(api, accountId, name, amount, 0);
 	await api.editBill(id, { billType: "subscription" });
 	const entryId = await api.addTransaction(accountId, {
-		date: daysAgo(1),
+		date: daysAgo(0),
 		label: `${name} prélèvement`,
 		amount: `-${paid}`,
 	});
@@ -797,7 +802,7 @@ test("a bill opens as a drawer with its summary, « Payer », « Aperçu », « 
 	await expect(drawer.getByText("Payé cette année")).toBeVisible();
 	const months = drawer.getByRole("list", { name: "12 derniers mois" });
 	await expect(months.getByRole("listitem")).toHaveCount(12);
-	// Paid yesterday for the occurrence due yesterday: its month holds 15,99 €.
+	// Paid today for the occurrence due today: this month holds 15,99 €.
 	await expect(months.getByRole("listitem", { name: /: 15,99\s€$/u })).toHaveCount(1);
 	await drawer.getByText("Indicateurs clés").click();
 	const years = drawer.getByRole("table");
