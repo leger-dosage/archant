@@ -22,6 +22,8 @@ Use `pnpm exec openspec list` for current status. For work beyond the archived p
 
 ## Completed changes
 
+- [Follow Sure's reorder gestures and Sankey labels](changes/archive/2026-11-30-follow-sure-reorder-gestures-and-sankey-labels/proposal.md).
+
 - Story 36.8: [Sign in through OpenID Connect](changes/archive/2026-11-19-sign-in-through-openid-connect/proposal.md).
 
 - 36.4 [Share each account with chosen members, and personal budgets](changes/archive/2026-11-19-share-each-account-with-chosen-members-and-personal-budgets/proposal.md).

@@ -63,6 +63,7 @@ It is younger than the rest of the stack, announced as beta in February 2026 eve
 | `qrcode.react`                                                  | 4.2.x                 | The QR code that sets up two-factor sign-in                |
 | `@better-auth/oauth-provider` (client)                          | 1.7.x                 | Carries an assistant's request through sign-in and consent |
 | `recharts` / `react-is`                                         | 3.10.1 / 19.3.x       | Balance chart; `react-is` is the peer recharts needs       |
+| `d3-sankey` / `@types/d3-sankey`                                | 0.12.x                | Lays out the cash flow Sankey with Sure's centre alignment |
 | `lucide-react`                                                  | 1.48.x                | Icons                                                      |
 | `sonner`                                                        | 2.0.x                 | Toasts                                                     |
 | `react-day-picker`                                              | 10.0.x                | French calendar in date fields                             |
