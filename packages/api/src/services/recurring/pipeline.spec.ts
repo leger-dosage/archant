@@ -76,7 +76,8 @@ describe("runRecurring with history, as « Détecter »", () => {
 				expect.objectContaining({
 					dueOn: "2026-08-05",
 					entryId: ids[1],
-					amount: 57_129,
+					// The transaction's amount, within 7.5 %: what was paid, not the estimate.
+					amount: 57_136,
 					state: "confirmed",
 					source: "auto_matched",
 					confidence: merchant ? 9381 : 8881,
@@ -130,7 +131,7 @@ describe("runRecurring without history, as an import or a sync", () => {
 			expect.objectContaining({
 				dueOn: "2026-08-05",
 				entryId: late,
-				amount: 57_129,
+				amount: 57_136,
 				state: "suggested",
 				confidence: 8165,
 			}),

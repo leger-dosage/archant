@@ -6,7 +6,7 @@ import type { ServiceDeps } from "../deps.ts";
 import type { OccurrenceTransaction } from "../ledger/recurring.ts";
 import type { Transaction } from "../ledger/shared.ts";
 
-import { and, eq, inArray, sum } from "drizzle-orm";
+import { and, count, eq, inArray, ne, sum } from "drizzle-orm";
 
 import type { MinorUnits } from "@archant/data/money";
 import { parseAmount, toMinorUnits } from "@archant/data/money";
@@ -33,11 +33,13 @@ import { explain, knownNames, windowOf } from "../../domain/recurring/matcher.ts
 import {
 	derivedState,
 	effectiveDueOn,
+	effectiveTolerance,
 	isCloseWorthy,
 	learnedTolerance,
 	occurrenceState,
 	remainingOf,
 	resolvedExpected,
+	withinBand,
 } from "../../domain/recurring/occurrences.ts";
 import { AppError } from "../../lib/errors.ts";
 import { accountIds, requireEntry } from "../account-access.ts";
@@ -88,6 +90,7 @@ async function occurrenceOf(tx: Reader, occurrenceId: string) {
 			seriesAmount: recurringTransactions.amount,
 			accountId: recurringTransactions.accountId,
 			destinationAccountId: recurringTransactions.destinationAccountId,
+			learnedTolerance: recurringTransactions.learnedTolerance,
 		})
 		.from(recurringOccurrences)
 		.innerJoin(
@@ -109,6 +112,7 @@ async function occurrenceOf(tx: Reader, occurrenceId: string) {
 		expectedAmount,
 		seriesAmount,
 		expected: resolvedExpected({ expectedAmount }, seriesAmount),
+		tolerance: effectiveTolerance(row.learnedTolerance),
 	};
 }
 
@@ -128,30 +132,66 @@ async function confirmedOf(tx: Reader, occurrenceId: string): Promise<MinorUnits
 }
 
 /**
- * Sure's `entry_capacity`: what is left of the transaction once every payment
- * on it, suggested ones included, has taken its share.
+ * Sure's `active_allocations_for`: the payments on a transaction, suggested
+ * ones included, but those of an ended series. A detected bill the owner
+ * deletes is ended with its payments kept, and counting them would leave its
+ * transactions spent forever, unable to pay the bill that replaces it (#3592).
  */
-async function capacityOf(tx: Reader, entryId: string, magnitude: MinorUnits): Promise<MinorUnits> {
+async function usesOf(tx: Reader, entryId: string): Promise<{ count: number; spent: MinorUnits }> {
 	const [row] = await tx
-		.select({ spent: sum(recurringAllocations.allocatedAmount) })
+		.select({ count: count(), spent: sum(recurringAllocations.allocatedAmount) })
 		.from(recurringAllocations)
-		.where(eq(recurringAllocations.entryId, entryId));
+		.innerJoin(
+			recurringOccurrences,
+			eq(recurringOccurrences.id, recurringAllocations.recurringOccurrenceId),
+		)
+		.innerJoin(
+			recurringTransactions,
+			eq(recurringTransactions.id, recurringOccurrences.recurringTransactionId),
+		)
+		.where(
+			and(eq(recurringAllocations.entryId, entryId), ne(recurringTransactions.status, "ended")),
+		);
 
-	return toMinorUnits(Math.max(magnitude - Number(row?.spent ?? 0), 0));
+	return { count: row?.count ?? 0, spent: toMinorUnits(Number(row?.spent ?? 0)) };
 }
 
 /**
- * Sure's default amount: what the occurrence still needs, bounded by what the
- * transaction has left, or that whole remainder once the occurrence is
- * covered, so an overpayment records the price rise it is.
+ * Sure's `entry_capacity`: what is left of the transaction once every payment
+ * `usesOf` counts has taken its share.
+ */
+function capacityOf(magnitude: MinorUnits, spent: MinorUnits): MinorUnits {
+	return toMinorUnits(Math.max(magnitude - spent, 0));
+}
+
+/**
+ * Sure's default amount. A transaction that is the bill, Sure's
+ * `settles_bill?`, is recorded whole, so the history shows what was paid
+ * rather than the estimate: the occurrence has no confirmed payment, nothing
+ * else uses the transaction, and its amount is within the series' band.
+ * Otherwise what the occurrence still needs, bounded by what the transaction
+ * has left, or that whole remainder once the occurrence is covered, so an
+ * overpayment records the price rise it is.
  */
 async function amountFor(
 	tx: Reader,
-	occurrence: { id: string; expected: MinorUnits },
+	occurrence: { id: string; expected: MinorUnits; tolerance: number },
 	entry: { id: string; amount: MinorUnits },
 ): Promise<MinorUnits> {
-	const capacity = await capacityOf(tx, entry.id, toMinorUnits(Math.abs(entry.amount)));
-	const remaining = remainingOf(occurrence.expected, await confirmedOf(tx, occurrence.id));
+	const magnitude = toMinorUnits(Math.abs(entry.amount));
+	const uses = await usesOf(tx, entry.id);
+	const capacity = capacityOf(magnitude, uses.spent);
+	const confirmed = await confirmedOf(tx, occurrence.id);
+
+	if (
+		confirmed.length === 0 &&
+		uses.count === 0 &&
+		withinBand(magnitude, occurrence.expected, occurrence.tolerance)
+	) {
+		return capacity;
+	}
+
+	const remaining = remainingOf(occurrence.expected, confirmed);
 
 	return remaining > 0 ? toMinorUnits(Math.min(capacity, remaining)) : capacity;
 }
@@ -181,7 +221,11 @@ export async function refreshCloseState(
 	now: number,
 ): Promise<void> {
 	const occurrence = (await occurrenceOf(tx, occurrenceId))!;
-	const worthy = isCloseWorthy(occurrence.expected, await confirmedOf(tx, occurrenceId));
+	const worthy = isCloseWorthy(
+		occurrence.expected,
+		await confirmedOf(tx, occurrenceId),
+		occurrence.tolerance,
+	);
 
 	if (occurrence.status === "scheduled" && worthy) {
 		await tx
@@ -396,7 +440,8 @@ async function learnFromAttach(
 		toMinorUnits(Math.abs(entry.amount)),
 		occurrence.expected,
 		series.learnedTolerance,
-		confirmed.length === 1 && isCloseWorthy(occurrence.expected, confirmed),
+		confirmed.length === 1 &&
+			isCloseWorthy(occurrence.expected, confirmed, effectiveTolerance(series.learnedTolerance)),
 	);
 
 	if (nextAliases !== aliases || learned !== null) {
@@ -408,6 +453,37 @@ async function learnFromAttach(
 				updatedAt: now,
 			})
 			.where(eq(recurringTransactions.id, occurrence.seriesId));
+	}
+}
+
+/**
+ * Sure's `promote_settlement!`: a manual attach was bounded by what the
+ * occurrence needed before it taught its band. Once that band covers the
+ * transaction, and the payment is the occurrence's only confirmed one and the
+ * transaction's only use, the payment becomes the whole transaction.
+ */
+async function promoteSettlement(
+	tx: Writer,
+	paymentId: string,
+	occurrenceId: string,
+	entry: { id: string; amount: MinorUnits },
+	now: number,
+): Promise<void> {
+	// Read again: `learnFromAttach` may have just widened the band.
+	const occurrence = (await occurrenceOf(tx, occurrenceId))!;
+	const magnitude = toMinorUnits(Math.abs(entry.amount));
+	const confirmed = await confirmedOf(tx, occurrenceId);
+
+	if (
+		confirmed.length === 1 &&
+		confirmed[0] !== magnitude &&
+		(await usesOf(tx, entry.id)).count === 1 &&
+		withinBand(magnitude, occurrence.expected, occurrence.tolerance)
+	) {
+		await tx
+			.update(recurringAllocations)
+			.set({ allocatedAmount: magnitude, updatedAt: now })
+			.where(eq(recurringAllocations.id, paymentId));
 	}
 }
 
@@ -478,7 +554,8 @@ async function attachEntry(
 				chosen === null
 					? await amountFor(tx, occurrence, entry)
 					: // Sure's `guard_entry_capacity!`: never more than the transaction has left.
-						chosen <= (await capacityOf(tx, entry.id, toMinorUnits(Math.abs(entry.amount))))
+						chosen <=
+						  capacityOf(toMinorUnits(Math.abs(entry.amount)), (await usesOf(tx, entry.id)).spent)
 						? chosen
 						: toMinorUnits(0);
 
@@ -502,6 +579,11 @@ async function attachEntry(
 				updatedAt: now,
 			});
 			await learnFromAttach(tx, occurrence, entry, now);
+
+			if (chosen === null) {
+				await promoteSettlement(tx, id, occurrenceId, entry, now);
+			}
+
 			await refreshCloseState(tx, occurrenceId, now);
 
 			return paymentOf(tx, id);
@@ -1007,13 +1089,27 @@ export async function paymentCandidates(
 		found.map((entry) => entry.id),
 		KEYS_PER_LOOKUP,
 		async (chunk) => {
+			// What `usesOf` counts, for many transactions in one read.
 			const rows = await deps.db
 				.select({
 					entryId: recurringAllocations.entryId,
 					spent: sum(recurringAllocations.allocatedAmount),
 				})
 				.from(recurringAllocations)
-				.where(inArray(recurringAllocations.entryId, chunk))
+				.innerJoin(
+					recurringOccurrences,
+					eq(recurringOccurrences.id, recurringAllocations.recurringOccurrenceId),
+				)
+				.innerJoin(
+					recurringTransactions,
+					eq(recurringTransactions.id, recurringOccurrences.recurringTransactionId),
+				)
+				.where(
+					and(
+						inArray(recurringAllocations.entryId, chunk),
+						ne(recurringTransactions.status, "ended"),
+					),
+				)
 				.groupBy(recurringAllocations.entryId);
 
 			for (const one of rows) {
