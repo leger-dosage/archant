@@ -1496,7 +1496,7 @@ const investmentSummaryBody = z.object({
 	}),
 });
 
-test("« Investissements » shows a PEA's month of trades as Sure's activity, and its holding's value, weight and return", async ({
+test("« Investissements » shows a PEA's month of deposits and trades as Sure's activity, and its holding's value, weight and return", async ({
 	page,
 	api,
 	request,
@@ -1529,13 +1529,23 @@ test("« Investissements » shows a PEA's month of trades as Sure's activity, an
 		date: "2019-05-25",
 		amount: "12,00",
 	});
+	const deposit = await api.addTransaction(pea.id, {
+		date: "2019-05-05",
+		label: "Versement",
+		amount: "5 000,00",
+	});
+	const labelled = await request.patch(`/api/transactions/${deposit}`, {
+		data: { investmentActivityLabel: "Contribution" },
+	});
+	expect(labelled.ok(), await labelled.text()).toBe(true);
 
 	await page.goto(dashboardOf("2019-05"));
 
 	const widget = investments(page);
 	const activity = widget.getByRole("group", { name: "Activité Période personnalisée" });
-	await expect(activity.getByRole("group", { name: "Apports" })).toContainText(euros(100_000_000));
-	await expect(activity.getByRole("group", { name: "Retraits" })).toContainText(euros(50_000_000));
+	// Sure `50343bcb6`: the labelled deposit, never the buy or the sale.
+	await expect(activity.getByRole("group", { name: "Apports" })).toContainText(euros(500_000));
+	await expect(activity.getByRole("group", { name: "Retraits" })).toContainText(euros(0));
 	await expect(activity.getByRole("group", { name: "Transactions boursières" })).toContainText("3");
 
 	// Six shares at the sale's price, bought at 100 000 €: +25 %.
