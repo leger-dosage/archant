@@ -179,7 +179,7 @@ describe("listPositions", () => {
 		expect(holdings).toMatchObject({ cash: 420_000, cashWeight: "42", total: 1_000_000 });
 	});
 
-	it("leaves every weight out when the total is not above zero", async () => {
+	it("weighs each line over the holdings' total when the cash is below zero, as Sure's `9b5b97679`", async () => {
 		const { pea } = await twoLines(-200_000);
 
 		const holdings = await listPositions(deps(), pea.id);
@@ -187,7 +187,21 @@ describe("listPositions", () => {
 		expect(holdings.cash).toBe(-700_000);
 		expect(holdings.total).toBe(-100_000);
 		expect(holdings.cashWeight).toBeNull();
-		expect(holdings.positions.map((position) => position.weight)).toEqual([null, null]);
+		expect(holdings.positions.map((position) => position.weight)).toEqual(["100", "0"]);
+	});
+
+	it("keeps the weights at 100 % in all, where 3 240 € of 6 960 € weighed 108 % of a 3 000 € balance", async () => {
+		const pea = await openPea({ openingBalance: toMinorUnits(300_000) });
+		await buy(pea.id, await newSecurity("AMZN"), { quantity: qty("18"), price: tradePrice("180") });
+		await buy(pea.id, await newSecurity("NVDA"), { quantity: qty("31"), price: tradePrice("120") });
+
+		const holdings = await listPositions(deps(), pea.id);
+
+		expect(holdings).toMatchObject({ cash: -396_000, total: 300_000 });
+		expect(holdings.positions.map(({ amount, weight }) => [amount, weight])).toEqual([
+			[372_000, "53.448276"],
+			[324_000, "46.551724"],
+		]);
 	});
 
 	it("answers an account that never traded, an investment one or not, with its balance as cash", async () => {

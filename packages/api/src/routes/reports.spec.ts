@@ -957,13 +957,13 @@ describe("GET /api/reports/investment-summary", () => {
 			period: "last_30_days",
 			from: "2026-08-22",
 			to: "2026-09-21",
-			activity: { contributions: 0, withdrawals: 50_000, trades: 2 },
+			activity: { contributions: 0, withdrawals: 0, trades: 2 },
 		});
 		expect(july).toMatchObject({
 			period: null,
 			from: "2026-07-01",
 			to: "2026-07-31",
-			activity: { contributions: 100_500, withdrawals: 0, trades: 1 },
+			activity: { contributions: 0, withdrawals: 0, trades: 1 },
 		});
 		// 25 000 € − 1 005 € + 500 € + 12 € of cash, and 6 shares at 125 €,
 		// bought at 100,50 € with the fee: +147 € on 603 €.

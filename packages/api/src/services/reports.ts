@@ -56,6 +56,7 @@ import {
 	cashFlowByDay,
 	cashFlowByMonth,
 	oldestEntryDate,
+	investmentContributions,
 	tradeTotals,
 } from "./ledger/queries.ts";
 import { getReportingCurrency } from "./settings.ts";
@@ -404,7 +405,7 @@ const amountOf = (sum: bigint): MinorUnits => toMinorUnits(Number(sum));
  * reports that holds securities, a PEA and every tax-advantaged one among
  * them, the portfolio's value today, cash included, the return of every
  * holding with a cost basis, the five largest securities rolled up across
- * accounts, and the period's trades. Sure converts every currency; until
+ * accounts, and the period's flows and trades. Sure converts every currency; until
  * exchange rates exist, an account in another currency is left out and
  * named (AD-6). `available` is false without any such account, so the
  * interface hides the widget, as Sure's `investment_accounts.any?`.
@@ -426,10 +427,15 @@ export async function readInvestmentFigures(deps: ServiceDeps, range: DateRange)
 	);
 	const asOf = today(deps.timeZone);
 	const accountIds = counted.map((row) => row.id);
-	const [balances, held, totals] = await Promise.all([
+	const [balances, held, totals, flows] = await Promise.all([
 		Promise.all(accountIds.map(async (id) => (await balanceOn(deps, id, asOf))?.amount ?? 0)),
 		Promise.all(accountIds.map(async (id) => (await currentHoldings(deps.db, id, asOf)).holdings)),
 		tradeTotals(deps, { accountIds, ...range }),
+		investmentContributions(deps, {
+			accountIds,
+			scopeAccountIds: [...accountIds, ...leftOut.map((account) => account.id)],
+			...range,
+		}),
 	]);
 	const value = toMinorUnits(Number(balances.reduce((sum, balance) => sum + BigInt(balance), 0n)));
 	const rows = held.flat();
@@ -460,8 +466,8 @@ export async function readInvestmentFigures(deps: ServiceDeps, range: DateRange)
 						returnTrend: holding.return?.trend ?? null,
 					})),
 					activity: {
-						contributions: amountOf(totals.contributions),
-						withdrawals: amountOf(totals.withdrawals),
+						contributions: amountOf(flows.contributions),
+						withdrawals: amountOf(flows.withdrawals),
 						trades: totals.trades,
 					},
 					leftOut,

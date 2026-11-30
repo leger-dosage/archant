@@ -793,23 +793,35 @@ describe("reading trades", () => {
 		expect(page.items.map((item) => item.id)).toEqual([sold, bought]);
 	});
 
-	it("names each traded security from its first trade on any account, a sold one included", async () => {
+	it("names each traded security from its first trade on any account, a sold one to its last trade", async () => {
 		const pea = await openPea();
 		const other = await openPea();
 		const sold = await newSecurity();
 		const held = await newSecurity();
+		const short = await newSecurity();
+		const moved = await newSecurity();
 		const never = await newSecurity();
 		await record(pea.id, buy(sold, { date: "2026-09-03" }));
-		await record(pea.id, sell(sold, { date: "2026-09-04" }));
+		await record(pea.id, sell(sold, { date: "2026-09-04", quantity: qty("4") }));
+		await record(pea.id, sell(sold, { date: "2026-09-05", quantity: qty("6") }));
 		await record(other.id, buy(held, { date: "2026-09-08" }));
 		await record(pea.id, buy(held, { date: "2026-09-02" }));
+		await record(pea.id, sell(held, { date: "2026-09-09" }));
+		await record(pea.id, sell(short, { date: "2026-09-06" }));
+		// Sold out of one account, still held in another.
+		await record(pea.id, buy(moved, { date: "2026-09-01" }));
+		await record(other.id, buy(moved, { date: "2026-09-01" }));
+		await record(pea.id, sell(moved, { date: "2026-09-07" }));
 
 		const traded = await tradedSecurities(temp.db);
 
+		// Sure's `Security::Price::ImportWindows` since `947ea9721`.
 		expect(traded).toEqual(
 			expect.arrayContaining([
-				{ securityId: held, from: "2026-09-02" },
-				{ securityId: sold, from: "2026-09-03" },
+				{ securityId: held, from: "2026-09-02", until: null },
+				{ securityId: sold, from: "2026-09-03", until: "2026-09-05" },
+				{ securityId: short, from: "2026-09-06", until: null },
+				{ securityId: moved, from: "2026-09-01", until: null },
 			]),
 		);
 		expect(traded.map(({ securityId }) => securityId)).not.toContain(never);
@@ -883,7 +895,7 @@ describe("dividends and interest", () => {
 		});
 		// Only a buy or a sale asks for prices.
 		expect((await tradedSecurities(temp.db)).filter((row) => row.securityId === fund)).toEqual([
-			{ securityId: fund, from: "2026-09-10" },
+			{ securityId: fund, from: "2026-09-10", until: null },
 		]);
 	});
 
