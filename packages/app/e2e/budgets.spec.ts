@@ -18,7 +18,9 @@ import { WEB_URL } from "./settings.ts";
 // up and offers « Définir le budget », not a copy. The suggestions are Sure's
 // household medians over the whole history, which every test writes to, so a
 // test reads them from the API; a category's own medians, of a category no
-// other test uses, are exact. December 2023 is this file's too.
+// other test uses, are exact. Its average ends at the household's latest past
+// month, which every test moves, so it is read from the API too. December
+// 2023 is this file's too.
 
 const heading = (page: Page, month: string) =>
 	page.getByRole("heading", { level: 1, name: `Budget ${ofMonth(month)}` });
@@ -38,6 +40,12 @@ const slices = (page: Page) => donut(page).locator(".recharts-pie-sector path");
 const UNUSED = "var(--inset)";
 
 const budgetBody = z.object({ data: z.object({ bounds: z.object({ from: z.string() }) }) });
+
+const averagesBody = z.object({
+	data: z.object({
+		categories: z.array(z.object({ categoryId: z.string(), average: z.number().nullable() })),
+	}),
+});
 
 const suggestedBody = z.object({
 	data: z.object({
@@ -324,6 +332,7 @@ const card = (page: Page, name: string) =>
 test("a month is spread over its categories, which show their status and open a sheet", async ({
 	page,
 	api,
+	request,
 }) => {
 	const account = await api.openAccount({ openingBalance: "10 000,00", openingDate: "2023-12-01" });
 	const house = await api.createCategory({ name: uniqueName("Maison"), color: "#4ea7fc" });
@@ -483,10 +492,14 @@ test("a month is spread over its categories, which show their status and open a 
 		await expect(sheet).toContainText(`Dépenses de février 2024${euros(75_000)}`);
 		await expect(sheet).toContainText(`Statut${euros(25_000)} restants`);
 		await expect(sheet).toContainText(`Budgété${euros(100_000)}`);
-		// December 2023, its one month with a row of its own, lies more than
-		// twelve months before the household's latest rows: Sure's #5018 average
-		// reads zero there, while the median keeps the whole history.
-		await expect(sheet).toContainText(`Moyenne mensuelle${euros(0)}`);
+		// December, its one month with a row of its own. Sure's #5018 average
+		// spreads it up to the household's latest past month, so it is lower.
+		const response = await request.get("/api/budgets/2024-02");
+		const average = averagesBody
+			.parse(await response.json())
+			.data.categories.find((item) => item.categoryId === house.id)?.average;
+		expect(average).toBeLessThan(10_000);
+		await expect(sheet).toContainText(`Moyenne mensuelle${euros(average ?? 0)}`);
 		await expect(sheet).toContainText(`Médiane mensuelle${euros(10_000)}`);
 		const recent = sheet.getByRole("list", { name: "Opérations récentes" });
 		await expect(recent.getByRole("listitem")).toHaveCount(2);
