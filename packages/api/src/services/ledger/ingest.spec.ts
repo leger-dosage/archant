@@ -1694,6 +1694,52 @@ describe("ingest from a bank connection", () => {
 		await expect(transactionCount(account.id)).resolves.toBe(2);
 	});
 
+	it("brings back a line an older sync collapsed into its twin, wherever the bank lists it", async () => {
+		const { account, bank } = await linkedChecking();
+		const kept = newBankLine({ externalId: "EB1" });
+		const lost = newBankLine({ externalId: "EB2" });
+		const [first = ""] = (await sync(account.id, bank.connectionId, [kept])).created;
+
+		const synced = await sync(account.id, bank.connectionId, [lost, kept]);
+		const again = await sync(account.id, bank.connectionId, [kept, lost]);
+
+		expect(synced.created).toHaveLength(1);
+		expect(synced.groups.present).toEqual([expect.objectContaining({ ref: "1", entryId: first })]);
+		expect(again.created).toEqual([]);
+		await expect(transactionCount(account.id)).resolves.toBe(2);
+	});
+
+	it("pairs such a line with a manual entry without moving its twin's fingerprint", async () => {
+		const { account, bank } = await linkedChecking();
+		const kept = newBankLine({ externalId: "EB1" });
+		await sync(account.id, bank.connectionId, [kept]);
+		const manual = await add(account.id, {
+			date: "2026-09-12",
+			amount: kept.amount,
+			label: "Courses",
+		});
+
+		const synced = await sync(account.id, bank.connectionId, [
+			newBankLine({ externalId: "EB2" }),
+			kept,
+		]);
+
+		expect(synced.groups.matched).toEqual([expect.objectContaining({ ref: "0", entryId: manual })]);
+		await expect(transactionCount(account.id)).resolves.toBe(2);
+	});
+
+	it("still finds a line whose reference the bank re-issued alone", async () => {
+		const { account, bank } = await linkedChecking();
+		const [id = ""] = (await sync(account.id, bank.connectionId, [newBankLine()])).created;
+
+		const synced = await sync(account.id, bank.connectionId, [
+			newBankLine({ externalId: "EB1-REISSUED" }),
+		]);
+
+		expect(synced.groups.present).toEqual([expect.objectContaining({ entryId: id })]);
+		await expect(transactionCount(account.id)).resolves.toBe(1);
+	});
+
 	it("dates the anchor today, whatever day the balance describes", async () => {
 		const account = await openChecking();
 		const bank = await newBankAccount();

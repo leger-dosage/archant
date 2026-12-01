@@ -309,9 +309,9 @@ const rankOf = (status: string | null) => (status === "BOOK" ? 2 : status === "P
 
 /**
  * Sure's `build_transaction_content_key`: what makes two lines the same line
- * when the bank lists it twice, under two `entry_reference`s. Neither the
- * reference nor the status is part of it, so a booked copy and a pending one
- * are the same line.
+ * when the bank lists it twice. Neither the reference nor the status is part
+ * of it, so a booked copy and a pending one are the same line; whether two
+ * booked references stay apart is `withoutRepeats`'s call.
  */
 function contentKey(line: z.output<typeof transactionSchema>): string {
 	return JSON.stringify([
@@ -325,25 +325,49 @@ function contentKey(line: z.output<typeof transactionSchema>): string {
 	]);
 }
 
+/** Sure's `distinct_booked_reference?`: a booked line with its own reference. */
+const hasBookedReference = (line: z.output<typeof transactionSchema>) =>
+	line.status === "BOOK" && line.entry_reference !== null;
+
 /**
- * The positions of `raw` to keep: one copy of each booked or pending line,
- * the booked one when both exist, else the first. A line that cannot be read,
- * or with another status, is kept: the mapping refuses or drops it.
+ * The positions of `raw` to keep, as Sure's `deduplicate_api_transactions`.
+ * Booked lines with distinct references are distinct operations, however
+ * alike: collapsing them lost a real payment and drifted the balance history
+ * by its amount (Sure's #4566). A reference listed twice counts once, and the
+ * pending and reference-less copies of a referenced booked line go. Lines
+ * alike with no booked reference keep one copy, the booked one when both
+ * exist, else the first. A line that cannot be read, or with another status,
+ * is kept: the mapping refuses or drops it.
  */
 export function withoutRepeats(raw: readonly unknown[]): Set<number> {
+	const parsed = raw.map((item) => transactionSchema.safeParse(item));
+	const referenced = new Set(
+		parsed.flatMap((item) =>
+			item.success && hasBookedReference(item.data) ? [contentKey(item.data)] : [],
+		),
+	);
 	const chosen = new Map<string, { position: number; rank: number }>();
 	const kept = new Set<number>();
 
-	for (const [position, item] of raw.entries()) {
-		const parsed = transactionSchema.safeParse(item);
-		const rank = parsed.success ? rankOf(parsed.data.status) : 0;
+	for (const [position, item] of parsed.entries()) {
+		const rank = item.success ? rankOf(item.data.status) : 0;
 
-		if (!parsed.success || rank === 0) {
+		if (!item.success || rank === 0) {
 			kept.add(position);
 			continue;
 		}
 
-		const key = contentKey(parsed.data);
+		const content = contentKey(item.data);
+		let key = content;
+
+		if (referenced.has(content)) {
+			if (!hasBookedReference(item.data)) {
+				continue;
+			}
+
+			key = JSON.stringify([content, item.data.entry_reference]);
+		}
+
 		const current = chosen.get(key);
 
 		if (current === undefined || rank > current.rank) {
