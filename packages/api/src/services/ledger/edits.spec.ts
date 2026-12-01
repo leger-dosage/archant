@@ -12,6 +12,7 @@ import * as forward from "../../domain/balances/forward.ts";
 import { MAX_TAGS_PER_TRANSACTION } from "../../schemas/transactions.ts";
 import {
 	add,
+	addStandard,
 	asUser,
 	cafe,
 	categoryOf,
@@ -21,6 +22,7 @@ import {
 	excludedOf,
 	history,
 	importStatement,
+	insertTransfer,
 	keysOf,
 	linkedChecking,
 	lockTimes,
@@ -41,6 +43,8 @@ import {
 	temp,
 	transactionCount,
 	transferAmount,
+	transferRows,
+	unpair,
 	useLedgerDatabase,
 } from "../../testing/ledger.ts";
 import { createTempDatabase } from "../../testing/temp-database.ts";
@@ -1706,7 +1710,7 @@ describe("bulkDeleteTransactions", () => {
 
 		await expect(
 			bulkDeleteTransactions(deps(), { ids: [imported, early, onCard] }, asUser),
-		).resolves.toBe(3);
+		).resolves.toEqual({ deleted: 3, skipped: 0 });
 
 		await expect(
 			temp.db
@@ -1741,7 +1745,7 @@ describe("bulkDeleteTransactions", () => {
 				{ filter: { accountIds: [account.id], q: "boulangerie" } },
 				asUser,
 			),
-		).resolves.toBe(2);
+		).resolves.toEqual({ deleted: 2, skipped: 0 });
 
 		await expect(transactionCount(account.id)).resolves.toBe(1);
 		await expect(findTransaction(deps(), kept)).resolves.not.toBeNull();
@@ -1754,10 +1758,10 @@ describe("bulkDeleteTransactions", () => {
 
 		await expect(
 			bulkDeleteTransactions(deps(), { ids: [deleted.parent, deleted.food, kept.home] }, asUser),
-		).resolves.toBe(1);
+		).resolves.toEqual({ deleted: 1, skipped: 0 });
 		await expect(
 			bulkDeleteTransactions(deps(), { filter: { accountIds: [account.id] } }, asUser),
-		).resolves.toBe(0);
+		).resolves.toEqual({ deleted: 0, skipped: 0 });
 
 		await expect(
 			temp.db
@@ -1769,6 +1773,27 @@ describe("bulkDeleteTransactions", () => {
 		const days = await history(account.id);
 		expect(days.get("2026-09-05")).toBe(123456);
 		expect(days.get("2026-09-06")).toBe(123456 + kept.amount);
+	});
+
+	it("skips a split whose line is a side of a confirmed transfer and counts it, as Sure's `bc0718059`", async () => {
+		const { checking: joint, livret } = await openHousehold();
+		const amount = transferAmount();
+		const transferred = await splitInTwo(joint.id, { date: "2026-09-10" }, -amount);
+		const inflow = await addStandard(livret.id, {
+			date: "2026-09-12",
+			amount: toMinorUnits(amount),
+		});
+		await unpair(transferred.food);
+		await insertTransfer(transferred.food, inflow, "internal_move");
+		const other = await add(joint.id, { date: "2026-09-11" });
+
+		await expect(
+			bulkDeleteTransactions(deps(), { ids: [transferred.parent, other] }, asUser),
+		).resolves.toEqual({ deleted: 1, skipped: 1 });
+
+		await expect(findTransaction(deps(), other)).resolves.toBeNull();
+		await expect(findTransaction(deps(), transferred.parent)).resolves.not.toBeNull();
+		await expect(transferRows(inflow)).resolves.toHaveLength(1);
 	});
 
 	it("deletes nothing when an id names no transaction", async () => {

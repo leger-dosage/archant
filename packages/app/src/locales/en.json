@@ -1018,7 +1018,9 @@
 			"deleteDescription_one": "The selected transaction will be permanently deleted, and its account balance recalculated without it.",
 			"deleteDescription_other": "The {{count}} selected transactions will be permanently deleted, and their account balances recalculated without them.",
 			"deleteTransactions_one": "Delete {{count}} transaction",
-			"deleteTransactions_other": "Delete {{count}} transactions"
+			"deleteTransactions_other": "Delete {{count}} transactions",
+			"partTransferred_one": "{{count}} split transaction was not deleted: a part of it is linked as a transfer. Remove that transfer first.",
+			"partTransferred_other": "{{count}} split transactions were not deleted: a part of each is linked as a transfer. Remove those transfers first."
 		},
 		"categorize_one": "Categorize ({{count}})",
 		"categorize_other": "Categorize ({{count}})"
@@ -4074,6 +4076,7 @@
 		"DUPLICATE_RESOLVED": "This possible duplicate was already merged or dismissed.",
 		"NOT_SPLITTABLE": "This transaction cannot be split: a transfer, or a transaction that is pending, excluded, flagged as a possible duplicate or already split, cannot be split.",
 		"NOT_CONVERTIBLE": "This transaction cannot be converted to a trade: a transfer, or a transaction that is pending, excluded, flagged as a possible duplicate, split or already converted, cannot be converted.",
+		"SPLIT_PART_TRANSFERRED": "A part of this split is linked as a transfer. Remove that transfer before you edit, unsplit or delete the split.",
 		"TRANSACTION_SPLIT": "This transaction is part of a split. Edit the split, or undo it first.",
 		"TRANSACTION_CHANGED": "This transaction changed since it was shown to you. It was not deleted.",
 		"BUDGET_NOT_SET_UP": "Set this month's planned expenses first.",

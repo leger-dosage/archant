@@ -55,6 +55,7 @@ import {
 	KEYS_PER_LOOKUP,
 	asInflow,
 	asOutflow,
+	confirmedSide,
 	counterpartAccount,
 	counterpartTransaction,
 	counterpartEntry,
@@ -983,7 +984,11 @@ export async function biggestExpenses(
 				// The transfer's outflow is the expense, even on an import with a reversed sign.
 				or(
 					outflowKey,
-					and(inArray(asOutflow.kind, [...EXPENSE_TRANSFER_KINDS]), not(eq(entries.amount, 0))),
+					and(
+						confirmedSide(asOutflow),
+						inArray(asOutflow.kind, [...EXPENSE_TRANSFER_KINDS]),
+						not(eq(entries.amount, 0)),
+					),
 				),
 				or(
 					isNull(transactions.investmentActivityLabel),
@@ -1085,8 +1090,9 @@ const FLOW_LABELS: readonly ActivityLabel[] = ["Contribution", "Withdrawal", "Tr
  * first, then a transfer whose other side is in `scopeAccountIds` is
  * internal, then the sign gives the direction. `scopeAccountIds` holds the
  * accounts left out of the sums for their currency (AD-6), so a move to
- * one stays internal. A transfer's fee line is Sure's fee leg. A pending
- * transfer links its sides as a confirmed one, as everywhere (AD-11).
+ * one stays internal. A transfer's fee line is Sure's fee leg. Only a
+ * confirmed transfer links its sides, as Sure's `FlowClassifier#sql_joins`:
+ * a proposal leaves them standard lines, read by their label (AD-11).
  */
 export async function investmentContributions(
 	deps: ServiceDeps,
@@ -1114,8 +1120,11 @@ export async function investmentContributions(
 		})
 		.from(entries)
 		.innerJoin(transactions, eq(transactions.entryId, entries.id))
-		.leftJoin(asOutflow, eq(asOutflow.outflowTransactionId, entries.id))
-		.leftJoin(asInflow, eq(asInflow.inflowTransactionId, entries.id))
+		.leftJoin(
+			asOutflow,
+			and(eq(asOutflow.outflowTransactionId, entries.id), confirmedSide(asOutflow)),
+		)
+		.leftJoin(asInflow, and(eq(asInflow.inflowTransactionId, entries.id), confirmedSide(asInflow)))
 		.leftJoin(counterpartEntry, eq(counterpartEntry.id, counterpartId))
 		.leftJoin(transferFees, eq(transferFees.transactionId, entries.id))
 		.where(
@@ -1181,8 +1190,9 @@ export async function investmentFunding(
 				eq(transactions.oneTime, false),
 				notSplitParent,
 				inArray(transactions.investmentActivityLabel, ["Contribution", "Withdrawal"]),
-				or(isNull(asOutflow.id), eq(asOutflow.kind, "investment_contribution")),
-				or(isNull(asInflow.id), eq(asInflow.kind, "investment_contribution")),
+				// A proposal leaves its sides standard lines (`countedTransfer`).
+				or(not(confirmedSide(asOutflow)), eq(asOutflow.kind, "investment_contribution")),
+				or(not(confirmedSide(asInflow)), eq(asInflow.kind, "investment_contribution")),
 			),
 		)
 		.groupBy(transactions.investmentActivityLabel);

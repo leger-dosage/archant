@@ -1503,7 +1503,7 @@ describe("rules after a sync", () => {
 		]);
 	});
 
-	it("pairs the closest of the expected account's candidates, though another account holds a closer one", async () => {
+	it("pairs the closest of the expected account's candidates, though another account holds a closer one, confirmed as Sure's « set as transfer »", async () => {
 		const { checking: joint, livret, card } = await openHousehold();
 		const amount = transferAmount();
 		await newRuleWith(
@@ -1526,7 +1526,11 @@ describe("rules after a sync", () => {
 		);
 
 		await expect(transferRows(outflow)).resolves.toMatchObject([
-			{ outflowTransactionId: outflow, inflowTransactionId: result.created[1], status: "pending" },
+			{
+				outflowTransactionId: outflow,
+				inflowTransactionId: result.created[1],
+				status: "confirmed",
+			},
 		]);
 	});
 

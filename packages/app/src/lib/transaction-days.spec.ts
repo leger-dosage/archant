@@ -13,7 +13,7 @@ const row = (
 	overrides: {
 		id?: string;
 		parentEntryId?: string;
-		transfer?: { counterpartTransactionId: string } | null;
+		transfer?: { counterpartTransactionId: string; status: "pending" | "confirmed" } | null;
 	} = {},
 ) => ({
 	id: overrides.id ?? `row-${String((next += 1))}`,
@@ -25,8 +25,17 @@ const row = (
 });
 
 /** A side of a transfer whose other side is `counterpart`. */
-const side = (id: string, counterpart: string, minorUnits: number, date = "2026-09-20") =>
-	row(date, minorUnits, "EUR", { id, transfer: { counterpartTransactionId: counterpart } });
+const side = (
+	id: string,
+	counterpart: string,
+	minorUnits: number,
+	date = "2026-09-20",
+	status: "pending" | "confirmed" = "confirmed",
+) =>
+	row(date, minorUnits, "EUR", {
+		id,
+		transfer: { counterpartTransactionId: counterpart, status },
+	});
 
 const line = (id: string, parentEntryId: string, minorUnits: number, date = "2026-09-20") =>
 	row(date, minorUnits, "EUR", { id, parentEntryId });
@@ -181,14 +190,13 @@ describe("groupByDay and transfers", () => {
 		]);
 	});
 
-	it("leaves a pending proposal out of the subtotal too", () => {
-		// The matcher's proposal is a transfer until the owner rejects it.
+	it("sums a pending proposal's side, a standard row until confirmed, as Sure's `calculate_total`", () => {
 		const [day] = groupByDay([
-			side("proposed", "elsewhere", -20000),
+			side("proposed", "elsewhere", -20000, "2026-09-20", "pending"),
 			row("2026-09-20", -300, "EUR", { id: "bus" }),
 		]);
 
-		expect(day?.subtotals).toEqual([{ currency: "EUR", amount: -300 }]);
+		expect(day?.subtotals).toEqual([{ currency: "EUR", amount: -20300 }]);
 	});
 
 	it("keeps no subtotal for a day of transfers alone", () => {

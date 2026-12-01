@@ -7,6 +7,7 @@ import type { MinorUnits } from "@archant/data/money";
 import { toMinorUnits } from "@archant/data/money";
 import type { BillType } from "@archant/data/recurring";
 import type { MatchSignals } from "@archant/data/schema/recurring-occurrences";
+import { countedTransfer } from "@archant/data/transfer-kinds";
 
 import { addDays, daysBetween, maxDate } from "../dates.ts";
 import { normalizeLabel } from "../normalize-label.ts";
@@ -169,7 +170,9 @@ function identityMatches(series: MatchSeries, entry: MatchEntry, names: Set<stri
 		return entry.transfer?.intoAccountId === series.destinationAccountId;
 	}
 
-	if (entry.transfer !== null) {
+	// Sure's `!series.transfer? && entry.entryable.transfer?`: a proposal's
+	// outflow is a standard line until confirmed.
+	if (countedTransfer(entry.transfer) !== null) {
 		return false;
 	}
 

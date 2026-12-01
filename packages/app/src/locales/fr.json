@@ -1018,7 +1018,9 @@
 			"deleteDescription_one": "L'opération sélectionnée sera supprimée définitivement, et le solde de son compte recalculé sans elle.",
 			"deleteDescription_other": "Les {{count}} opérations sélectionnées seront supprimées définitivement, et le solde de leurs comptes recalculé sans elles.",
 			"deleteTransactions_one": "Supprimer {{count}} opération",
-			"deleteTransactions_other": "Supprimer {{count}} opérations"
+			"deleteTransactions_other": "Supprimer {{count}} opérations",
+			"partTransferred_one": "{{count}} opération divisée n'a pas été supprimée : une de ses parties est rapprochée d'un virement. Dissociez d'abord ce virement.",
+			"partTransferred_other": "{{count}} opérations divisées n'ont pas été supprimées : une partie de chacune est rapprochée d'un virement. Dissociez d'abord ces virements."
 		},
 		"categorize_one": "Catégoriser ({{count}})",
 		"categorize_other": "Catégoriser ({{count}})"
@@ -4074,6 +4076,7 @@
 		"DUPLICATE_RESOLVED": "Ce doublon possible a déjà été fusionné ou écarté.",
 		"NOT_SPLITTABLE": "Cette opération ne peut pas être divisée : un virement, une opération en attente, exclue, signalée comme doublon possible ou déjà divisée ne se divise pas.",
 		"NOT_CONVERTIBLE": "Cette opération ne peut pas être convertie en ordre : un virement, une opération en attente, exclue, signalée comme doublon possible, divisée ou déjà convertie ne se convertit pas.",
+		"SPLIT_PART_TRANSFERRED": "Une partie de cette division est rapprochée d'un virement. Dissociez ce virement avant de modifier, d'annuler ou de supprimer la division.",
 		"TRANSACTION_SPLIT": "Cette opération fait partie d'une division. Modifiez la division, ou annulez-la d'abord.",
 		"TRANSACTION_CHANGED": "Cette opération a changé depuis qu'elle vous a été montrée. Elle n'a pas été supprimée.",
 		"BUDGET_NOT_SET_UP": "Définissez d'abord les dépenses prévues de ce mois.",
