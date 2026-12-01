@@ -520,7 +520,7 @@ async function readBudget(
 		})),
 		getCashFlowMonths(deps, periodStartDay),
 	]);
-	const statistics = statisticsOf(monthRows);
+	const statistics = statisticsOf(monthRows, budgetMonthOf(today(deps.timeZone), periodStartDay));
 	const currentPeriod = budgetPeriod(current, startDay);
 	const budgetedSpending = row?.budgetedSpending ?? null;
 	const expectedIncome = row?.expectedIncome ?? null;

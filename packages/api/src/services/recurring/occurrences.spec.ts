@@ -127,13 +127,66 @@ describe("regenerateFuture", () => {
 		await editBill(deps(), series.id, { frequency: { preset: "monthly", dayOfMonth: "15" } });
 
 		await expect(occurrencesOf(series.id)).resolves.toMatchObject([
+			// Each kept row is its cycle, so the new day adds no second one beside it.
 			{ dueOn: "2026-09-05", status: "paid" },
-			// The new cadence's current cycle, as Sure's generator.
-			{ dueOn: "2026-09-15", status: "scheduled" },
 			{ dueOn: "2026-10-05", status: "scheduled" },
-			{ dueOn: "2026-10-15", status: "scheduled" },
 			{ dueOn: "2026-11-15", status: "scheduled" },
 			{ dueOn: "2026-12-15", status: "scheduled" },
+		]);
+	});
+
+	it("adds no second occurrence to a paid cycle when the due day moves, twice in a row, as Sure's #4380", async () => {
+		const accountId = await openAccount();
+		const series = await declareMortgage(accountId, { firstDueOn: "2026-09-05" });
+		const [paid = ""] = await addRows(accountId, [{ date: "2026-09-05", amount: -57_129 }]);
+		await addPayment(deps(), (await occurrencesOf(series.id))[0]!.id, { entryId: paid });
+
+		await editBill(deps(), series.id, { frequency: { preset: "monthly", dayOfMonth: "12" } });
+		await editBill(deps(), series.id, { frequency: { preset: "monthly", dayOfMonth: "14" } });
+
+		await expect(occurrencesOf(series.id)).resolves.toMatchObject([
+			{ dueOn: "2026-09-05", status: "paid" },
+			{ dueOn: "2026-10-14", status: "scheduled" },
+			{ dueOn: "2026-11-14", status: "scheduled" },
+			{ dueOn: "2026-12-14", status: "scheduled" },
+		]);
+	});
+
+	it("adds no second occurrence to an overdue cycle when the due day moves", async () => {
+		const accountId = await openAccount();
+		const series = await declareMortgage(accountId, { firstDueOn: "2026-09-05" });
+
+		await editBill(deps(), series.id, { frequency: { preset: "monthly", dayOfMonth: "12" } });
+
+		await expect(dueDates(series.id)).resolves.toEqual([
+			"2026-09-05",
+			"2026-10-12",
+			"2026-11-12",
+			"2026-12-12",
+		]);
+	});
+
+	it("keeps the other close day of a semimonthly bill when the paid one moves", async () => {
+		setToday("2026-10-03");
+		const accountId = await openAccount();
+		const series = await declareMortgage(accountId, {
+			firstDueOn: "2026-10-01",
+			frequency: { preset: "semimonthly", dayOfMonth: "1", secondDayOfMonth: "5" },
+		});
+		const [paid = ""] = await addRows(accountId, [{ date: "2026-10-01", amount: -57_129 }]);
+		await addPayment(deps(), (await occurrencesOf(series.id))[0]!.id, { entryId: paid });
+
+		await editBill(deps(), series.id, {
+			frequency: { preset: "semimonthly", dayOfMonth: "2", secondDayOfMonth: "5" },
+		});
+
+		await expect(dueDates(series.id)).resolves.toEqual([
+			"2026-10-01",
+			"2026-10-05",
+			"2026-11-02",
+			"2026-11-05",
+			"2026-12-02",
+			"2026-12-05",
 		]);
 	});
 

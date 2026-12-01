@@ -9,6 +9,7 @@ import {
 	derivedState,
 	effectiveDueOn,
 	horizonOf,
+	effectiveTolerance,
 	isCloseWorthy,
 	isMaterialShift,
 	learnedTolerance,
@@ -102,21 +103,27 @@ describe("isCloseWorthy", () => {
 	const expected = toMinorUnits(57_129);
 
 	it("closes on a single payment within 7.5 % of the expected amount, either side", () => {
-		expect(isCloseWorthy(expected, minor(57_136))).toBe(true);
-		expect(isCloseWorthy(toMinorUnits(10_000), minor(9250))).toBe(true);
-		expect(isCloseWorthy(toMinorUnits(10_000), minor(9249))).toBe(false);
-		expect(isCloseWorthy(toMinorUnits(10_000), minor(12_000))).toBe(true);
+		expect(isCloseWorthy(expected, minor(57_136), 75)).toBe(true);
+		expect(isCloseWorthy(toMinorUnits(10_000), minor(9250), 75)).toBe(true);
+		expect(isCloseWorthy(toMinorUnits(10_000), minor(9249), 75)).toBe(false);
+		expect(isCloseWorthy(toMinorUnits(10_000), minor(12_000), 75)).toBe(true);
+	});
+
+	it("widens the single payment's band to the tolerance the series learned", () => {
+		expect(isCloseWorthy(toMinorUnits(4000), minor(3320), 75)).toBe(false);
+		expect(isCloseWorthy(toMinorUnits(4000), minor(3320), 170)).toBe(true);
+		expect(isCloseWorthy(toMinorUnits(4000), minor(3319), 170)).toBe(false);
 	});
 
 	it("closes on payments summing to the expected amount, within one minor unit", () => {
-		expect(isCloseWorthy(toMinorUnits(10_000), minor(5000, 4999))).toBe(true);
-		expect(isCloseWorthy(toMinorUnits(10_000), minor(5000, 4998))).toBe(false);
-		expect(isCloseWorthy(toMinorUnits(10_000), minor(9000, 500))).toBe(false);
+		expect(isCloseWorthy(toMinorUnits(10_000), minor(5000, 4999), 75)).toBe(true);
+		expect(isCloseWorthy(toMinorUnits(10_000), minor(5000, 4998), 75)).toBe(false);
+		expect(isCloseWorthy(toMinorUnits(10_000), minor(9000, 500), 75)).toBe(false);
 	});
 
 	it("never closes without a payment, nor when nothing is expected", () => {
-		expect(isCloseWorthy(expected, [])).toBe(false);
-		expect(isCloseWorthy(toMinorUnits(0), minor(100))).toBe(false);
+		expect(isCloseWorthy(expected, [], 75)).toBe(false);
+		expect(isCloseWorthy(toMinorUnits(0), minor(100), 75)).toBe(false);
 	});
 });
 
@@ -128,13 +135,27 @@ describe("remainingOf", () => {
 	});
 });
 
+describe("effectiveTolerance", () => {
+	it("is the larger of 7.5 % and the learned tolerance, never past 25 %", () => {
+		expect(effectiveTolerance(null)).toBe(75);
+		expect(effectiveTolerance(40)).toBe(75);
+		expect(effectiveTolerance(170)).toBe(170);
+		expect(effectiveTolerance(400)).toBe(250);
+	});
+});
+
 describe("learnedTolerance", () => {
 	const expected = toMinorUnits(10_000);
 
 	it("learns 80 ‰ from a payment 8 % above that settles the occurrence", () => {
 		expect(learnedTolerance(toMinorUnits(10_800), expected, null, true)).toBe(80);
-		expect(learnedTolerance(toMinorUnits(10_801), expected, null, true)).toBe(80);
 		expect(learnedTolerance(toMinorUnits(10_805), expected, null, true)).toBe(81);
+	});
+
+	it("rounds up, so the payment that taught it stays inside its own band", () => {
+		expect(learnedTolerance(toMinorUnits(10_801), expected, null, true)).toBe(81);
+		expect(learnedTolerance(toMinorUnits(4680), toMinorUnits(4000), null, true)).toBe(170);
+		expect(learnedTolerance(toMinorUnits(10_755), expected, null, true)).toBe(76);
 	});
 
 	it("learns nothing within 7.5 %, below what it knows, past 25 %, or from a partial payment", () => {

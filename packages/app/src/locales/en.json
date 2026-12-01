@@ -2769,7 +2769,7 @@
 			"title": "This month in numbers",
 			"remaining": "Remaining this month",
 			"overdue": "Overdue",
-			"dueSoon": "Due within 7 days",
+			"dueSoon": "Due within 7 days, until {{date}}",
 			"paid": "Paid this month"
 		},
 		"next": {
@@ -2886,7 +2886,7 @@
 			"description": "Every tracked bill and income, with what they cost per month. Open one to see its payments and its price changes.",
 			"search": "Search bills",
 			"status": "Status",
-			"anyStatus": "All statuses",
+			"currentBills": "Current bills",
 			"statuses": {
 				"overdue": "Overdue",
 				"due": "Due soon",
@@ -2915,6 +2915,7 @@
 			"perMonth": "{{amount}}/month",
 			"noMatch": "No results",
 			"noMatchDescription": "Try removing a filter or changing the search.",
+			"endedHidden": "Ended bills are hidden.",
 			"rollup": "Subscriptions",
 			"monthly": "Per month",
 			"annual": "Per year",
@@ -2995,6 +2996,13 @@
 			"confirm": "Add bill",
 			"dismiss": "Not a bill",
 			"added": "Bill added to your recurring transactions",
+			"dismissed": "Dismissed. It won't be suggested again."
+		},
+		"suggestedIncome": {
+			"title": "Possible new income",
+			"confirm": "Add income",
+			"dismiss": "Not income",
+			"added": "Income added to your recurring transactions",
 			"dismissed": "Dismissed. It won't be suggested again."
 		},
 		"actions": "Actions for {{name}}",
@@ -4181,7 +4189,7 @@
 			"sign_mismatch": "This type does not match the direction of the transaction: a buy leaves the account, a sell, a dividend or interest enters it.",
 			"already_attached": "This transaction already pays this occurrence.",
 			"transfer_side": "A transfer only pays a recurring transfer to its account.",
-			"split_parent": "This transaction is split: attach one of its lines instead.",
+			"split_parent": "This transaction became a trade: it pays no bill.",
 			"invalid_number": "Enter a whole number.",
 			"invalid_year": "Invalid year.",
 			"invalid_area": "The area cannot be negative.",
@@ -4196,6 +4204,7 @@
 		"RECURRING_TRANSFER_ALREADY_EXISTS": "A recurring transfer already exists for this pair of accounts.",
 		"RECURRING_DISABLED": "Recurring transactions are turned off for this household.",
 		"PAYMENT_EXCEEDS_TRANSACTION": "This transaction's amount already pays other occurrences.",
+		"SPLIT_COUNTERPART_ALLOCATED": "That transaction is split, and the original charge or one of its parts is already applied to a bill.",
 		"GOAL_ACCOUNT_TAKEN": "Another goal now takes the whole balance of \"{{account}}\". Edit one of the two so it sets aside an amount there.",
 		"TRADES_NOT_SUPPORTED": "This account does not support trades: only an investment account and a crypto exchange receive them."
 	},

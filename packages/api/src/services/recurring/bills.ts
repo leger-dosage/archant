@@ -19,7 +19,7 @@ import { maxDate, today, weekdayOf } from "../../domain/dates.ts";
 import { normalizeLabel } from "../../domain/normalize-label.ts";
 import { nextDueDateOf } from "../../domain/recurring/bills.ts";
 import { ONCE_PRESET, applyFrequency } from "../../domain/recurring/frequency.ts";
-import { monthlyOn } from "../../domain/recurring/schedule.ts";
+import { matchesDay, monthlyOn } from "../../domain/recurring/schedule.ts";
 import { isKept, nextDateFrom, nextExpectedDate } from "../../domain/recurring/series.ts";
 import { AppError } from "../../lib/errors.ts";
 import { validationError } from "../../lib/zod-error.ts";
@@ -29,12 +29,56 @@ import { transferPair } from "../ledger/recurring.ts";
 import { getReportingCurrency } from "../settings.ts";
 import { requireSeries } from "./access.ts";
 import { assertOneOffCanMove, pinAmountsAlreadyDue, regenerateFuture } from "./occurrences.ts";
-import { insertRules, replaceRules } from "./rules.ts";
+import { insertRules, replaceRules, seriesWithSchedules } from "./rules.ts";
 import { getRecord, invalid, notFound, setRecurringStatus, setStatusWithin } from "./series.ts";
 import { ensureRecurringEnabled } from "./switch.ts";
 
 const alreadyExists = () =>
 	new AppError("RECURRING_ALREADY_EXISTS", "A series with this account, key and amount exists.");
+
+const transferAlreadyExists = () =>
+	new AppError(
+		"RECURRING_TRANSFER_ALREADY_EXISTS",
+		"A recurring transfer already exists for this pair of accounts.",
+	);
+
+/**
+ * Sure's `dedup_scope` for a recurring transfer: its day, so the same
+ * accounts and amount on another day of the month are another series.
+ */
+const transferScope = (day: number) => `day-${day}`;
+
+/**
+ * The ids of the recurring transfers, whatever their status, from `accountId`
+ * into `destinationAccountId` for `amount` in `currency`, on `day` when given.
+ */
+async function transferSeries(
+	tx: Pick<Transaction, "select">,
+	key: {
+		accountId: string | null;
+		destinationAccountId: string;
+		amount: MinorUnits;
+		currency: string;
+		day?: number;
+	},
+): Promise<string[]> {
+	const rows = await tx
+		.select({ id: recurringTransactions.id })
+		.from(recurringTransactions)
+		.where(
+			and(
+				key.accountId === null
+					? isNull(recurringTransactions.accountId)
+					: eq(recurringTransactions.accountId, key.accountId),
+				eq(recurringTransactions.destinationAccountId, key.destinationAccountId),
+				eq(recurringTransactions.amount, key.amount),
+				eq(recurringTransactions.currency, key.currency),
+				key.day === undefined ? undefined : eq(recurringTransactions.expectedDayOfMonth, key.day),
+			),
+		);
+
+	return rows.map((row) => row.id);
+}
 
 /**
  * The currency of a series without an account, as Sure's: the reporting one
@@ -252,10 +296,12 @@ export async function declareBill(
  * récurrent » on a transfer: an active manual recurring transfer from the
  * outflow's account into the inflow's, of the outflow's amount and currency
  * (AD-5), monthly on the outflow's day, last seen on its date and due next
- * from today on, named as Sure's `Transfer#name`. A series already on the
- * same account, destination, amount and currency, whatever its status,
- * answers `RECURRING_TRANSFER_ALREADY_EXISTS`, as Sure's controller, and
- * the switch off `RECURRING_DISABLED`, as its `transfer_feature_disabled`.
+ * from today on, named as Sure's `Transfer#name`, keyed by its day. A series
+ * on the same account, destination, amount and currency, whatever its
+ * status, whose schedule falls within two days of the transfer's date
+ * answers `RECURRING_TRANSFER_ALREADY_EXISTS`, as Sure's
+ * `transfer_series_for`: the same amount further apart is another series.
+ * The switch off answers `RECURRING_DISABLED`, as its `transfer_feature_disabled`.
  */
 export async function markTransferRecurring(
 	deps: ServiceDeps,
@@ -274,29 +320,30 @@ export async function markTransferRecurring(
 			}
 
 			const { outflow, destination } = pair;
-			const existing = await tx
-				.select({ id: recurringTransactions.id })
-				.from(recurringTransactions)
-				.where(
-					and(
-						eq(recurringTransactions.accountId, outflow.accountId),
-						eq(recurringTransactions.destinationAccountId, destination.id),
-						eq(recurringTransactions.amount, outflow.amount),
-						eq(recurringTransactions.currency, outflow.currency),
-					),
-				)
-				.get();
+			const key = {
+				accountId: outflow.accountId,
+				destinationAccountId: destination.id,
+				amount: outflow.amount,
+				currency: outflow.currency,
+			};
+			const same = await seriesWithSchedules(tx, await transferSeries(tx, key));
+			const day = Number(outflow.date.slice(8, 10));
 
-			if (existing !== undefined) {
-				throw new AppError(
-					"RECURRING_TRANSFER_ALREADY_EXISTS",
-					"A recurring transfer already exists for this pair of accounts.",
-				);
+			if (
+				[...same.values()].some((series) => matchesDay(series.schedule, outflow.date)) ||
+				// A series whose schedule moved off its key's day still holds the index.
+				(await taken(tx, {
+					...key,
+					merchantId: null,
+					labelKey: null,
+					dedupScope: transferScope(day),
+				}))
+			) {
+				throw transferAlreadyExists();
 			}
 
 			const id = crypto.randomUUID();
 			const now = Date.now();
-			const day = Number(outflow.date.slice(8, 10));
 			const rules = [monthlyOn(day)];
 			// Sure's `Transfer#name`: a payment into a liability, a transfer otherwise.
 			const name =
@@ -312,6 +359,7 @@ export async function markTransferRecurring(
 				labelKey: null,
 				label: outflow.label,
 				name,
+				dedupScope: transferScope(day),
 				amount: outflow.amount,
 				currency: outflow.currency,
 				expectedDayOfMonth: day,
@@ -508,9 +556,38 @@ async function editWithin(
 				: nextExpectedDate(schedule, current.lastOccurrenceDate));
 	const accountId = edit.accountId === undefined ? current.accountId : edit.accountId;
 	const moved = currency !== current.currency;
+	const key = await storedKeyOf(tx, id);
+	// Sure's `transfer_day_changing?`: a recurring transfer keyed by its day, or by nothing yet.
+	const transferDayMoved =
+		key.destinationAccountId !== null &&
+		schedule.expectedDayOfMonth !== current.expectedDayOfMonth &&
+		(key.dedupScope === "" || key.dedupScope.startsWith("day-"));
+	// Sure's `sync_transfer_dedup_scope`: the key follows the day.
+	const dedupScope = transferDayMoved ? transferScope(schedule.expectedDayOfMonth) : key.dedupScope;
+
+	// Sure's `transfer_day_not_taken`, whatever the other series' scope.
 	if (
-		(accountId !== current.accountId || amount !== current.amount || moved) &&
-		(await taken(tx, { ...(await storedKeyOf(tx, id)), accountId, amount, currency }, id))
+		transferDayMoved &&
+		key.destinationAccountId !== null &&
+		(
+			await transferSeries(tx, {
+				accountId,
+				destinationAccountId: key.destinationAccountId,
+				amount,
+				currency,
+				day: schedule.expectedDayOfMonth,
+			})
+		).some((other) => other !== id)
+	) {
+		throw alreadyExists();
+	}
+
+	if (
+		(accountId !== current.accountId ||
+			amount !== current.amount ||
+			moved ||
+			dedupScope !== key.dedupScope) &&
+		(await taken(tx, { ...key, dedupScope, accountId, amount, currency }, id))
 	) {
 		throw alreadyExists();
 	}
@@ -534,6 +611,7 @@ async function editWithin(
 			anchorDate,
 			endAfterCount,
 			expectedDayOfMonth: schedule.expectedDayOfMonth,
+			dedupScope,
 			nextExpectedDate: next,
 			...(change === null ? {} : { schedulePinnedAt: Date.now() }),
 			updatedAt: Date.now(),

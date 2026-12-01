@@ -14,7 +14,7 @@ import { percentOf } from "../domain/holdings/positions.ts";
 import { lastBalanceOnOrBefore } from "./ledger/balances.ts";
 import { holdingsValueOn, reportSales } from "./ledger/holdings.ts";
 import { investmentFunding, investmentMarketFlows } from "./ledger/queries.ts";
-import { readInvestmentFigures, reportedAccounts } from "./reports.ts";
+import { readInvestmentFigures, reportedAccounts, saleAccounts } from "./reports.ts";
 
 const amount = (value: bigint) => toMinorUnits(Number(value));
 const sum = (values: readonly (MinorUnits | null)[]) =>
@@ -22,9 +22,10 @@ const sum = (values: readonly (MinorUnits | null)[]) =>
 
 /** Every report investment amount comes from the same eligible accounts and explicit period. */
 export async function getReportInvestments(deps: ServiceDeps, range: DateRange) {
-	const [{ summary, accounts, positions }, fundingAccounts] = await Promise.all([
+	const [{ summary, accounts, positions }, fundingAccounts, sellers] = await Promise.all([
 		readInvestmentFigures(deps, range),
 		reportedAccounts(deps),
+		saleAccounts(deps),
 	]);
 	const accountIds = accounts.map((account) => account.id);
 	const before = addDays(range.from, -1);
@@ -44,7 +45,7 @@ export async function getReportInvestments(deps: ServiceDeps, range: DateRange) 
 			}),
 		),
 		investmentMarketFlows(deps, { ...range, accountIds }),
-		reportSales(deps.db, { ...range, accountIds }),
+		reportSales(deps.db, { ...range, accountIds: sellers.counted.map((account) => account.id) }),
 		investmentFunding(deps, {
 			...range,
 			accountIds: fundingAccounts.counted.map((account) => account.id),
@@ -91,7 +92,7 @@ export async function getReportInvestments(deps: ServiceDeps, range: DateRange) 
 			if (next === undefined || sale.snapshotDate === null || next.date > sale.snapshotDate) {
 				break;
 			}
-			const extra = purchaseAverage([next], summary.available ? summary.currency : "EUR");
+			const extra = purchaseAverage([next], sellers.currency);
 			prefix.average.quantity += extra.quantity;
 			prefix.average.value += extra.value;
 			prefix.index += 1;
@@ -121,13 +122,13 @@ export async function getReportInvestments(deps: ServiceDeps, range: DateRange) 
 								costBasisLocked: lock !== undefined,
 								purchases: prefix.average,
 							},
-							summary.available ? summary.currency : "EUR",
+							sellers.currency,
 						),
 		};
 	});
 	const gainsByTaxTreatment = INVESTMENT_TAX_TREATMENTS.flatMap((treatment) => {
 		const groupAccountIds = new Set(
-			accounts
+			sellers.counted
 				.filter((account) => investmentTaxTreatment(account) === treatment)
 				.map((account) => account.id),
 		);
@@ -160,10 +161,27 @@ export async function getReportInvestments(deps: ServiceDeps, range: DateRange) 
 			},
 		];
 	});
+	// Sure shows the card for a disposal alone, its figures over no account,
+	// so a household whose only brokerage is closed still sees its gains.
+	const card =
+		summary.available || sales.length === 0
+			? summary
+			: ({
+					available: true,
+					period: null,
+					from: range.from,
+					to: range.to,
+					currency: sellers.currency,
+					value: toMinorUnits(0),
+					totalReturn: null,
+					holdings: [],
+					activity: { contributions: toMinorUnits(0), withdrawals: toMinorUnits(0), trades: 0 },
+					leftOut: [],
+				} as const);
 	return {
-		investments: summary.available
+		investments: card.available
 			? {
-					...summary,
+					...card,
 					periodReturn,
 					gainsByTaxTreatment,
 					accounts: accounts.map((account) => ({
@@ -174,9 +192,9 @@ export async function getReportInvestments(deps: ServiceDeps, range: DateRange) 
 						balance: account.balance,
 					})),
 				}
-			: summary,
+			: card,
 		investmentFlows: {
-			available: summary.available && (funding.contributions > 0n || funding.withdrawals > 0n),
+			available: card.available && (funding.contributions > 0n || funding.withdrawals > 0n),
 			currency: fundingAccounts.currency,
 			contributions: amount(funding.contributions),
 			withdrawals: amount(funding.withdrawals),

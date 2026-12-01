@@ -119,6 +119,25 @@ export async function reportedAccounts(
 }
 
 /**
+ * The accounts whose period sales the reports' investment card lists, as
+ * Sure's `period_sell_trades`: those holding securities, included in reports
+ * and held in the reporting currency (AD-6), closed ones too. Sure
+ * `5e2ef77bb` reads a closed account's disposal, which `reportedAccounts`
+ * would drop with the account.
+ */
+export async function saleAccounts(deps: ServiceDeps) {
+	const currency = await getReportingCurrency(deps.db);
+	const rows = await deps.db.select().from(accounts).where(accountScope(deps, "finance"));
+
+	return {
+		currency,
+		counted: rows.filter(
+			(row) => holdsSecurities(row.type) && !row.excludedFromReports && row.currency === currency,
+		),
+	};
+}
+
+/**
  * The accounts every cash-flow report counts, as Sure's
  * `IncomeStatement#eligible_accounts`: `reportedAccounts`' without the
  * tax-advantaged ones, a PEA, an assurance-vie, a retirement plan or a
@@ -775,10 +794,14 @@ export type CashFlowStatistics = {
 
 /**
  * Sure's monthly statistics over every row of `getCashFlowMonths`, so they
- * never depend on the month shown.
+ * never depend on the month shown; `currentMonth` is today's month as
+ * `rows` group it, which bounds a category's average.
  */
-export function statisticsOf(rows: readonly MonthlyCashFlowRow[]): CashFlowStatistics {
-	return { family: familyStats(rows), categories: categoryStats(rows) };
+export function statisticsOf(
+	rows: readonly MonthlyCashFlowRow[],
+	currentMonth: IsoMonth,
+): CashFlowStatistics {
+	return { family: familyStats(rows), categories: categoryStats(rows, currentMonth) };
 }
 
 /**
@@ -787,7 +810,7 @@ export function statisticsOf(rows: readonly MonthlyCashFlowRow[]): CashFlowStati
  * a reserve uses to set its target.
  */
 export async function getCashFlowStatistics(deps: ServiceDeps): Promise<CashFlowStatistics> {
-	return statisticsOf(await getCashFlowMonths(deps));
+	return statisticsOf(await getCashFlowMonths(deps), today(deps.timeZone).slice(0, 7));
 }
 
 /** Sure's `MAX_MONTH_BUCKETS`: the monthly series of a period holds 36 months at most. */
