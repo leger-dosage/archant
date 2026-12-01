@@ -1,6 +1,7 @@
 import type { IsoDate } from "../../domain/dates.ts";
 import type { MatchEntry } from "../../domain/recurring/matcher.ts";
 import type { Transaction } from "./shared.ts";
+import type { SQLWrapper } from "drizzle-orm";
 
 import {
 	and,
@@ -10,12 +11,14 @@ import {
 	gt,
 	gte,
 	inArray,
+	isNotNull,
 	lt,
 	not,
 	notInArray,
 	or,
 	sql,
 } from "drizzle-orm";
+import { QueryBuilder, alias } from "drizzle-orm/sqlite-core";
 
 import type { AccountType } from "@archant/data/account-types";
 import type { MinorUnits } from "@archant/data/money";
@@ -44,6 +47,20 @@ import {
 
 type Reader = Pick<Transaction, "select">;
 
+const splitLine = alias(entries, "split_line");
+
+/**
+ * The parents of a split into transactions (AD-20): a transaction converted
+ * into a trade, whose only child is the trade, is left out, being no charge
+ * a bill can claim (AD-22).
+ */
+const transactionSplitParentIds = new QueryBuilder()
+	.select({ id: splitLine.parentEntryId })
+	.from(splitLine)
+	.where(and(isNotNull(splitLine.parentEntryId), eq(splitLine.kind, "transaction")));
+
+const isTransactionSplitParent = (id: SQLWrapper) => inArray(id, transactionSplitParentIds);
+
 /**
  * The transactions dated within `window`, as the recurring matcher reads
  * them: split parents and transfer sides marked rather than left out, so the
@@ -67,7 +84,8 @@ export async function matchableTransactions(
 			label: transactions.label,
 			pending: transactions.pending,
 			excluded: transactions.excluded,
-			splitParent: sql<number>`${isSplitParent(entries.id)}`,
+			splitParent: sql<number>`${isTransactionSplitParent(entries.id)}`,
+			parentEntryId: entries.parentEntryId,
 			transferKind: transferColumns.transferKind,
 			transferStatus: transferColumns.transferStatus,
 			intoAccountId: counterpartEntry.accountId,
@@ -190,8 +208,8 @@ export type OccurrenceTransaction = {
 
 /**
  * Sure's `candidate_entries` over its `candidate_scope`: transactions of
- * `accountId`, else of every account, in `currency` and of `sign`, never a
- * split parent nor one of `held`, a transfer side only for a recurring
+ * `accountId`, else of every account, in `currency` and of `sign`, never one
+ * converted into a trade nor one of `held`, a transfer side only for a recurring
  * transfer; within `window`, or, with `q`, whose label contains it whatever
  * its date. Nearest `target` in magnitude first, then nearest `dueOn`, then
  * newest, `limit` at most.
@@ -233,7 +251,7 @@ export async function occurrenceTransactions(
 				scope.accountId === null ? undefined : eq(entries.accountId, scope.accountId),
 				eq(entries.currency, scope.currency),
 				scope.sign === "outflow" ? lt(entries.amount, 0) : gt(entries.amount, 0),
-				notSplitParent,
+				or(notSplitParent, isTransactionSplitParent(entries.id)),
 				scope.held.length === 0 ? undefined : notInArray(entries.id, [...scope.held]),
 				scope.transfers
 					? undefined
@@ -329,6 +347,27 @@ export async function transferPair(db: Reader, transferId: string): Promise<Tran
 	};
 }
 
+/**
+ * Sure's `Entry#split_counterparts`: the other side of `entry`'s split, its
+ * parent or its lines. Siblings are separate money and are left out.
+ */
+export async function splitCounterparts(
+	db: Reader,
+	entry: { id: string; parentEntryId: string | null },
+): Promise<string[]> {
+	const rows = await db
+		.select({ id: entries.id })
+		.from(entries)
+		.where(
+			or(
+				eq(entries.parentEntryId, entry.id),
+				entry.parentEntryId === null ? undefined : eq(entries.id, entry.parentEntryId),
+			),
+		);
+
+	return rows.map((row) => row.id);
+}
+
 /** A transaction the owner attaches to an occurrence; `null` for no transaction of this id. */
 export async function paymentTransaction(
 	db: Reader,
@@ -340,7 +379,12 @@ export async function paymentTransaction(
 	date: IsoDate;
 	currency: string;
 	label: string;
+	/** Set on a split's line: its parent. */
+	parentEntryId: string | null;
+	/** A split into transactions, whose parent a bill can claim. */
 	splitParent: boolean;
+	/** Converted into a trade (AD-22): no bill claims it. */
+	converted: boolean;
 	transfer: MatchEntry["transfer"];
 } | null> {
 	const row = await db
@@ -351,7 +395,9 @@ export async function paymentTransaction(
 			date: entries.date,
 			currency: entries.currency,
 			label: transactions.label,
-			splitParent: sql<number>`${isSplitParent(entries.id)}`,
+			parentEntryId: entries.parentEntryId,
+			parent: sql<number>`${isSplitParent(entries.id)}`,
+			splitParent: sql<number>`${isTransactionSplitParent(entries.id)}`,
 			transferKind: transferColumns.transferKind,
 			transferStatus: transferColumns.transferStatus,
 			intoAccountId: counterpartEntry.accountId,
@@ -368,12 +414,13 @@ export async function paymentTransaction(
 		return null;
 	}
 
-	const { transferKind, transferStatus, intoAccountId, ...rest } = row;
+	const { transferKind, transferStatus, intoAccountId, parent, ...rest } = row;
 
 	return {
 		...rest,
 		amount: toMinorUnits(row.amount),
 		splitParent: Boolean(row.splitParent),
+		converted: Boolean(parent) && !row.splitParent,
 		transfer: matchSideOf(transferKind, transferStatus, intoAccountId),
 	};
 }
