@@ -16,7 +16,7 @@ import { transactionFormSchema } from "@archant/api/schemas/transactions";
 import type { AccountType } from "@archant/data/account-types";
 import { supportsTrades } from "@archant/data/account-types";
 import type { CurrencyCode } from "@archant/data/money";
-import { categorySetOnOutflow } from "@archant/data/transfer-kinds";
+import { categorySetOnOutflow, countedTransfer } from "@archant/data/transfer-kinds";
 
 import { ActivityLabelField } from "@/components/ActivityLabelField";
 import { AmountField } from "@/components/AmountField";
@@ -481,8 +481,9 @@ export function TransactionForm({
 				{transaction !== null && !splitParent && (!splitChild || transfer !== null) && (
 					<TransferBlock transaction={transaction} transfer={transfer} onChange={setTransfer} />
 				)}
-				{/* A transfer side follows a series only through « Marquer comme récurrent », as Sure's. */}
-				{transaction !== null && !splitParent && transfer === null && (
+				{/* A transfer side follows a series only through « Marquer comme récurrent », as Sure's;
+				    a proposal's is a standard row. */}
+				{transaction !== null && !splitParent && countedTransfer(transfer) === null && (
 					<RecurringBlock transaction={transaction} dirty={dirty} />
 				)}
 
@@ -621,8 +622,8 @@ export function TransactionForm({
 							</div>
 						)}
 
-					{/* Sure's drawer shows neither on a transfer side. */}
-					{transaction !== null && transfer === null && (
+					{/* Sure's drawer shows neither on a transfer side; a proposal's is a standard row. */}
+					{transaction !== null && countedTransfer(transfer) === null && (
 						<div className="flex flex-col gap-1.5">
 							<Label htmlFor="transaction-merchant">{t("transactions.form.merchant")}</Label>
 							<MerchantField
@@ -638,7 +639,7 @@ export function TransactionForm({
 						</div>
 					)}
 
-					{transaction !== null && transfer === null && (
+					{transaction !== null && countedTransfer(transfer) === null && (
 						<div className="flex flex-col gap-1.5">
 							<Label htmlFor="transaction-tags">{t("transactions.form.tags")}</Label>
 							<TagsField

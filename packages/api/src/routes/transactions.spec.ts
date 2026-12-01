@@ -1288,7 +1288,7 @@ describe("POST /api/transactions/bulk-delete", () => {
 		});
 
 		expect(response.status).toBe(200);
-		expect(await response.json()).toEqual({ data: { deleted: 3 } });
+		expect(await response.json()).toEqual({ data: { deleted: 3, skipped: 0 } });
 		await expect(transactionIds(first.account.id)).resolves.toEqual([]);
 		await expect(transactionIds(second.account.id)).resolves.toEqual([]);
 		await expect(balanceOf(first.account.id)).resolves.toBe(123456);
@@ -1301,7 +1301,7 @@ describe("POST /api/transactions/bulk-delete", () => {
 
 		await expect(
 			request("POST", "/api/transactions/bulk-delete", { filter: { account: account.id } }),
-		).resolves.toEqual({ status: 200, body: { data: { deleted: 3 } } });
+		).resolves.toEqual({ status: 200, body: { data: { deleted: 3, skipped: 0 } } });
 		await expect(balanceOf(account.id)).resolves.toBe(123456);
 	});
 
@@ -1550,7 +1550,7 @@ async function syncOwn(accountId: string, lines: NormalizedTransaction[]) {
 		{ db, timeZone: "Europe/Paris" },
 		accountId,
 		{ transactions: lines, balance: null, rejected: [] },
-		{ connectionId },
+		{ connectionId, pendingTotal: toMinorUnits(0) },
 		{ origin: "sync" },
 	);
 

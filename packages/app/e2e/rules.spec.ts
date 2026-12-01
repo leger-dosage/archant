@@ -23,6 +23,18 @@ const ruleRow = (page: Page, text: string) =>
 const dialog = (page: Page) =>
 	page.getByRole("dialog", { name: /^(Ajouter une|Modifier la) règle$/u });
 
+/**
+ * Clicks the rule dialog's « Enregistrer » once every picker has closed. A
+ * picker's popover fades out for 100 ms over the footer, and a click that
+ * lands on it never submits. On a slow CI runner Playwright's overlap check
+ * let such a click through once in a while: the dialog stayed open, no
+ * request sent.
+ */
+async function save(page: Page) {
+	await expect(page.getByRole("listbox")).toHaveCount(0);
+	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+}
+
 const categoryAction = (value: string) => ({ actionType: "set_transaction_category", value });
 
 // The confirmation after a creation or from a menu, the only alert dialog then open.
@@ -87,7 +99,7 @@ test("a rule saved from the form categorises the next imported transaction it ma
 	await dialog(page).getByLabel("Valeur de la condition 1").fill("carrefour");
 	await dialog(page).getByRole("button", { name: "Catégorie", exact: true }).click();
 	await page.getByRole("option", { name: "Courses", exact: true }).click();
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 
 	await expect(dialog(page)).toBeHidden();
 	await later(page);
@@ -118,7 +130,7 @@ test("an immediate rule classifies a transaction saved in the account form", asy
 	await dialog(page).getByLabel("Valeur de la condition 1").fill(label);
 	await dialog(page).getByRole("button", { name: "Catégorie", exact: true }).click();
 	await page.getByRole("option", { name: "Courses", exact: true }).click();
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 	await later(page);
 
 	await page.getByRole("link", { name: new RegExp(account.name) }).click();
@@ -248,7 +260,7 @@ test("« Modifier » reopens the form filled in and saves, « Supprimer » remov
 			.locator('[data-slot="category-pill"] svg.lucide-tag'),
 	).toBeVisible();
 	await value.fill(after);
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 
 	// An edit asks nothing and keeps the switch, as Sure's `update`.
 	await expect(dialog(page)).toBeHidden();
@@ -326,7 +338,7 @@ test("« Modifier » on an amount rule shows the amount as typed, and saving it 
 		.click();
 	await page.getByRole("menuitem", { name: "Modifier" }).click();
 	await expect(dialog(page).getByLabel("Valeur de la condition 1")).toHaveValue("50.00");
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 
 	// An edit asks nothing, as Sure's `update`.
 	await expect(dialog(page)).toBeHidden();
@@ -360,7 +372,7 @@ test("an amount rule saved from the form steps by the cent and categorises a lin
 	await dialog(page).getByLabel("Valeur de la condition 2").fill(marker);
 	await dialog(page).getByRole("button", { name: "Catégorie", exact: true }).click();
 	await page.getByRole("option", { name: category.name, exact: true }).click();
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 
 	await expect(dialog(page)).toBeHidden();
 	await applyDialog(page).getByRole("button", { name: "Confirmer les modifications" }).click();
@@ -380,7 +392,7 @@ test("« À partir du » is saved with the rule and shown again by « Modifier �
 	await dialog(page).getByLabel("Valeur de la condition 1").fill(value);
 	await dialog(page).getByRole("button", { name: "Catégorie", exact: true }).click();
 	await page.getByRole("option", { name: "Courses", exact: true }).click();
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 	await expect(dialog(page)).toBeHidden();
 	await later(page);
 
@@ -397,7 +409,7 @@ test("the form points at an empty value or a missing action, and saves nothing",
 	await visit(page);
 	await page.getByRole("button", { name: "Ajouter une règle" }).click();
 
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 	await expect(dialog(page).getByLabel("Valeur de la condition 1")).toHaveAttribute(
 		"aria-invalid",
 		"true",
@@ -406,7 +418,7 @@ test("the form points at an empty value or a missing action, and saves nothing",
 
 	await dialog(page).getByLabel("Valeur de la condition 1").fill("carrefour");
 	await dialog(page).getByRole("button", { name: "Retirer l'action 1" }).click();
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 	await expect(dialog(page).getByText("Ajoutez au moins une action.")).toBeVisible();
 
 	await dialog(page).getByRole("button", { name: "Annuler" }).click();
@@ -505,7 +517,7 @@ test("a rule « Libellé » « Ne contient pas » reads so in the list", async (
 	await dialog(page).getByLabel("Valeur de la condition 1").fill(marker);
 	await dialog(page).getByRole("button", { name: "Catégorie", exact: true }).click();
 	await page.getByRole("option", { name: "Courses", exact: true }).click();
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 
 	await expect(dialog(page)).toBeHidden();
 	await later(page);
@@ -524,7 +536,7 @@ test("a rule « Détails bancaires » « Contient » is saved, read in the list 
 	await dialog(page).getByLabel("Valeur de la condition 1").fill("5411");
 	await dialog(page).getByRole("button", { name: "Catégorie", exact: true }).click();
 	await page.getByRole("option", { name: "Courses", exact: true }).click();
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 
 	await expect(dialog(page)).toBeHidden();
 	await later(page);
@@ -564,7 +576,7 @@ test("a rule setting the activity label « Dividende » offers Sure's 13 labels,
 		"Autre",
 	]);
 	await choose(page, "Définir le libellé d'activité", "Dividende");
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 
 	await expect(dialog(page)).toBeHidden();
 	await later(page);
@@ -593,7 +605,7 @@ test("a merchant condition saved through its picker reads « Marchand est … »
 	await page.getByRole("option", { name: merchant.name, exact: true }).click();
 	await dialog(page).getByRole("button", { name: "Catégorie", exact: true }).click();
 	await page.getByRole("option", { name: category.name, exact: true }).click();
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 
 	await expect(dialog(page)).toBeHidden();
 	// A new merchant holds no transaction yet.
@@ -645,7 +657,7 @@ test("a rule with four actions sets the merchant, two tags and the label of an i
 	await dialog(page).getByRole("textbox", { name: "Renommer", exact: true }).fill(renamed);
 	await dialog(page).getByRole("button", { name: "Ajouter une action" }).click();
 	await choose(page, "Action 4", "Exclure");
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 
 	await expect(dialog(page)).toBeHidden();
 	await later(page);
@@ -713,7 +725,7 @@ test("the form points at an empty « Renommer » and saves nothing", async ({ pa
 	await dialog(page).getByLabel("Valeur de la condition 1").fill("carrefour");
 	await choose(page, "Action 1", "Renommer");
 
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 
 	const rename = dialog(page).getByRole("textbox", { name: "Renommer", exact: true });
 	await expect(rename).toHaveAttribute("aria-invalid", "true");
@@ -737,7 +749,7 @@ test("a replacement in the label cleans the label of an imported card terminal l
 	await choose(page, "Action 1", "Remplacer dans le libellé");
 	await dialog(page).getByRole("textbox", { name: "Rechercher", exact: true }).fill("\\\\");
 	await dialog(page).getByRole("textbox", { name: "Remplacer par", exact: true }).fill(" ");
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 
 	await expect(dialog(page)).toBeHidden();
 	await later(page);
@@ -770,7 +782,7 @@ test("the form points at a pattern RE2 refuses and saves nothing", async ({ page
 	await choose(page, "Action 1", "Remplacer dans le libellé");
 	await dialog(page).getByRole("textbox", { name: "Rechercher", exact: true }).fill("(a)\\1");
 
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 
 	await expect(
 		dialog(page).getByRole("textbox", { name: "Rechercher", exact: true }),
@@ -792,7 +804,7 @@ async function reopenAndSaveReplacement(page: Page, marker: string) {
 	await expect(
 		dialog(page).getByRole("textbox", { name: "Remplacer par", exact: true }),
 	).toHaveValue(" ");
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 	await expect(dialog(page)).toBeHidden();
 }
 
@@ -824,7 +836,7 @@ test("an action changed away from a replacement saves without the replacement ty
 	await choose(page, "Action 1", "Renommer");
 	await dialog(page).getByRole("textbox", { name: "Renommer", exact: true }).fill("Leclerc");
 
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 
 	await expect(dialog(page)).toBeHidden();
 	await later(page);
@@ -849,7 +861,7 @@ async function saveCoursesRule(page: Page, value: string) {
 	await dialog(page).getByLabel("Valeur de la condition 1").fill(value);
 	await dialog(page).getByRole("button", { name: "Catégorie", exact: true }).click();
 	await page.getByRole("option", { name: "Courses", exact: true }).click();
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 	await expect(dialog(page)).toBeHidden();
 }
 
@@ -1199,7 +1211,7 @@ test("a merchant created from the action's picker is picked and read back in the
 	await expect(dialog(page).getByRole("button", { name: "Marchand", exact: true })).toHaveText(
 		name,
 	);
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 	await expect(dialog(page)).toBeHidden();
 	await later(page);
 	await expect(
@@ -1222,7 +1234,7 @@ test("a category created from the action's picker lands at the top of the list",
 	await expect(dialog(page).getByRole("button", { name: "Catégorie", exact: true })).toHaveText(
 		name,
 	);
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 	await expect(dialog(page)).toBeHidden();
 	await later(page);
 	await expect(
@@ -1257,7 +1269,7 @@ test("a tag created from the condition's picker is picked and read back in the l
 	).toHaveText(name);
 	await dialog(page).getByRole("button", { name: "Catégorie", exact: true }).click();
 	await page.getByRole("option", { name: category.name, exact: true }).click();
-	await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+	await save(page);
 	await expect(dialog(page)).toBeHidden();
 	await later(page);
 	await expect(
@@ -1389,7 +1401,7 @@ test.describe("rules on a phone", () => {
 			.toBe(0);
 		const edited = uniqueName("Marché fictif");
 		await value.fill(edited);
-		await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+		await save(page);
 		await expect(rulesList(page)).toContainText(edited);
 
 		const category = await api.createCategory();

@@ -249,6 +249,59 @@ export function occurrencesPerYear(schedule: Schedule): number {
 	}, 0);
 }
 
+/**
+ * Sure's `half_cycle`: just under half the cycle, at least a day. The matcher's
+ * window and generation's stand-ins both reach this far, so they agree on
+ * which cycle a date belongs to.
+ */
+export function halfCycleDays(schedule: Schedule): number {
+	const cycleDays = Math.floor(DAYS_PER_YEAR / occurrencesPerYear(schedule));
+
+	return Math.max(Math.floor((cycleDays - 1) / 2), 1);
+}
+
+/**
+ * Sure's `OccurrenceGenerator#stood_in_for`: the dates of `schedule` that a
+ * row of `rows`, all due between `start` and `end`, already stands for. A row
+ * whose original date the schedule no longer produces, kept by an edit as
+ * paid, skipped or past due, is its cycle: it stands for the one scheduled
+ * date nearest its due date within `halfCycleDays`, the earlier on a tie, so
+ * a close second day of the schedule is still generated. A row the schedule
+ * produces stands for nothing.
+ */
+export function stoodInFor(
+	schedule: Schedule,
+	rows: readonly { originalDueOn: IsoDate; dueOn: IsoDate }[],
+	start: IsoDate,
+	end: IsoDate,
+): Set<IsoDate> {
+	const reach = halfCycleDays(schedule);
+	const nearby = occurrencesBetween(schedule, start, end);
+	const current = new Set(nearby);
+	const stoodIn = new Set<IsoDate>();
+
+	for (const row of rows) {
+		if (current.has(row.originalDueOn)) {
+			continue;
+		}
+
+		const distance = (date: IsoDate) => Math.abs(daysBetween(date, row.dueOn));
+		// `nearby` is sorted, so the first of the nearest is the earlier.
+		const nearest = nearby
+			.filter((date) => distance(date) <= reach)
+			.reduce<IsoDate | null>(
+				(best, date) => (best === null || distance(date) < distance(best) ? date : best),
+				null,
+			);
+
+		if (nearest !== null) {
+			stoodIn.add(nearest);
+		}
+	}
+
+	return stoodIn;
+}
+
 /** A non-negative exact fraction of minor units: numerator over denominator. */
 type Fraction = readonly [bigint, bigint];
 

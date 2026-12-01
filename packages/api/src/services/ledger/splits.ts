@@ -21,6 +21,7 @@ import {
 	isSplitParent,
 	lockedBy,
 	oneByOne,
+	refuseTransferredSplit,
 } from "./shared.ts";
 import { matchTransfers } from "./transfers.ts";
 
@@ -268,7 +269,8 @@ export async function splitTransaction(
  * notes, attachments, locks and transfer with it, and `lines` become new
  * children, as `splitTransaction` makes them. The parent stays excluded and
  * locked, as it is. Throws `NOT_FOUND` for an unknown or an unsplit
- * transaction, and `VALIDATION_ERROR` on `lines` as `checkLines` says,
+ * transaction, `SPLIT_PART_TRANSFERRED` while a line is a side of a
+ * confirmed transfer, and `VALIDATION_ERROR` on `lines` as `checkLines` says,
  * before any write. The matcher then weighs the new lines, as after a split.
  */
 export async function editSplit(
@@ -283,6 +285,7 @@ export async function editSplit(
 			const parent = await parentOf(tx, id);
 			const now = Date.now();
 
+			await refuseTransferredSplit(tx, parent.id);
 			await checkLines(tx, parent, lines);
 			await deleteTransactionRows(tx, await childIdsOf(tx, parent.id));
 			await insertChildren(tx, parent, lines, options.origin, now);
@@ -300,8 +303,9 @@ export async function editSplit(
  * child, and counts the parent again, as Sure's `unsplit!`. Its `excluded`
  * stays locked, now `false`: the user set it. A line's transfer goes with
  * it, the other side standard again, and the matcher weighs the parent.
- * Throws `NOT_FOUND` for an unknown or an unsplit transaction. Returns the
- * parent's id.
+ * Throws `NOT_FOUND` for an unknown or an unsplit transaction, and
+ * `SPLIT_PART_TRANSFERRED` while a line is a side of a confirmed transfer.
+ * Returns the parent's id.
  */
 export async function unsplitTransaction(
 	deps: ServiceDeps,
@@ -314,6 +318,7 @@ export async function unsplitTransaction(
 			const parent = await parentOf(tx, id);
 			const now = Date.now();
 
+			await refuseTransferredSplit(tx, parent.id);
 			await deleteTransactionRows(tx, await childIdsOf(tx, parent.id));
 			await tx
 				.update(transactions)

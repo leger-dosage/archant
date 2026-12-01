@@ -866,18 +866,17 @@ export async function bulkUpdateTransactions(
 	return { updated: matched, changed };
 }
 
-/** Deletes the selected transactions for good and counts them. */
+/**
+ * Deletes the selected transactions for good and counts them, and the splits
+ * it skipped because a line is a side of a confirmed transfer.
+ */
 export async function bulkDeleteTransactions(
 	deps: ServiceDeps,
 	body: BulkDeleteRequest,
-): Promise<{ deleted: number }> {
-	const deleted = await bulkDeleteLedgerTransactions(
-		deps,
-		await selectionOf(deps, body.selection),
-		{ origin: "user" },
-	);
-
-	return { deleted };
+): Promise<{ deleted: number; skipped: number }> {
+	return bulkDeleteLedgerTransactions(deps, await selectionOf(deps, body.selection), {
+		origin: "user",
+	});
 }
 
 /** A split as its sheet shows it: the parent, excluded, and its children, oldest first. */

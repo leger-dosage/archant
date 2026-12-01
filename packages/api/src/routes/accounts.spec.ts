@@ -3198,7 +3198,7 @@ describe("PATCH /api/accounts/:id/opening-balance", () => {
 		await linkBankAccount(
 			{ db: temp.db, timeZone: "Europe/Paris" },
 			account.id,
-			{ bankAccountId, balance: toMinorUnits(200000) },
+			{ bankAccountId, balance: toMinorUnits(200000), pendingCounted: null },
 			{ origin: "sync" },
 		);
 

@@ -280,14 +280,41 @@ test("« Supprimer » asks first, then the series is gone and detection never of
 
 	await expect(dialog).toBeHidden();
 	await expect(toast(page, "Récurrence supprimée")).toBeVisible();
-	// A detected series is ended, so « Terminée » holds it, and no other status.
-	await expect(row(page, label)).toContainText("Terminée");
+	// A detected series is ended, so it leaves « Factures en cours », Sure's
+	// #4581, and « Terminée » holds it.
+	await expect(row(page, label)).toHaveCount(0);
 
 	await detect(page);
 
 	await expect(suggestion(page, label)).toHaveCount(0);
-	await visit(page);
+	await page.goto(`${PAGE}&status=ended`);
 	await expect(row(page, label)).toContainText("Terminée");
+});
+
+test("a detected income is offered as a possible income in the settings, never as a bill", async ({
+	page,
+	api,
+}) => {
+	const account = await openAccount(api);
+	const label = uniqueName("Salaire");
+	await addMonthly(api, account.id, label, "2 400,00", 3);
+
+	await detect(page);
+
+	const strip = page.getByRole("table", { name: "Nouveaux revenus possibles" });
+	const offered = strip.getByRole("row").filter({ hasText: label });
+	await expect(offered.getByRole("button")).toHaveText([
+		"Ce n'est pas un revenu",
+		"Ajouter le revenu",
+	]);
+	await expect(suggestion(page, label)).toHaveCount(0);
+	await page.goto("/bills");
+	await expect(page.getByRole("heading", { level: 1, name: "Factures" })).toBeVisible();
+	await expect(page.getByText(label)).toHaveCount(0);
+
+	await page.goto(SETTINGS);
+	await offered.getByRole("button", { name: "Ajouter le revenu" }).click();
+	await expect(toast(page, "Revenu ajouté à vos récurrences")).toBeVisible();
 });
 
 test("« Nettoyer les obsolètes » sits beside « Identifier les modèles » and says what it retired", async ({

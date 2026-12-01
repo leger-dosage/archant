@@ -28,7 +28,7 @@ import { EXPENSE_TRANSFER_KINDS } from "@archant/data/transfer-kinds";
 
 import { LIKE_ESCAPE, escapeLike } from "../../domain/transaction-filter.ts";
 import { manualAccountIds } from "./reconciliation.ts";
-import { asInflow, asOutflow, notSplitParent } from "./shared.ts";
+import { asInflow, asOutflow, confirmedSide, notSplitParent } from "./shared.ts";
 
 /**
  * What narrows a transaction list. Every field is optional; an empty filter
@@ -140,8 +140,9 @@ export const both = (left: SQL, right: SQL): SQL => sql`(${left} and ${right})`;
 /**
  * The SQL twin of `direction` in `domain/cash-flow.ts`; the parity test in
  * `filter.spec.ts` keeps the two in step. It lives here because only the
- * ledger reads the money tables. `is` says whether a row is a transfer side,
- * any side, as Sure's `TRANSFER_KINDS`; `uncounted` whether it is a side
+ * ledger reads the money tables. `is` says whether a row is a side of a
+ * confirmed transfer, any side, as Sure's `TRANSFER_KINDS`, which a proposal
+ * never sets (`countedTransfer`); `uncounted` whether it is a side
  * cash flow never counts and that carries no category, every side but the
  * outflow of `EXPENSE_TRANSFER_KINDS`, as Sure's `UNCATEGORIZED_EXCLUDED_KINDS`;
  * `directions` are the filter's conditions built on `is`.
@@ -170,8 +171,8 @@ function transferSideOf(sides: { is: SQL; uncounted: SQL }): TransferSideSql {
  * cannot afford at 100,000 rows.
  */
 export const correlatedTransferSide = transferSideOf({
-	is: sql`exists (select 1 from ${transfers} where ${transfers.inflowTransactionId} = ${entries.id} or ${transfers.outflowTransactionId} = ${entries.id})`,
-	uncounted: sql`exists (select 1 from ${transfers} where ${transfers.inflowTransactionId} = ${entries.id} or (${transfers.outflowTransactionId} = ${entries.id} and ${notInArray(transfers.kind, [...EXPENSE_TRANSFER_KINDS])}))`,
+	is: sql`exists (select 1 from ${transfers} where (${transfers.inflowTransactionId} = ${entries.id} or ${transfers.outflowTransactionId} = ${entries.id}) and ${transfers.status} = 'confirmed')`,
+	uncounted: sql`exists (select 1 from ${transfers} where (${transfers.inflowTransactionId} = ${entries.id} or (${transfers.outflowTransactionId} = ${entries.id} and ${notInArray(transfers.kind, [...EXPENSE_TRANSFER_KINDS])})) and ${transfers.status} = 'confirmed')`,
 });
 
 /**
@@ -181,8 +182,8 @@ export const correlatedTransferSide = transferSideOf({
  * doubles, and SQLite drops either join when nothing reads it.
  */
 export const joinedTransferSide = transferSideOf({
-	is: sql`(${asInflow.id} is not null or ${asOutflow.id} is not null)`,
-	uncounted: sql`(${asInflow.id} is not null or (${asOutflow.id} is not null and ${notInArray(asOutflow.kind, [...EXPENSE_TRANSFER_KINDS])}))`,
+	is: sql`(${confirmedSide(asInflow)} or ${confirmedSide(asOutflow)})`,
+	uncounted: sql`(${confirmedSide(asInflow)} or (${confirmedSide(asOutflow)} and ${notInArray(asOutflow.kind, [...EXPENSE_TRANSFER_KINDS])}))`,
 });
 
 /**

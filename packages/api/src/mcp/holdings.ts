@@ -30,29 +30,36 @@ function costMoney(costBasis: Micros, currency: string): Money {
 }
 
 /**
- * Sure's `Holding#weight` as Rails writes it to JSON: `0` for a zero
- * amount and `1` for a zero balance, Ruby integers, else `amount / balance ×
- * 100` rounded half away from zero to two decimals, a `BigDecimal` that
- * Rails writes as a string, such as `"33.33"` or `"100.0"`.
+ * Sure's `Holding#weight` as Rails writes it to JSON: `0` for a zero amount,
+ * a Ruby integer, else `amount / denominator × 100` rounded half away from
+ * zero to two decimals, a `BigDecimal` that Rails writes as a string, such as
+ * `"33.33"` or `"100.0"`. Since `9b5b97679` the denominator is the largest of
+ * the balance, the account's holdings today and the amount, so cash below
+ * zero never pushes a weight past 100 %; `1` when none is above zero.
  */
-function sureWeight(amount: MinorUnits, balance: MinorUnits): number | string {
+function sureWeight(
+	amount: MinorUnits,
+	balance: MinorUnits,
+	holdingsTotal: MinorUnits,
+): number | string {
 	if (amount === 0) {
 		return 0;
 	}
 
-	if (balance === 0) {
+	const largest = Math.max(balance, holdingsTotal, amount);
+
+	if (largest <= 0) {
 		return 1;
 	}
 
 	const numerator = BigInt(Math.abs(amount)) * 10_000n;
-	const denominator = BigInt(Math.abs(balance));
+	const denominator = BigInt(largest);
 	const quotient = numerator / denominator;
 	const rounded = (numerator % denominator) * 2n >= denominator ? quotient + 1n : quotient;
 	const hundredths = rounded.toString().padStart(3, "0");
 	const fraction = hundredths.slice(-2).replace(/0+$/u, "") || "0";
 
-	// `BigDecimal` keeps the sign of a quotient rounded to zero, so `"-0.0"`.
-	return `${amount < 0 !== balance < 0 ? "-" : ""}${hundredths.slice(0, -2)}.${fraction}`;
+	return `${amount < 0 ? "-" : ""}${hundredths.slice(0, -2)}.${fraction}`;
 }
 
 export const getHoldings = defineTool({
@@ -76,7 +83,7 @@ export const getHoldings = defineTool({
 				weight: z
 					.union([z.string(), z.number()])
 					.describe(
-						"The share of its account's current balance, in percent, as Sure's: a decimal string such as \"33.33\"; 0 for a zero amount, 1 for a zero balance.",
+						"The share of the larger of its account's current balance and holdings, in percent, as Sure's: a decimal string such as \"33.33\"; 0 for a zero amount.",
 					),
 				average_cost: z
 					.number()
@@ -120,7 +127,7 @@ export const getHoldings = defineTool({
 						currency,
 						amount: Number(toDecimalString({ amount: holding.amount, currency })),
 						formatted_amount: formatMoney({ amount: holding.amount, currency }),
-						weight: sureWeight(holding.amount, holding.balance),
+						weight: sureWeight(holding.amount, holding.balance, holding.holdingsTotal),
 						average_cost: holding.costBasis === null ? null : numberOf(holding.costBasis),
 						formatted_average_cost: cost === null ? null : formatMoney(cost),
 						account: holding.account.name,
