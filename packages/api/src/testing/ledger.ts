@@ -10,6 +10,7 @@ import { and, eq, lte, or } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, expect, vi } from "vitest";
 
 import type { Micros } from "@archant/data/micros";
+import type { MinorUnits } from "@archant/data/money";
 import { toMinorUnits } from "@archant/data/money";
 import { balances } from "@archant/data/schema/balances";
 import { bankAccounts } from "@archant/data/schema/bank-accounts";
@@ -26,7 +27,7 @@ import { taggings } from "@archant/data/schema/taggings";
 import { tags } from "@archant/data/schema/tags";
 import { transactions } from "@archant/data/schema/transactions";
 import { transfers } from "@archant/data/schema/transfers";
-import type { TransferKind } from "@archant/data/transfer-kinds";
+import type { TransferKind, TransferStatus } from "@archant/data/transfer-kinds";
 
 import { createLogger } from "../lib/logger.ts";
 import { createAccount } from "../services/ledger/accounts.ts";
@@ -36,7 +37,7 @@ import { ingest } from "../services/ledger/ingest.ts";
 import { oneByOne } from "../services/ledger/shared.ts";
 import { recordSnapshot } from "../services/ledger/snapshots.ts";
 import { splitTransaction } from "../services/ledger/splits.ts";
-import { matchTransfer, unmatchTransfer } from "../services/ledger/transfers.ts";
+import { confirmTransfer, matchTransfer, unmatchTransfer } from "../services/ledger/transfers.ts";
 import { createTempDatabase } from "./temp-database.ts";
 
 // A live binding: `useLedgerDatabase` assigns it before the file's first test.
@@ -454,17 +455,20 @@ export async function transferRows(entryId: string) {
 		);
 }
 
+/** A transfer written as is, `confirmed` unless `status` says otherwise: only that one counts. */
 export async function insertTransfer(
 	outflow: string,
 	inflow: string,
 	kind: TransferKind,
 	db: ServiceDeps["db"] = temp.db,
+	status: TransferStatus = "confirmed",
 ) {
 	await db.insert(transfers).values({
 		id: crypto.randomUUID(),
 		outflowTransactionId: outflow,
 		inflowTransactionId: inflow,
 		kind,
+		status,
 		createdAt: 0,
 	});
 }
@@ -516,6 +520,14 @@ export async function matchedPair(date = "2026-09-10") {
 	}
 
 	return { ...household, amount, outflow, inflow, transfer };
+}
+
+/** `matchedPair`, its proposal confirmed: from then on its sides count as a transfer. */
+export async function confirmedPair(date = "2026-09-10") {
+	const pair = await matchedPair(date);
+	await confirmTransfer(deps(), pair.transfer.id, { origin: "user" });
+
+	return pair;
 }
 
 /** A transfer of `kind` from `outflowAccount` to `inflowAccount`, inserted as is. */
@@ -650,7 +662,11 @@ export const link = (accountId: string, bankAccountId: string, balance: number |
 	linkBankAccount(
 		deps(),
 		accountId,
-		{ bankAccountId, balance: balance === null ? null : toMinorUnits(balance) },
+		{
+			bankAccountId,
+			balance: balance === null ? null : toMinorUnits(balance),
+			pendingCounted: null,
+		},
 		{ origin: "sync" },
 	);
 
@@ -675,12 +691,13 @@ export const sync = (
 	connectionId: string,
 	lines: NormalizedTransaction[],
 	balance: ParsedStatement["balance"] = null,
+	pendingTotal: MinorUnits | null = toMinorUnits(0),
 ) =>
 	ingest(
 		deps(),
 		accountId,
 		{ transactions: lines, balance, rejected: [] },
-		{ connectionId },
+		{ connectionId, pendingTotal },
 		{ origin: "sync" },
 	);
 

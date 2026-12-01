@@ -1,4 +1,5 @@
 import type { BankBalance, BankConnector } from "../connectors/bank-connector.ts";
+import type { BalanceContext } from "../domain/balances/balance-context.ts";
 import type { ConnectionAlert } from "../domain/bank-connection-alert.ts";
 import type { IsoDate } from "../domain/dates.ts";
 import type { Env } from "../env.ts";
@@ -16,7 +17,7 @@ import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 
 import { randomUUID } from "node:crypto";
 
 import type { AccountSubtype, AccountType, BankAccountTarget } from "@archant/data/account-types";
-import type { CurrencyCode, MinorUnits } from "@archant/data/money";
+import type { CurrencyCode } from "@archant/data/money";
 import { DEFAULT_CURRENCY, isCurrencyCode, toMinorUnits } from "@archant/data/money";
 import { accounts } from "@archant/data/schema/accounts";
 import { bankAccounts } from "@archant/data/schema/bank-accounts";
@@ -25,6 +26,7 @@ import { bankConnections } from "@archant/data/schema/bank-connections";
 import type { Account, BankAccount } from "@archant/data/types";
 
 import { BankProviderError } from "../connectors/bank-connector.ts";
+import { balanceContext } from "../domain/balances/balance-context.ts";
 import { toStoredBankBalance } from "../domain/balances/stored-balance.ts";
 import { isLinkCandidate, suggestedTarget } from "../domain/bank-accounts.ts";
 import { connectionAlert } from "../domain/bank-connection-alert.ts";
@@ -725,7 +727,11 @@ export async function linkBankAccounts(
 	const errors: FieldError[] = [];
 	const seenBankAccounts = new Set<string>();
 	const seenAccounts = new Set<string>();
-	const planned: { link: LinkBankAccountsInput["links"][number]; bankAccount: BankAccount }[] = [];
+	const planned: {
+		link: LinkBankAccountsInput["links"][number];
+		bankAccount: BankAccount;
+		context: BalanceContext;
+	}[] = [];
 
 	for (const [index, link] of input.links.entries()) {
 		const bankAccount = byId.get(link.bankAccountId);
@@ -740,6 +746,7 @@ export async function linkBankAccounts(
 		}
 
 		seenBankAccounts.add(bankAccount.id);
+		let type: AccountType;
 
 		if (link.action === "link") {
 			const target = all.find((account) => account.id === link.accountId);
@@ -755,9 +762,17 @@ export async function linkBankAccounts(
 			}
 
 			seenAccounts.add(target.id);
+			type = target.type;
+		} else {
+			type = link.type;
 		}
 
-		planned.push({ link, bankAccount });
+		planned.push({
+			link,
+			bankAccount,
+			// No line read yet: a type listed twice is settled without bookings.
+			context: balanceContext(type, bankAccount, []),
+		});
 	}
 
 	const day = today(deps.timeZone);
@@ -776,25 +791,24 @@ export async function linkBankAccounts(
 	}
 
 	// Every balance before any write: one failure leaves the connection as it was.
-	let balances: (MinorUnits | null)[];
+	let balances: (BankBalance | null)[];
 
 	try {
 		balances = await Promise.all(
-			planned.map(async ({ bankAccount }) => {
+			planned.map(async ({ bankAccount, context }) => {
 				// Sure's `build_psu_headers`, as on a sync's balance read.
 				const balance = await connector.fetchBalance(
 					bankAccount.providerUid,
 					currencyOf(bankAccount),
 					{ requiredHeaders: connection.requiredPsuHeaders, ipAddress: connection.psuIpAddress },
+					context,
 				);
 
 				logOtherCurrencies(deps, { connectionId, bankAccountId: bankAccount.id }, balance);
 
 				// No conversion (FR56 wants the bank's own figure): a balance in
 				// another currency is as good as none.
-				return balance !== null && balance.currency === bankAccount.currency
-					? balance.amount
-					: null;
+				return balance !== null && balance.currency === bankAccount.currency ? balance : null;
 			}),
 		);
 	} catch (error) {
@@ -825,7 +839,8 @@ export async function linkBankAccounts(
 			if (link.action === "link") {
 				await requireAccount(inner, link.accountId, "edit");
 			}
-			const balance = balances[index] ?? null;
+			const bankBalance = balances[index] ?? null;
+			const balance = bankBalance?.amount ?? null;
 			const accountId =
 				link.action === "link"
 					? link.accountId
@@ -852,7 +867,11 @@ export async function linkBankAccounts(
 			await linkBankAccount(
 				inner,
 				accountId,
-				{ bankAccountId: bankAccount.id, balance },
+				{
+					bankAccountId: bankAccount.id,
+					balance,
+					pendingCounted: bankBalance?.pendingCounted ?? null,
+				},
 				{ origin: "sync" },
 			);
 			// A new link starts a new window: the account it now feeds gets the

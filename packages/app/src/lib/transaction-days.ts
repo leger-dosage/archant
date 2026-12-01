@@ -1,5 +1,7 @@
 import type { MinorUnits } from "@archant/data/money";
 import { toMinorUnits } from "@archant/data/money";
+import type { TransferStatus } from "@archant/data/transfer-kinds";
+import { countedTransfer } from "@archant/data/transfer-kinds";
 
 type DayRow = {
 	id: string;
@@ -9,7 +11,7 @@ type DayRow = {
 	/** The split this row is a line of, `null` for any other row. */
 	parentEntryId: string | null;
 	/** The transfer this row is a side of, pending included, `null` for any other row. */
-	transfer: { counterpartTransactionId: string } | null;
+	transfer: { counterpartTransactionId: string; status: TransferStatus } | null;
 };
 
 /**
@@ -89,10 +91,11 @@ function withoutShownInflows<Row extends DayRow>(items: readonly Row[]): Row[] {
  * The page's rows under one entry per day, as Sure's `_entry_group`: the
  * subtotal sums the rows shown, pending and excluded included as the filter
  * total counts them, so a day split across two pages shows two partial
- * subtotals rather than a figure the rows beneath it contradict. A transfer
- * side, pending proposal included, is never summed, as Sure's
- * `calculate_total` leaves transfers out: money moved between two accounts
- * is neither spent nor earned that day. A split's parent, from
+ * subtotals rather than a figure the rows beneath it contradict. A side of a
+ * confirmed transfer is never summed, as Sure's `calculate_total` leaves
+ * transfer kinds out: money moved between two accounts is neither spent nor
+ * earned that day. A proposal's side is, being the standard row it was until
+ * confirmed, though only its outflow shows when both are on the page. A split's parent, from
  * `splitParents`, is shown above its lines and never summed: the lines
  * already count its money.
  */
@@ -114,7 +117,7 @@ export function groupByDay<Row extends DayRow>(
 
 		day.items.push(item);
 
-		if (item.transfer !== null) {
+		if (countedTransfer(item.transfer) !== null) {
 			continue;
 		}
 

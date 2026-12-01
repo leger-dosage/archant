@@ -37,8 +37,21 @@ describe("showsCategory", () => {
 	] as const)(
 		"on a %s, shows it on the outflow: %s, on the inflow: %s",
 		(kind, outflow, inflow) => {
-			expect(showsCategory(toMinorUnits(-50000), { kind })).toBe(outflow);
-			expect(showsCategory(toMinorUnits(50000), { kind })).toBe(inflow);
+			expect(showsCategory(toMinorUnits(-50000), { kind, status: "confirmed" })).toBe(outflow);
+			expect(showsCategory(toMinorUnits(50000), { kind, status: "confirmed" })).toBe(inflow);
+		},
+	);
+
+	it.each([
+		["internal_move", true, true],
+		["credit_card_payment", true, true],
+		["loan_payment", true, false],
+		["investment_contribution", true, false],
+	] as const)(
+		"on a proposed %s, shows it on the outflow: %s, on the inflow: %s, as Sure's until confirmed",
+		(kind, outflow, inflow) => {
+			expect(showsCategory(toMinorUnits(-50000), { kind, status: "pending" })).toBe(outflow);
+			expect(showsCategory(toMinorUnits(50000), { kind, status: "pending" })).toBe(inflow);
 		},
 	);
 });

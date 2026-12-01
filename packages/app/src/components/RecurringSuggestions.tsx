@@ -59,34 +59,36 @@ function RecurringAmount({ item }: { item: RecurringData }) {
 /**
  * Sure's « Nouvelles factures possibles »: what detection found and the owner
  * has not settled, each with how often it was seen. A guest reads it without
- * its two buttons.
+ * its two buttons. With `income`, Sure's « Nouveaux revenus possibles » since
+ * #3675: a paycheck offered as « Ajouter la facture » read as a bill.
  */
 export function RecurringSuggestions({
 	items,
 	canWrite,
+	income = false,
 }: {
 	items: readonly RecurringData[];
 	canWrite: boolean;
+	income?: boolean;
 }) {
 	const { t } = useTranslation();
 	const setStatus = useSetRecurringStatus();
+	const keys = income ? "recurring.suggestedIncome" : "recurring.suggested";
 
 	const settle = (item: RecurringData, status: "active" | "ended") =>
 		setStatus.mutate(
 			{ id: item.id, status },
 			{
 				onSuccess: () =>
-					toast.success(
-						t(status === "active" ? "recurring.suggested.added" : "recurring.suggested.dismissed"),
-					),
+					toast.success(t(status === "active" ? `${keys}.added` : `${keys}.dismissed`)),
 				onError: (error) => showErrorToast(errorCodeOf(error)),
 			},
 		);
 
 	return (
 		<ListCard>
-			<InsetGroup level={2} title={t("recurring.suggested.title")} count={items.length}>
-				<Table aria-label={t("recurring.suggested.title")} className={GROUP_TABLE_INSET}>
+			<InsetGroup level={2} title={t(`${keys}.title`)} count={items.length}>
+				<Table aria-label={t(`${keys}.title`)} className={GROUP_TABLE_INSET}>
 					<TableHeader>
 						<TableRow className="border-line hover:bg-transparent">
 							<TableHead scope="col" className="type-overline text-muted-foreground">
@@ -130,14 +132,14 @@ export function RecurringSuggestions({
 												disabled={setStatus.isPending}
 												onClick={() => settle(item, "ended")}
 											>
-												{t("recurring.suggested.dismiss")}
+												{t(`${keys}.dismiss`)}
 											</Button>
 											<Button
 												size="sm"
 												disabled={setStatus.isPending}
 												onClick={() => settle(item, "active")}
 											>
-												{t("recurring.suggested.confirm")}
+												{t(`${keys}.confirm`)}
 											</Button>
 										</span>
 									</TableCell>

@@ -6,7 +6,13 @@ import { accounts } from "@archant/data/schema/accounts";
 import { merchants } from "@archant/data/schema/merchants";
 
 import { account, addRows, bill } from "../../testing/bills.ts";
-import { deps, occurrencesOf, temp, useRecurringDatabase } from "../../testing/recurring.ts";
+import {
+	confirmProposalOf,
+	deps,
+	occurrencesOf,
+	temp,
+	useRecurringDatabase,
+} from "../../testing/recurring.ts";
 import { updateTransaction } from "../ledger/edits.ts";
 import { oneByOne } from "../ledger/shared.ts";
 import { splitTransaction } from "../ledger/splits.ts";
@@ -144,6 +150,7 @@ describe("billPicker", () => {
 		const [refund = ""] = await addRows(accountId, ["2026-09-10"], "REMBOURSEMENT", 3000);
 		const [outflow = ""] = await addRows(accountId, ["2026-09-11"], "VIREMENT LIVRET", -50_000);
 		const [inflow = ""] = await addRows(savings, ["2026-09-11"], "VIREMENT LIVRET", 50_000);
+		await confirmProposalOf(outflow);
 		const [excluded = ""] = await addRows(accountId, ["2026-09-12"], "CB EXCLUE", -2000);
 		await updateTransaction(deps(), excluded, { excluded: true }, asUser);
 		const [parent = ""] = await addRows(accountId, ["2026-09-13"], "CB PARTAGEE", -6000);

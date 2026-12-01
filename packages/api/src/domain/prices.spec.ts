@@ -11,7 +11,15 @@ describe("priceWindow", () => {
 	const today = "2026-09-21";
 
 	it("starts on the day the security is held from when nothing is stored", () => {
-		expect(priceWindow({ from: "2026-09-14", firstPriceOn: null, stored: null, today })).toEqual({
+		expect(
+			priceWindow({
+				from: "2026-09-14",
+				firstPriceOn: null,
+				stored: null,
+				until: "2026-09-30",
+				today,
+			}),
+		).toEqual({
 			start: "2026-09-14",
 			requestFrom: "2026-09-07",
 		});
@@ -19,10 +27,22 @@ describe("priceWindow", () => {
 
 	it("never starts before the provider's first day", () => {
 		expect(
-			priceWindow({ from: "2026-09-01", firstPriceOn: "2026-09-16", stored: null, today }),
+			priceWindow({
+				from: "2026-09-01",
+				firstPriceOn: "2026-09-16",
+				stored: null,
+				until: "2026-09-30",
+				today,
+			}),
 		).toEqual({ start: "2026-09-16", requestFrom: "2026-09-09" });
 		expect(
-			priceWindow({ from: "2026-09-18", firstPriceOn: "2026-09-16", stored: null, today }),
+			priceWindow({
+				from: "2026-09-18",
+				firstPriceOn: "2026-09-16",
+				stored: null,
+				until: "2026-09-30",
+				today,
+			}),
 		).toEqual({ start: "2026-09-18", requestFrom: "2026-09-11" });
 	});
 
@@ -32,6 +52,7 @@ describe("priceWindow", () => {
 				from: "2026-09-01",
 				firstPriceOn: null,
 				stored: { first: "2026-09-14", last: "2026-09-21", earliestProvisional: "2026-09-14" },
+				until: "2026-09-30",
 				today,
 			}),
 		).toEqual({ start: "2026-09-01", requestFrom: "2026-08-25" });
@@ -43,6 +64,7 @@ describe("priceWindow", () => {
 				from: "2026-09-14",
 				firstPriceOn: null,
 				stored: { first: "2026-09-14", last: "2026-09-21", earliestProvisional: "2026-09-14" },
+				until: "2026-09-30",
 				today: "2026-09-22",
 			}),
 		).toEqual({ start: "2026-09-14", requestFrom: "2026-09-07" });
@@ -54,6 +76,7 @@ describe("priceWindow", () => {
 				from: "2026-08-01",
 				firstPriceOn: "2026-08-03",
 				stored: { first: "2026-08-03", last: "2026-09-10", earliestProvisional: null },
+				until: "2026-09-30",
 				today,
 			}),
 		).toEqual({ start: "2026-09-11", requestFrom: "2026-09-04" });
@@ -65,17 +88,55 @@ describe("priceWindow", () => {
 				from: "2026-09-14",
 				firstPriceOn: null,
 				stored: { first: "2026-09-14", last: today, earliestProvisional: null },
+				until: "2026-09-30",
 				today,
 			}),
 		).toBeNull();
 	});
 
+	it("asks for nothing past the last day a sold security was held, as Sure's `947ea9721`", () => {
+		expect(
+			priceWindow({
+				from: "2026-08-01",
+				firstPriceOn: null,
+				stored: { first: "2026-08-01", last: "2026-09-10", earliestProvisional: null },
+				until: "2026-09-10",
+				today,
+			}),
+		).toBeNull();
+		expect(
+			priceWindow({
+				from: "2026-08-01",
+				firstPriceOn: null,
+				stored: null,
+				until: "2026-09-10",
+				today,
+			}),
+		).toEqual({ start: "2026-08-01", requestFrom: "2026-07-25" });
+	});
+
 	it("reaches ten years back at most", () => {
-		expect(priceWindow({ from: "2001-03-12", firstPriceOn: null, stored: null, today })).toEqual({
+		expect(
+			priceWindow({
+				from: "2001-03-12",
+				firstPriceOn: null,
+				stored: null,
+				until: "2026-09-30",
+				today,
+			}),
+		).toEqual({
 			start: "2016-09-21",
 			requestFrom: "2016-09-21",
 		});
-		expect(priceWindow({ from: "2016-09-25", firstPriceOn: null, stored: null, today })).toEqual({
+		expect(
+			priceWindow({
+				from: "2016-09-25",
+				firstPriceOn: null,
+				stored: null,
+				until: "2026-09-30",
+				today,
+			}),
+		).toEqual({
 			start: "2016-09-25",
 			requestFrom: "2016-09-21",
 		});
@@ -83,6 +144,23 @@ describe("priceWindow", () => {
 });
 
 describe("fillPrices", () => {
+	it("writes no day past `until`, the provisional days still counted from today", () => {
+		expect(
+			fillPrices({
+				start: "2026-09-12",
+				until: "2026-09-14",
+				today: "2026-09-21",
+				closes: [close("2026-09-12", 10_000_000), close("2026-09-15", 11_000_000)],
+				storedBefore: null,
+				manual: new Map(),
+			}).rows,
+		).toEqual([
+			{ date: "2026-09-12", price: 10_000_000, provisional: false },
+			{ date: "2026-09-13", price: 10_000_000, provisional: false },
+			{ date: "2026-09-14", price: 10_000_000, provisional: true },
+		]);
+	});
+
 	const none = new Map<string, Micros>();
 
 	it("writes every day from the start, carrying the weekend, the last seven provisional", () => {
@@ -98,6 +176,7 @@ describe("fillPrices", () => {
 		expect(
 			fillPrices({
 				start: "2026-09-14",
+				until: "2026-09-21",
 				today: "2026-09-21",
 				closes,
 				storedBefore: null,
@@ -122,6 +201,7 @@ describe("fillPrices", () => {
 	it("leaves out the provisional flag before the last seven days", () => {
 		const { rows } = fillPrices({
 			start: "2026-09-12",
+			until: "2026-09-21",
 			today: "2026-09-21",
 			closes: [close("2026-09-11", 100)],
 			storedBefore: null,
@@ -146,6 +226,7 @@ describe("fillPrices", () => {
 		expect(
 			fillPrices({
 				start: "2026-09-19",
+				until: "2026-09-21",
 				today: "2026-09-21",
 				closes: [close("2026-09-21", 300)],
 				storedBefore: toMicros(200),
@@ -165,6 +246,7 @@ describe("fillPrices", () => {
 		expect(
 			fillPrices({
 				start: "2026-09-14",
+				until: "2026-09-18",
 				today: "2026-09-18",
 				closes: [close("2026-09-16", 100), close("2026-09-17", 110)],
 				storedBefore: null,
@@ -184,6 +266,7 @@ describe("fillPrices", () => {
 		expect(
 			fillPrices({
 				start: "2026-09-14",
+				until: "2026-09-15",
 				today: "2026-09-15",
 				closes: [],
 				storedBefore: null,
@@ -196,6 +279,7 @@ describe("fillPrices", () => {
 		expect(
 			fillPrices({
 				start: "2026-09-17",
+				until: "2026-09-20",
 				today: "2026-09-20",
 				closes: [close("2026-09-16", 100), close("2026-09-17", 105), close("2026-09-18", 110)],
 				storedBefore: null,

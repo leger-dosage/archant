@@ -464,7 +464,7 @@ describe("unlinkBankAccount", () => {
 				balance: null,
 				rejected: [],
 			},
-			{ connectionId: bank.connectionId },
+			{ connectionId: bank.connectionId, pendingTotal: toMinorUnits(0) },
 			{ origin: "sync" },
 		);
 

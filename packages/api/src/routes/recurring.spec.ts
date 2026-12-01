@@ -541,7 +541,7 @@ describe("POST /api/recurring/payments/:id/confirm", () => {
 			data: {
 				id: payment.id,
 				entryId,
-				amount: 57_129,
+				amount: 60_000,
 				state: "confirmed",
 				source: "user_confirmed",
 			},
@@ -595,15 +595,12 @@ describe("POST /api/recurring/occurrences/:id/payments", () => {
 		const attached = await client.$post({ param: { id: september!.id }, json: { entryId } });
 
 		expect(attached.status).toBe(201);
+		// Within 7.5 % of 571,29 € and nothing else on it: the whole 600,00 €.
 		expect(await attached.json()).toMatchObject({
-			data: { entryId, amount: 57_129, state: "confirmed", source: "user_confirmed" },
+			data: { entryId, amount: 60_000, state: "confirmed", source: "user_confirmed" },
 		});
 
-		// 28,71 € are left of 600,00 €: October takes them, then nothing is left.
-		const rest = await client.$post({ param: { id: october!.id }, json: { entryId } });
-		expect(await rest.json()).toMatchObject({ data: { amount: 2871 } });
-
-		const spent = await client.$post({ param: { id: occurrences[2]!.id }, json: { entryId } });
+		const spent = await client.$post({ param: { id: october!.id }, json: { entryId } });
 
 		expect(spent.status).toBe(409);
 		expect(errorBody.parse(await spent.json()).error.code).toBe("PAYMENT_EXCEEDS_TRANSACTION");
@@ -682,7 +679,9 @@ describe("GET /api/recurring/bills", () => {
 				later: [{ dueOn: "2026-10-05" }],
 				inactive: [],
 				next: [{ dueOn: "2026-10-05" }],
-				totals: { remaining: 57_129, overdue: 57_129, dueSoon: 57_129, paid: 0 },
+				// An overdue bill is no bill due this week, as Sure's #4562.
+				totals: { remaining: 57_129, overdue: 57_129, dueSoon: 0, paid: 0 },
+				dueSoonUntil: "2026-09-27",
 				leftOut: [],
 				review: [
 					{
@@ -801,7 +800,7 @@ describe("GET /api/recurring/occurrences/:id", () => {
 			data: {
 				occurrence: { occurrenceId: occurrences[0]!.id, state: "overdue" },
 				payments: [],
-				suggestion: { id: payment.id, amount: 57_129 },
+				suggestion: { id: payment.id, amount: 60_000 },
 			},
 		});
 		expect(unknown.status).toBe(404);

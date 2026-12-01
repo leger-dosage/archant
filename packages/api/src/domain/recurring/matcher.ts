@@ -7,18 +7,18 @@ import type { MinorUnits } from "@archant/data/money";
 import { toMinorUnits } from "@archant/data/money";
 import type { BillType } from "@archant/data/recurring";
 import type { MatchSignals } from "@archant/data/schema/recurring-occurrences";
+import { countedTransfer } from "@archant/data/transfer-kinds";
 
 import { addDays, daysBetween, maxDate } from "../dates.ts";
 import { normalizeLabel } from "../normalize-label.ts";
 import {
-	AMOUNT_TOLERANCE,
-	MAX_LEARNED_TOLERANCE,
 	derivedState,
 	effectiveDueOn,
+	effectiveTolerance,
 	resolvedExpected,
 	roundHalfUp,
 } from "./occurrences.ts";
-import { DAYS_PER_YEAR, occurrencesPerYear } from "./schedule.ts";
+import { halfCycleDays } from "./schedule.ts";
 
 /** Sure's `EXACT_TIER`, 0.85 in ten-thousandths: a payment this sure confirms itself. */
 const EXACT_TIER = 8500;
@@ -84,8 +84,14 @@ export type MatchEntry = Omit<CashFlowTransaction, "transfer"> & {
 	label: string;
 	pending: boolean;
 	excluded: boolean;
-	/** A split's parent (AD-20): its lines carry the money. */
+	/**
+	 * A split's parent (AD-20), excluded by the split rather than the user: the
+	 * charge the bank made, which still pays a bill, as Sure's
+	 * `not_excluded_or_split_parent`. A conversion into a trade is no split here.
+	 */
 	splitParent: boolean;
+	/** Set on a split's line: its parent, the same money. */
+	parentEntryId: string | null;
 };
 
 /** A payment the matcher writes. */
@@ -104,6 +110,8 @@ export type MatchContext = {
 	rejected: ReadonlySet<string>;
 	/** Transactions already in a confirmed payment. */
 	confirmedEntryIds: ReadonlySet<string>;
+	/** Transactions already in any payment, a suggestion included: a split's other side then pays nothing. */
+	allocatedEntryIds: ReadonlySet<string>;
 };
 
 /** The key `MatchContext.rejected` holds for a pair. */
@@ -117,8 +125,7 @@ type Window = { start: IsoDate; end: IsoDate };
  * transaction; an overdue occurrence stays open to today.
  */
 export function windowOf(series: MatchSeries, occurrence: MatchOccurrence, today: IsoDate): Window {
-	const cycleDays = Math.floor(DAYS_PER_YEAR / occurrencesPerYear(series.schedule));
-	const halfCycle = Math.max(Math.floor((cycleDays - 1) / 2), 1);
+	const halfCycle = halfCycleDays(series.schedule);
 	const effective = effectiveDueOn(occurrence);
 	const end = addDays(effective, Math.min(DAYS_LATE, halfCycle));
 
@@ -144,7 +151,7 @@ export function knownNames(
 
 /**
  * Sure's `identity_matches?` and the filters around it: the series' currency,
- * its account when it has one, its sign, not excluded, not a split parent.
+ * its account when it has one, its sign, not excluded unless by a split.
  * A recurring transfer then takes the outflow of a transfer into its
  * destination; any other series never takes a transfer side, and takes its
  * merchant or else a name it knows.
@@ -154,8 +161,7 @@ function identityMatches(series: MatchSeries, entry: MatchEntry, names: Set<stri
 		entry.currency !== series.currency ||
 		(series.accountId !== null && entry.accountId !== series.accountId) ||
 		series.amount < 0 !== entry.amount < 0 ||
-		entry.excluded ||
-		entry.splitParent
+		(entry.excluded && !entry.splitParent)
 	) {
 		return false;
 	}
@@ -164,7 +170,9 @@ function identityMatches(series: MatchSeries, entry: MatchEntry, names: Set<stri
 		return entry.transfer?.intoAccountId === series.destinationAccountId;
 	}
 
-	if (entry.transfer !== null) {
+	// Sure's `!series.transfer? && entry.entryable.transfer?`: a proposal's
+	// outflow is a standard line until confirmed.
+	if (countedTransfer(entry.transfer) !== null) {
 		return false;
 	}
 
@@ -186,18 +194,15 @@ function identityOf(series: MatchSeries): { identity: number; signals: MatchSign
 
 /**
  * Sure's `amount_score`: 3000 for the exact amount, else 2500 down to 1500 at
- * the band's edge, the band being the larger of 7.5 % and the learned
- * tolerance, never past 25 %; `null` outside it.
+ * the band's edge, the band being the series' `effectiveTolerance`; `null`
+ * outside it.
  */
 function amountScore(series: MatchSeries, expected: MinorUnits, actual: MinorUnits): number | null {
 	if (actual === expected) {
 		return EXACT_AMOUNT_SCORE;
 	}
 
-	const tolerance = Math.min(
-		Math.max(AMOUNT_TOLERANCE, series.learnedTolerance ?? 0),
-		MAX_LEARNED_TOLERANCE,
-	);
+	const tolerance = effectiveTolerance(series.learnedTolerance);
 	const distance = Math.abs(actual - expected);
 	// `band = expected × tolerance / 1000`, kept as a fraction.
 	const band = Math.abs(expected) * tolerance;
@@ -398,9 +403,28 @@ function tierOf(
 const compareIds = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
+ * Sure's `Allocator#guard_entry_capacity!` for a split: whether the other
+ * side of `entry`'s split, its parent or one of its lines, already pays a
+ * bill. Siblings are separate money and never count.
+ */
+function counterpartPays(
+	entry: MatchEntry,
+	paying: ReadonlySet<string>,
+	lines: ReadonlyMap<string, readonly string[]>,
+): boolean {
+	return (
+		(entry.parentEntryId !== null && paying.has(entry.parentEntryId)) ||
+		(lines.get(entry.id) ?? []).some((line) => paying.has(line))
+	);
+}
+
+/**
  * Sure's `Matcher#run!` and `run_backfill!`, as decisions: the highest score
  * claims first, each entry and occurrence once per run, ties broken by
- * occurrence then entry id. A backfill writes confirmed payments only, so
+ * occurrence then entry id. A split's line whose parent is also a candidate
+ * waits for every other one, so the parent claims as if split after
+ * matching; a candidate whose split's other side pays a bill is skipped and
+ * leaves its occurrence open. A backfill writes confirmed payments only, so
  * history never buries the review queue.
  */
 export function matchPayments(
@@ -410,18 +434,38 @@ export function matchPayments(
 	context: MatchContext,
 	{ backfill }: { backfill: boolean },
 ): MatchDecision[] {
-	const ordered = candidatesOf(series, occurrences, entries, context).toSorted(
+	const candidates = candidatesOf(series, occurrences, entries, context);
+	const candidateIds = new Set(candidates.map((candidate) => candidate.entry.id));
+	const parentCompetes = (candidate: Candidate) =>
+		candidate.entry.parentEntryId !== null && candidateIds.has(candidate.entry.parentEntryId)
+			? 1
+			: 0;
+	const ordered = candidates.toSorted(
 		(a, b) =>
+			parentCompetes(a) - parentCompetes(b) ||
 			b.score - a.score ||
 			compareIds(a.occurrence.id, b.occurrence.id) ||
 			compareIds(a.entry.id, b.entry.id),
 	);
+	const lines = new Map<string, string[]>();
+
+	for (const entry of entries) {
+		if (entry.parentEntryId !== null) {
+			lines.set(entry.parentEntryId, [...(lines.get(entry.parentEntryId) ?? []), entry.id]);
+		}
+	}
+
+	const paying = new Set(context.allocatedEntryIds);
 	const takenEntries = new Set<string>();
 	const takenOccurrences = new Set<string>();
 	const decisions: MatchDecision[] = [];
 
 	for (const candidate of ordered) {
-		if (takenEntries.has(candidate.entry.id) || takenOccurrences.has(candidate.occurrence.id)) {
+		if (
+			takenEntries.has(candidate.entry.id) ||
+			takenOccurrences.has(candidate.occurrence.id) ||
+			counterpartPays(candidate.entry, paying, lines)
+		) {
 			continue;
 		}
 
@@ -440,6 +484,7 @@ export function matchPayments(
 		});
 		takenEntries.add(candidate.entry.id);
 		takenOccurrences.add(candidate.occurrence.id);
+		paying.add(candidate.entry.id);
 	}
 
 	return decisions;

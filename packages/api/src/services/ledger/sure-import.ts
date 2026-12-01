@@ -16,6 +16,7 @@ import { trades } from "@archant/data/schema/trades";
 import type { LockableField, LockedFields } from "@archant/data/schema/transactions";
 import { LOCKABLE_FIELDS, transactions } from "@archant/data/schema/transactions";
 import { transfers } from "@archant/data/schema/transfers";
+import type { TransferStatus } from "@archant/data/transfer-kinds";
 import type { NewEntry } from "@archant/data/types";
 import type { Account } from "@archant/data/types";
 
@@ -25,7 +26,7 @@ import { AppError } from "../../lib/errors.ts";
 import { firstAdmin, shareNewAccounts } from "../account-access.ts";
 import { recomputeBalances } from "./balances.ts";
 import { ROWS_PER_INSERT, inSequence, lockedBy, oneByOne } from "./shared.ts";
-import { clearOneTime } from "./transfers.ts";
+import { clearOneTime, confirmedSides } from "./transfers.ts";
 
 // What a Sure archive writes to the ledger's tables (AD-2): bulk inserts,
 // then one balance recompute per new account, as Sure's importer saves rows
@@ -298,8 +299,9 @@ async function insertTransactions(
 /**
  * Transfers, their kind from `archant.kind`, else from the two accounts as
  * `transferKindOf` reads them; a pair already in a transfer, on one account,
- * with a side missing or in a split (AD-20), is skipped. Both sides lose
- * `one_time`, as Sure's `Transfer::Creator` overwrites the kind. Then the
+ * with a side missing or in a split (AD-20), is skipped. Both sides of a
+ * confirmed one lose `one_time`, as Sure's `Family::DataImporter` applies
+ * transfer kinds to confirmed transfers only since `d55eac220`. Then the
  * rejected pairs whose two sides came across.
  */
 async function insertTransfers(
@@ -309,7 +311,7 @@ async function insertTransfers(
 	stamp: Clock,
 ): Promise<ReadonlySet<string>> {
 	const used = new Set<string>();
-	const rows: (typeof transfers.$inferInsert)[] = [];
+	const rows: (typeof transfers.$inferInsert & { status: TransferStatus })[] = [];
 
 	for (const transfer of plan.transfers) {
 		const outflow = written.get(transfer.outflowSourceId);
@@ -344,7 +346,7 @@ async function insertTransfers(
 	}
 
 	await insertAll(rows, (chunk) => tx.insert(transfers).values(chunk));
-	await clearOneTime(tx, [...used]);
+	await clearOneTime(tx, confirmedSides(rows));
 
 	const pairs = new Set<string>();
 	const rejected: (typeof rejectedTransfers.$inferInsert)[] = [];

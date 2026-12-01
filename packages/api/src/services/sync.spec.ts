@@ -47,6 +47,7 @@ import { createAccount } from "./ledger/accounts.ts";
 import { balanceOn } from "./ledger/balances.ts";
 import { linkBankAccount } from "./ledger/bank-link.ts";
 import { deleteTransaction } from "./ledger/edits.ts";
+import * as pendingLedger from "./ledger/pending.ts";
 import * as recurringService from "./recurring/pipeline.ts";
 import { getNetWorth } from "./reports.ts";
 import * as ruleReader from "./rule-reader.ts";
@@ -168,7 +169,7 @@ async function linkedAccount(connectionId: string, uid: string) {
 	await linkBankAccount(
 		deps(),
 		account.id,
-		{ bankAccountId, balance: toMinorUnits(100000) },
+		{ bankAccountId, balance: toMinorUnits(100000), pendingCounted: null },
 		{ origin: "sync" },
 	);
 
@@ -186,6 +187,12 @@ async function transactionCount(accountId: string) {
 async function pendingOf(accountId: string) {
 	return temp.db.all<{ date: string; amount: number }>(
 		sql`select e.date, e.amount from entries e join transactions t on t.entry_id = e.id where e.account_id = ${accountId} and t.pending = 1 order by e.date`,
+	);
+}
+
+async function pendingExclusionOf(accountId: string) {
+	return temp.db.all<{ excluded: number; staleExcluded: number }>(
+		sql`select t.excluded, t.stale_excluded as staleExcluded from entries e join transactions t on t.entry_id = e.id where e.account_id = ${accountId} and t.pending = 1 order by e.date`,
 	);
 }
 
@@ -311,6 +318,50 @@ async function anchorOf(accountId: string) {
 
 	return row;
 }
+
+/** Revolut lists one interim available balance, net of its pending card payments. */
+const onlyAvailable = (amount: string, type = "ITAV") =>
+	HttpResponse.json({
+		balances: [{ balance_amount: { currency: "EUR", amount }, balance_type: type }],
+	});
+
+/** The fixtures' pages, the pending line left out. */
+const booked = (url: URL) =>
+	url.searchParams.get("continuation_key") === "page-2" ? transactionsPage(url) : firstPage(false);
+
+const reconciliations = (accountId: string) =>
+	temp.db.all(
+		sql`select date, amount from entries where account_id = ${accountId} and valuation_kind = 'reconciliation'`,
+	);
+
+const pendingTotalOf = async (bankAccountId: string) =>
+	(
+		await temp.db
+			.select({ total: bankAccounts.anchorPendingTotal })
+			.from(bankAccounts)
+			.where(eq(bankAccounts.id, bankAccountId))
+			.get()
+	)?.total;
+
+/** Two closing booked balances, each naming the booking it last counts: the higher one the latest. */
+const closingTwice = () =>
+	mockProvider({
+		balances: () =>
+			HttpResponse.json({
+				balances: [
+					{
+						balance_amount: { currency: "EUR", amount: "1234.56" },
+						balance_type: "CLBD",
+						last_committed_transaction: "20260921-0005",
+					},
+					{
+						balance_amount: { currency: "EUR", amount: "2234.56" },
+						balance_type: "CLBD",
+						last_committed_transaction: "20260922-0007",
+					},
+				],
+			}),
+	});
 
 /** The fixtures' balances, the booked one the ledger takes set to `amount`. */
 function bankBalancesWith(amount: string) {
@@ -641,6 +692,183 @@ describe("syncConnection", () => {
 		expect(after.netWorth).toBe(120000);
 	});
 
+	describe("a bank balance that already counts the pending lines", () => {
+		it("anchors the posted balance, the pending payment added back", async () => {
+			mockProvider({ balances: () => onlyAvailable("1234.56") });
+			const connectionId = await newConnection();
+			const { accountId, bankAccountId } = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+
+			await syncConnection(deps(), connectionId);
+
+			// The fixtures' pending line takes 12,00 out.
+			await expect(anchorOf(accountId)).resolves.toEqual({ date: "2026-09-24", amount: 124656 });
+			await expect(pendingTotalOf(bankAccountId)).resolves.toBe(1200);
+		});
+
+		it("moves that anchor forward the next day rather than keeping it as a snapshot", async () => {
+			mockProvider({ balances: () => onlyAvailable("1234.56") });
+			const connectionId = await newConnection();
+			const { accountId } = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+			await syncConnection(deps(), connectionId);
+			vi.setSystemTime(NOW + DAY);
+			mockProvider({ balances: () => onlyAvailable("1222.56"), transactions: booked });
+
+			await syncConnection(deps(), connectionId);
+
+			await expect(anchorOf(accountId)).resolves.toEqual({ date: "2026-09-25", amount: 122256 });
+			await expect(reconciliations(accountId)).resolves.toEqual([]);
+		});
+
+		it("keeps the next anchor as a snapshot once nothing was pending", async () => {
+			mockProvider({ balances: () => onlyAvailable("1234.56"), transactions: booked });
+			const connectionId = await newConnection();
+			const { accountId, bankAccountId } = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+			await syncConnection(deps(), connectionId);
+			await expect(pendingTotalOf(bankAccountId)).resolves.toBe(0);
+			vi.setSystemTime(NOW + DAY);
+
+			await syncConnection(deps(), connectionId);
+
+			await expect(reconciliations(accountId)).resolves.toEqual([
+				{ date: "2026-09-24", amount: 123456 },
+			]);
+		});
+
+		it("moves an anchor synced before migration 0119 forward once, then keeps snapshots", async () => {
+			mockProvider({ balances: () => onlyAvailable("1234.56"), transactions: booked });
+			const connectionId = await newConnection();
+			const { accountId, bankAccountId } = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+			await syncConnection(deps(), connectionId);
+			// 0119 adds the column without a backfill: every anchor of an upgraded database reads null.
+			await temp.db
+				.update(bankAccounts)
+				.set({ anchorPendingTotal: null })
+				.where(eq(bankAccounts.id, bankAccountId));
+
+			vi.setSystemTime(NOW + DAY);
+			await syncConnection(deps(), connectionId);
+
+			await expect(reconciliations(accountId)).resolves.toEqual([]);
+			await expect(pendingTotalOf(bankAccountId)).resolves.toBe(0);
+
+			vi.setSystemTime(NOW + 2 * DAY);
+			await syncConnection(deps(), connectionId);
+
+			await expect(reconciliations(accountId)).resolves.toEqual([
+				{ date: "2026-09-25", amount: 123456 },
+			]);
+		});
+
+		it("adds back pending lines both ways from an expected balance", async () => {
+			const page = z
+				.object({ transactions: z.array(z.record(z.string(), z.unknown())) })
+				.loose()
+				.parse(fixtures.transactionsPage1);
+			const [groceries] = page.transactions;
+			mockProvider({
+				balances: () => onlyAvailable("1234.56", "expected"),
+				transactions: (url) =>
+					url.searchParams.get("continuation_key") === "page-2"
+						? transactionsPage(url)
+						: HttpResponse.json({
+								...page,
+								transactions: [
+									...page.transactions,
+									{
+										...groceries,
+										entry_reference: "pending-refund",
+										transaction_id: "pending-refund",
+										status: "PDNG",
+										credit_debit_indicator: "CRDT",
+										transaction_amount: { currency: "EUR", amount: "5.00" },
+									},
+								],
+							}),
+			});
+			const connectionId = await newConnection();
+			const { accountId, bankAccountId } = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+
+			await syncConnection(deps(), connectionId);
+
+			// 12,00 out added back, 5,00 in taken off.
+			await expect(anchorOf(accountId)).resolves.toMatchObject({ amount: 124156 });
+			await expect(pendingTotalOf(bankAccountId)).resolves.toBe(1700);
+		});
+
+		it("anchors the bank's figure with pending lines off, its total unknown", async () => {
+			mockProvider({ balances: () => onlyAvailable("1234.56") });
+			const connectionId = await newConnection();
+			const { accountId, bankAccountId } = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+			await saveBankSyncSettings(deps(), {
+				includePending: false,
+				autoSyncEnabled: true,
+				autoSyncTime: "02:22",
+			});
+
+			await syncConnection(deps(), connectionId);
+
+			await expect(anchorOf(accountId)).resolves.toMatchObject({ amount: 123456 });
+			await expect(pendingTotalOf(bankAccountId)).resolves.toBeNull();
+		});
+
+		it("adds back the lines read but leaves the total unknown when the read is cut short", async () => {
+			mockProvider({
+				balances: () => onlyAvailable("1234.56"),
+				transactions: (url) =>
+					url.searchParams.get("continuation_key") === "page-2"
+						? HttpResponse.json({ error: "ASPSP_ERROR" }, { status: 422 })
+						: firstPage(true),
+			});
+			const connectionId = await newConnection();
+			const { accountId, bankAccountId } = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+
+			await syncConnection(deps(), connectionId);
+
+			await expect(anchorOf(accountId)).resolves.toMatchObject({ amount: 124656 });
+			await expect(pendingTotalOf(bankAccountId)).resolves.toBeNull();
+		});
+
+		it("leaves a card's balance as the bank gives it", async () => {
+			mockProvider({ balances: () => onlyAvailable("1234.56") });
+			const connectionId = await newConnection();
+			const { accountId, bankAccountId } = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+			await temp.db
+				.update(accounts)
+				.set({ type: "credit_card", subtype: null })
+				.where(eq(accounts.id, accountId));
+
+			await syncConnection(deps(), connectionId);
+
+			await expect(pendingTotalOf(bankAccountId)).resolves.toBe(0);
+		});
+	});
+
+	describe("a closing booked balance listed twice", () => {
+		it("takes the one naming the latest booking just read", async () => {
+			closingTwice();
+			const connectionId = await newConnection();
+			const { accountId } = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+
+			await syncConnection(deps(), connectionId);
+
+			await expect(anchorOf(accountId)).resolves.toMatchObject({ amount: 223456 });
+		});
+
+		it("takes the lower one first when their gap is the account's overdraft", async () => {
+			closingTwice();
+			const connectionId = await newConnection();
+			const { accountId, bankAccountId } = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+			await temp.db
+				.update(bankAccounts)
+				.set({ creditLimit: toMinorUnits(100000) })
+				.where(eq(bankAccounts.id, bankAccountId));
+
+			await syncConnection(deps(), connectionId);
+
+			await expect(anchorOf(accountId)).resolves.toMatchObject({ amount: 123456 });
+		});
+	});
+
 	it("brings back a line the user deleted when the next sync rereads it, as Sure does", async () => {
 		mockProvider();
 		const connectionId = await newConnection();
@@ -782,11 +1010,50 @@ describe("syncConnection", () => {
 		await syncConnection(deps(), connectionId);
 		vi.setSystemTime(NOW + 2 * DAY);
 		await syncConnection(deps(), connectionId);
+		await expect(pendingExclusionOf(accountId)).resolves.toEqual([
+			{ excluded: 0, staleExcluded: 0 },
+		]);
 		vi.setSystemTime(NOW + 9 * DAY);
 		await syncConnection(deps(), connectionId);
 
 		await expect(pendingOf(accountId)).resolves.toEqual([{ date: "2026-09-23", amount: -1200 }]);
 		await expect(transactionCount(accountId)).resolves.toBe(6);
+		// More than 8 days old: excluded and marked, as Sure's stale cleanup since #4215.
+		await expect(pendingExclusionOf(accountId)).resolves.toEqual([
+			{ excluded: 1, staleExcluded: 1 },
+		]);
+	});
+
+	it("cleans up the pending entries of each account read, never of one that failed", async () => {
+		failingOn(FIXTURE_CARD_UID);
+		const cleanUp = vi.spyOn(pendingLedger, "cleanUpPending");
+		const connectionId = await newConnection();
+		const good = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+		await linkedAccount(connectionId, FIXTURE_CARD_UID);
+		const syncDeps = deps();
+
+		await syncConnection(syncDeps, connectionId);
+
+		expect(cleanUp.mock.calls).toEqual([[syncDeps, good.accountId, connectionId, "2026-09-24"]]);
+	});
+
+	it("keeps the account synced when the pending cleanup fails, and logs its code only", async () => {
+		mockProvider();
+		vi.spyOn(pendingLedger, "cleanUpPending").mockRejectedValue(new Error("amount 4290 refused"));
+		const connectionId = await newConnection();
+		const { accountId, bankAccountId } = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+
+		await expect(syncConnection(deps(), connectionId)).resolves.toEqual({
+			lastSyncedAt: NOW,
+			lastError: null,
+		});
+		await expect(transactionCount(accountId)).resolves.toBe(6);
+		await expect(bankAccountSyncedAt(bankAccountId)).resolves.toBe(NOW);
+		const failure = logLines
+			.map((line) => logLine.parse(JSON.parse(line)))
+			.find((line) => line["msg"] === "bank account pending cleanup failed");
+		expect(failure).toMatchObject({ connectionId, accountId, code: "INTERNAL_ERROR" });
+		expect(loggedFigures(logLines)).not.toContain("4290");
 	});
 
 	it("asks only for booked lines and leaves pending ones out once the household turns them off, as Sure", async () => {
@@ -1700,7 +1967,7 @@ describe("a bank connected again", () => {
 		await linkBankAccount(
 			deps(),
 			accountId,
-			{ bankAccountId, balance: toMinorUnits(100000) },
+			{ bankAccountId, balance: toMinorUnits(100000), pendingCounted: null },
 			{ origin: "sync" },
 		);
 
@@ -1871,7 +2138,12 @@ describe("a credit card's bank balance", () => {
 			},
 			{ origin: "sync" },
 		);
-		await linkBankAccount(deps(), account.id, { bankAccountId, balance: null }, { origin: "sync" });
+		await linkBankAccount(
+			deps(),
+			account.id,
+			{ bankAccountId, balance: null, pendingCounted: null },
+			{ origin: "sync" },
+		);
 
 		return { accountId: account.id, bankAccountId };
 	}
@@ -1994,7 +2266,7 @@ describe("a credit card's bank balance", () => {
 		await linkBankAccount(
 			deps(),
 			accountId,
-			{ bankAccountId, balance: toMinorUnits(-90000) },
+			{ bankAccountId, balance: toMinorUnits(-90000), pendingCounted: null },
 			{ origin: "sync" },
 		);
 
@@ -2011,7 +2283,7 @@ describe("a credit card's bank balance", () => {
 		await linkBankAccount(
 			deps(),
 			accountId,
-			{ bankAccountId, balance: toMinorUnits(90000) },
+			{ bankAccountId, balance: toMinorUnits(90000), pendingCounted: null },
 			{ origin: "sync" },
 		);
 

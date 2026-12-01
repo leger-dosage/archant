@@ -36,7 +36,7 @@ import {
 import { deleteTransaction, updateTransaction } from "./edits.ts";
 import { cashFlowByCategory, listTransactions, sumTransactions } from "./queries.ts";
 import { editSplit, splitOf, splitTransaction, unsplitTransaction } from "./splits.ts";
-import { matchTransfer, rejectTransfer } from "./transfers.ts";
+import { matchTransfer, rejectTransfer, unmatchTransfer } from "./transfers.ts";
 
 useLedgerDatabase();
 
@@ -558,21 +558,59 @@ async function oneTimeOf(id: string) {
 }
 
 describe("a split line in a transfer", () => {
-	it("unsplit deletes the line's transfer and rejected pairs, the other side standard again", async () => {
+	it("refuses an unsplit, an edit or a deletion while a line is a side of a confirmed transfer, writing nothing, as Sure's `bc0718059`", async () => {
+		const split = await lineInTransfer({ rejected: true });
+		const [transfer] = await transferRows(split.food);
+		expect(transfer).toMatchObject({ status: "confirmed" });
+		const refused = { code: "SPLIT_PART_TRANSFERRED" };
+
+		await expect(unsplitTransaction(deps(), split.food, asUser)).rejects.toMatchObject(refused);
+		await expect(
+			editSplit(
+				deps(),
+				split.parent,
+				[
+					{ label: "Virement", amount: toMinorUnits(split.lineAmount), categoryId: null },
+					{
+						label: "Maison",
+						amount: toMinorUnits(split.amount - split.lineAmount),
+						categoryId: null,
+					},
+				],
+				asUser,
+			),
+		).rejects.toMatchObject(refused);
+		await expect(deleteTransaction(deps(), split.parent, asUser)).rejects.toMatchObject(refused);
+
+		await expect(transferRows(split.inflow)).resolves.toEqual([transfer]);
+		await expect(rejectedRows(split.inflow)).resolves.toHaveLength(1);
+		const kept = await splitOf(deps(), split.parent);
+		expect(kept.parentId).toBe(split.parent);
+		expect(kept.childIds.toSorted()).toEqual([split.food, split.home].toSorted());
+	});
+
+	it("unsplit deletes the line's rejected pairs once its transfer is dissociated", async () => {
 		const { food, inflow } = await lineInTransfer({ rejected: true });
+		const [transfer] = await transferRows(food);
+		await unmatchTransfer(deps(), transfer?.id ?? "", asUser);
 		await expect(rejectedRows(inflow)).resolves.toHaveLength(1);
 
 		await unsplitTransaction(deps(), food, asUser);
 
-		await expect(transferRows(inflow)).resolves.toEqual([]);
 		await expect(rejectedRows(inflow)).resolves.toEqual([]);
 	});
 
-	it("an edit deletes the line's transfer and rejected pairs, even with the same amount, as deleting a side", async () => {
-		const split = await lineInTransfer({ rejected: true });
+	it("unsplit deletes a proposal on a line, the other side standard again", async () => {
+		const { food, inflow } = await lineInTransfer();
+
+		await unsplitTransaction(deps(), food, asUser);
+
+		await expect(transferRows(inflow)).resolves.toEqual([]);
+	});
+
+	it("an edit deletes a proposal on a line, even with the same amount, as deleting a side", async () => {
+		const split = await lineInTransfer();
 		const [transfer] = await transferRows(split.food);
-		expect(transfer).toMatchObject({ status: "confirmed" });
-		await expect(rejectedRows(split.inflow)).resolves.toHaveLength(1);
 
 		const edited = await editSplit(
 			deps(),
@@ -589,21 +627,11 @@ describe("a split line in a transfer", () => {
 		);
 
 		await expect(transferRows(split.food)).resolves.toEqual([]);
-		await expect(rejectedRows(split.inflow)).resolves.toEqual([]);
-		// The matcher weighs the new line, as Sure's `auto_match_transfers!`: a proposal, not the old transfer.
+		// The matcher weighs the new line, as Sure's `auto_match_transfers!`: a proposal, not the old one.
 		await expect(transferRows(split.inflow)).resolves.toMatchObject([
 			{ outflowTransactionId: edited.childIds[0], status: "pending" },
 		]);
 		expect((await transferRows(split.inflow))[0]?.id).not.toBe(transfer?.id);
-	});
-
-	it("deleting the parent deletes its line's transfer and rejected pairs", async () => {
-		const { parent, inflow } = await lineInTransfer({ rejected: true });
-
-		await deleteTransaction(deps(), parent, asUser);
-
-		await expect(transferRows(inflow)).resolves.toEqual([]);
-		await expect(rejectedRows(inflow)).resolves.toEqual([]);
 	});
 
 	it("deleting the parent deletes its line's transfer, the other side kept", async () => {
