@@ -22,6 +22,7 @@ Use `pnpm exec openspec list` for current status. For work beyond the archived p
 
 ## Completed changes
 
+- [Read Mint amounts and guard CSV cells](changes/archive/2026-11-29-read-mint-amounts-and-guard-csv-cells/proposal.md), from Sure `cd7a0e43c` and `402ae5b62`.
 - [Revoke assistants on every password change](changes/archive/2026-11-30-revoke-assistants-on-password-change/proposal.md).
 - [Send a PSU address only when it is public](changes/archive/2026-11-29-send-a-psu-address-only-when-public/proposal.md), from Sure's `a12a125ff`.
 - [Pending transfers follow confirmation](changes/archive/2026-11-30-pending-transfers-follow-confirmation/proposal.md).

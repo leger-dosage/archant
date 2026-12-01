@@ -24,9 +24,10 @@ export type CsvTable = { headers: string[]; rows: CsvRow[] };
 
 /**
  * The text Archant's export `'`-prefixed so a spreadsheet would not run it as
- * a formula (`textCell` in `services/export.ts`), read back as it was.
+ * a formula (`textCell` in `services/export.ts`), read back as it was: one
+ * apostrophe off, since the export adds one to a text that already had some.
  */
-const unescapeFormula = (cell: string) => (/^'[=+\-@\t\r]/u.test(cell) ? cell.slice(1) : cell);
+const unescapeFormula = (cell: string) => (/^'+[=+\-@\t\r\n]/u.test(cell) ? cell.slice(1) : cell);
 
 /**
  * Sure's `Import.parse_csv_str`: the text trimmed, headers on the first line,
@@ -233,6 +234,19 @@ export function sanitizeNumber(value: string | undefined, format: NumberFormat):
 	}
 
 	return /^-?\d+\.?\d*$/u.test(sanitized) ? sanitized : "";
+}
+
+/**
+ * Sure's `MintImport#with_leading_zero`: `.50` as `0.50`, `-,50` as `-0,50`
+ * in a format whose decimal separator is the comma, since `sanitize_number`
+ * needs a digit before the separator and would read either as no number.
+ */
+export function withLeadingZero(value: string, format: NumberFormat): string {
+	const { separator } = NUMBER_PARTS[format];
+
+	return separator === ""
+		? value
+		: value.trim().replace(new RegExp(`^-?(?=${escape(separator)}\\d)`, "u"), (sign) => `${sign}0`);
 }
 
 /** A sanitised number as `parseDecimalAmount` and `parseQuantity` read it: `12.` is `12`. */

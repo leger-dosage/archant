@@ -281,24 +281,35 @@ function escapeTagName(name: string): string {
 }
 
 /**
- * A text cell a spreadsheet would read as a formula, `'`-prefixed: a label
- * or a note is written by a bank or by whoever sends money, and `=HYPERLINK`
- * in one would run when the owner opens the file. `all.ndjson`, which Sure
- * imports, keeps the text exact.
+ * A text cell a spreadsheet would read as a formula, `'`-prefixed, as Sure's
+ * `CsvSanitizer`: a label or a note is written by a bank or by whoever sends
+ * money, and `=HYPERLINK` in one would run when the owner opens the file. A
+ * text already starting with apostrophes before the trigger gets one more,
+ * so `=x` and `'=x` stay two names (`402ae5b62`), and the import strips
+ * exactly one back. A plain signed number cannot run, and stays a number.
+ * `all.ndjson`, which Sure imports, keeps the text exact.
  */
 export function textCell(value: string | null | undefined): string | null {
-	return value === null || value === undefined || !/^[=+\-@\t\r]/u.test(value)
+	return value === null ||
+		value === undefined ||
+		!/^'*[=+\-@\t\r\n]/u.test(value) ||
+		/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/u.test(value)
 		? (value ?? null)
 		: `'${value}`;
 }
 
-/** One CSV chunk, each row ending in `\n` as Ruby's `CSV.generate` writes it. */
+/**
+ * One CSV chunk, each row ending in `\n` as Ruby's `CSV.generate` writes it.
+ * Every cell quoted, as Sure's `force_quotes` since `402ae5b62`: a
+ * spreadsheet set to split on `;` would otherwise cut `Food;=1+1` in two,
+ * and run the unescaped second half.
+ */
 export function csv(rows: readonly (readonly unknown[])[]): string {
 	return rows.length === 0
 		? ""
 		: `${Papa.unparse(
-				rows.map((row) => [...row]),
-				{ newline: "\n" },
+				rows.map((row) => row.map((cell) => cell ?? "")),
+				{ newline: "\n", quotes: true },
 			)}\n`;
 }
 

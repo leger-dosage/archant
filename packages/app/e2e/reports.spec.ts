@@ -99,7 +99,7 @@ test("« Rapports » opens from the navigation, steps a quarter by keyboard, exp
 		`transactions_breakdown_${current.from.replaceAll("-", "")}_to_${current.to.replaceAll("-", "")}.csv`,
 	);
 	const csv = await readFile(await file.path(), "utf8");
-	expect(csv.split("\n")[0]).toMatch(/^Category,[A-Z][a-z]{2} \d{4},.*Total$/u);
+	expect(csv.split("\n")[0]).toMatch(/^"Category","[A-Z][a-z]{2} \d{4}",.*"Total"$/u);
 	expect(csv).toContain(category.name);
 
 	const printed = context.waitForEvent("page");
