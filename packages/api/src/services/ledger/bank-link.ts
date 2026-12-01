@@ -1,9 +1,10 @@
 import type { CreditCardBalance } from "../../domain/balances/credit-card-balance.ts";
+import type { PendingCounted } from "../../domain/balances/posted-balance.ts";
 import type { IsoDate } from "../../domain/dates.ts";
 import type { ServiceDeps } from "../deps.ts";
 import type { Origin, Transaction } from "./shared.ts";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import type { AccountDetails, AccountType, CreditCardDetails } from "@archant/data/account-types";
 import { creditCardDetailsOf } from "@archant/data/account-types";
@@ -14,6 +15,7 @@ import { entries } from "@archant/data/schema/entries";
 import type { Account } from "@archant/data/types";
 
 import { interpretCreditCardBalance } from "../../domain/balances/credit-card-balance.ts";
+import { postedBalance } from "../../domain/balances/posted-balance.ts";
 import { toStoredBankBalance } from "../../domain/balances/stored-balance.ts";
 import { today } from "../../domain/dates.ts";
 import { accountWithOpeningDate, historyStartOf, recomputeBalances } from "./balances.ts";
@@ -156,8 +158,12 @@ async function retireCurrentAnchor(
  * bank never sent moves only the days between the two figures around it
  * (AD-8). The old figure is deleted instead when a snapshot already holds its
  * day, the user's value winning as AD-8 has it, or when it is dated on the
- * opening date, which the opening anchor holds. Returns the earliest date
- * written.
+ * opening date, which the opening anchor holds. It is also deleted, the new
+ * anchor moving it forward as Sure's `move_pending_adjusted_anchor_forward`,
+ * unless its bank account's `anchor_pending_total` is zero: a pending line
+ * added back to it may later book on or before its day, so it is that day's
+ * closing balance only when it counted none. `pendingTotal` is the new
+ * anchor's. Returns the earliest date written.
  */
 export async function rotateCurrentAnchor(
 	tx: Transaction,
@@ -165,11 +171,21 @@ export async function rotateCurrentAnchor(
 	anchor: { date: IsoDate; balance: MinorUnits },
 	opening: { id: string; date: IsoDate },
 	now: number,
+	pendingTotal: MinorUnits | null,
 ): Promise<IsoDate> {
 	const previous = await tx
 		.select({ id: entries.id, date: entries.date })
 		.from(entries)
 		.where(and(eq(entries.accountId, account.id), eq(entries.valuationKind, "current_anchor")))
+		.get();
+	const linkedBankAccount = tx
+		.select({ id: accounts.bankAccountId })
+		.from(accounts)
+		.where(eq(accounts.id, account.id));
+	const bank = await tx
+		.select({ anchorPendingTotal: bankAccounts.anchorPendingTotal })
+		.from(bankAccounts)
+		.where(inArray(bankAccounts.id, linkedBankAccount))
 		.get();
 
 	if (previous !== undefined && previous.date > anchor.date) {
@@ -183,6 +199,11 @@ export async function rotateCurrentAnchor(
 		return anchor.date;
 	}
 
+	await tx
+		.update(bankAccounts)
+		.set({ anchorPendingTotal: pendingTotal, updatedAt: now })
+		.where(inArray(bankAccounts.id, linkedBankAccount));
+
 	if (previous !== undefined && previous.date === anchor.date) {
 		await tx
 			.update(entries)
@@ -192,7 +213,7 @@ export async function rotateCurrentAnchor(
 		return anchor.date;
 	}
 
-	if (previous !== undefined) {
+	if (previous !== undefined && bank?.anchorPendingTotal === 0) {
 		await retireCurrentAnchor(tx, account.id, previous, opening.date, now);
 	}
 
@@ -210,12 +231,15 @@ export async function rotateCurrentAnchor(
  * which leaves the account computed forward, as does a card whose balance
  * reads as available credit with no limit to subtract it from. A card's
  * « Crédit disponible » follows its bank balance in the same transaction.
+ * `pendingCounted` is what the balance counts of the pending lines: a link
+ * reads none, so its `anchor_pending_total` is zero only for a balance that
+ * counts none, or for a liability's.
  * Entries, the opening anchor and reconciliations stay.
  */
 export async function linkBankAccount(
 	deps: ServiceDeps,
 	accountId: string,
-	input: { bankAccountId: string; balance: MinorUnits | null },
+	input: { bankAccountId: string; balance: MinorUnits | null; pendingCounted: PendingCounted },
 	_options: { origin: Origin },
 ): Promise<void> {
 	await deps.db.transaction(
@@ -227,6 +251,26 @@ export async function linkBankAccount(
 				.update(accounts)
 				.set({ bankAccountId: input.bankAccountId, updatedAt: now })
 				.where(eq(accounts.id, accountId));
+			// A link reads no pending line: what its balance counts is unknown.
+			await tx
+				.update(bankAccounts)
+				.set({
+					anchorPendingTotal:
+						input.balance === null
+							? null
+							: postedBalance(
+									account,
+									{
+										amount: input.balance,
+										currency: account.currency,
+										pendingCounted: input.pendingCounted,
+									},
+									[],
+									false,
+								).pendingTotal,
+					updatedAt: now,
+				})
+				.where(eq(bankAccounts.id, input.bankAccountId));
 
 			const reported = input.balance === null ? null : toStoredBankBalance(account, input.balance);
 			const card =

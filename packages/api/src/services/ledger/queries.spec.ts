@@ -1,10 +1,12 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import type { ActivityLabel } from "@archant/data/activity-labels";
 import { toMinorUnits } from "@archant/data/money";
 import { securities } from "@archant/data/schema/securities";
 import { transactions } from "@archant/data/schema/transactions";
+import { transferFees } from "@archant/data/schema/transfer-fees";
+import { transfers } from "@archant/data/schema/transfers";
 
 import { countsInCashFlow } from "../../domain/cash-flow.ts";
 import { monthRange } from "../../domain/dates.ts";
@@ -40,6 +42,7 @@ import { createTempDatabase } from "../../testing/temp-database.ts";
 import { updateAccount } from "../accounts.ts";
 import { bulkUpdateTransactions, updateTransaction } from "./edits.ts";
 import {
+	investmentContributions,
 	investmentFunding,
 	cashFlowByCategory,
 	cashFlowByMonth,
@@ -923,6 +926,151 @@ describe("transactions of a deactivated account", () => {
 		);
 
 		expect(labelsOf(page)).toEqual(["Copie"]);
+	});
+});
+
+async function addLabelled(accountId: string, amount: number, label: ActivityLabel) {
+	const id = await addStandard(accountId, { amount: toMinorUnits(amount) });
+	await updateTransaction(deps(), id, { investmentActivityLabel: label }, asUser);
+	return id;
+}
+
+async function linked(from: string, to: string, amount: number) {
+	const outflow = await addStandard(from, { amount: toMinorUnits(-amount) });
+	const inflow = await addStandard(to, { amount: toMinorUnits(amount) });
+	await insertTransfer(outflow, inflow, "internal_move");
+	return { outflow, inflow };
+}
+
+describe("investmentContributions", () => {
+	it("counts money in and out of the scope, as Sure's flow classifier, never a trade, an internal move or an unlabelled line", async () => {
+		const checking = await openChecking();
+		const pea = await openPea();
+		const cto = await openPea({ name: "CTO", subtype: "brokerage" });
+		const scope = [pea.id, cto.id];
+		const contribution = await contributionOf(checking.id, pea.id);
+		const deposited = (await findTransaction(deps(), contribution.inflow))?.amount ?? 0;
+		await addLabelled(pea.id, 5_000, "Contribution");
+		await addLabelled(pea.id, -2_000, "Withdrawal");
+		await addLabelled(pea.id, 300, "Dividend");
+		await addStandard(pea.id, { amount: toMinorUnits(-700) });
+		await linked(pea.id, cto.id, 3_000);
+		const moved = await linked(pea.id, cto.id, 4_000);
+		await updateTransaction(
+			deps(),
+			moved.inflow,
+			{ investmentActivityLabel: "Contribution" },
+			asUser,
+		);
+		await linked(pea.id, checking.id, 1_000);
+		const bought = await linked(checking.id, cto.id, 800);
+		await updateTransaction(deps(), bought.inflow, { investmentActivityLabel: "Buy" }, asUser);
+		const securityId = crypto.randomUUID();
+		await temp.db
+			.insert(securities)
+			.values({ id: securityId, name: "Fonds", currency: "EUR", createdAt: 0, updatedAt: 0 });
+		await recordTrade(
+			deps(),
+			pea.id,
+			{
+				side: "buy",
+				security: { source: "known", id: securityId },
+				date: "2026-09-15",
+				quantity: qty("1"),
+				price: tradePrice("100"),
+				fee: toMinorUnits(0),
+			},
+			asUser,
+		);
+		const excluded = await addLabelled(pea.id, 1_200, "Contribution");
+		await updateTransaction(deps(), excluded, { excluded: true }, asUser);
+		await addStandard(pea.id, { amount: toMinorUnits(1_100), pending: true }).then((id) =>
+			updateTransaction(deps(), id, { investmentActivityLabel: "Contribution" }, asUser),
+		);
+		const fee = await addLabelled(pea.id, -900, "Withdrawal");
+		const [transfer] = await temp.db
+			.select({ id: transfers.id })
+			.from(transfers)
+			.where(eq(transfers.inflowTransactionId, contribution.inflow));
+		await temp.db
+			.insert(transferFees)
+			.values({ transactionId: fee, transferId: transfer?.id ?? "" });
+		await addStandard(pea.id, { date: "2026-08-31", amount: toMinorUnits(9_000) }).then((id) =>
+			updateTransaction(deps(), id, { investmentActivityLabel: "Contribution" }, asUser),
+		);
+
+		await expect(
+			investmentContributions(deps(), {
+				accountIds: scope,
+				scopeAccountIds: scope,
+				from: "2026-09-01",
+				to: "2026-09-30",
+			}),
+		).resolves.toEqual({
+			contributions: BigInt(deposited) + 5_000n,
+			withdrawals: 2_000n + 1_000n,
+		});
+	});
+
+	it("reads a move to an account outside the sum but inside the scope as internal", async () => {
+		const pea = await openPea();
+		const foreign = await openPea({ name: "Compte USD", currency: "USD" });
+		const outflow = await addStandard(pea.id, { amount: toMinorUnits(-2_500) });
+		const inflow = await addStandard(foreign.id, { amount: toMinorUnits(2_500), currency: "USD" });
+		await insertTransfer(outflow, inflow, "internal_move");
+		const range = { from: "2026-09-01", to: "2026-09-30" } as const;
+
+		await expect(
+			investmentContributions(deps(), {
+				accountIds: [pea.id],
+				scopeAccountIds: [pea.id, foreign.id],
+				...range,
+			}),
+		).resolves.toEqual({ contributions: 0n, withdrawals: 0n });
+		await expect(
+			investmentContributions(deps(), {
+				accountIds: [pea.id],
+				scopeAccountIds: [pea.id],
+				...range,
+			}),
+		).resolves.toEqual({ contributions: 0n, withdrawals: 2_500n });
+		await expect(
+			investmentContributions(deps(), { accountIds: [], scopeAccountIds: [], ...range }),
+		).resolves.toEqual({ contributions: 0n, withdrawals: 0n });
+	});
+
+	it("reads a proposed transfer's sides as standard lines until it is confirmed, as Sure", async () => {
+		const checking = await openChecking();
+		const pea = await openPea();
+		const scope = [pea.id];
+		const range = {
+			accountIds: scope,
+			scopeAccountIds: scope,
+			from: "2026-09-01",
+			to: "2026-09-30",
+		};
+		const outflow = await addStandard(checking.id, { amount: toMinorUnits(-1_500) });
+		const inflow = await addStandard(pea.id, { amount: toMinorUnits(1_500) });
+		await insertTransfer(outflow, inflow, "investment_contribution", temp.db, "pending");
+		const labelledOut = await addStandard(pea.id, { amount: toMinorUnits(-400) });
+		const labelledIn = await addStandard(checking.id, { amount: toMinorUnits(400) });
+		await updateTransaction(deps(), labelledOut, { investmentActivityLabel: "Withdrawal" }, asUser);
+		await insertTransfer(labelledOut, labelledIn, "internal_move", temp.db, "pending");
+
+		await expect(investmentContributions(deps(), range)).resolves.toEqual({
+			contributions: 0n,
+			withdrawals: 400n,
+		});
+
+		await temp.db
+			.update(transfers)
+			.set({ status: "confirmed" })
+			.where(inArray(transfers.outflowTransactionId, [outflow, labelledOut]));
+
+		await expect(investmentContributions(deps(), range)).resolves.toEqual({
+			contributions: 1_500n,
+			withdrawals: 400n,
+		});
 	});
 });
 

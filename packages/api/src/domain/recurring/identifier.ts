@@ -3,16 +3,22 @@ import type { IsoDate } from "../dates.ts";
 
 import type { MinorUnits } from "@archant/data/money";
 import { toMinorUnits } from "@archant/data/money";
-import type { TransferKind } from "@archant/data/transfer-kinds";
+import type { TransferKind, TransferStatus } from "@archant/data/transfer-kinds";
 
 import { direction } from "../cash-flow.ts";
 import { addDays, addMonths } from "../dates.ts";
 import { normalizeLabel } from "../normalize-label.ts";
 import { DAY_MATCH_TOLERANCE } from "./schedule.ts";
 
-/** A transfer side as recurring reads it: a recurring transfer is paid by an outflow into its destination. */
+/**
+ * A transfer side as recurring reads it, a proposal's included: a recurring
+ * transfer is paid by an outflow into its destination, as Sure's
+ * `transfer_matching_transactions` reads any transfer, while only a confirmed
+ * one keeps its sides out of other series (`countedTransfer`).
+ */
 export type TransferSide = {
 	kind: TransferKind;
+	status: TransferStatus;
 	/** The account the transfer pays into when this row is its outflow; `null` on its inflow. */
 	intoAccountId: string | null;
 };

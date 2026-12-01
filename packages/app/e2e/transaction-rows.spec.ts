@@ -134,8 +134,9 @@ test("each row shows its icon, pill, account, badges and amount on one 56 px lin
 	]);
 
 	// The day's tray: its day, « · 6 » read « 6 opérations », and the signed sum
-	// of its rows, transfers left out as Sure's, over a white block of the rows.
-	// Each pair has both sides on the page, so it shows once, as its outflow.
+	// of its rows, confirmed transfers left out as Sure's, a proposal's outflow
+	// summed as the standard row it is until confirmed, over a white block of
+	// the rows. Each pair has both sides on the page, so it shows once, as its outflow.
 	const day = page.getByRole("main").locator('[data-slot="inset-group"]');
 	await expect(day).toHaveCount(1);
 	await expect(day).toHaveCSS("background-color", rgb("#f2f2f3"));
@@ -145,7 +146,9 @@ test("each row shows its icon, pill, account, badges and amount on one 56 px lin
 	await expect(dayHeading).toHaveCSS("text-transform", "uppercase");
 	const dayHeader = dayHeading.locator("../..");
 	await expect(dayHeader).toContainText("6 opérations");
-	await expect(dayHeader).toContainText(euros(-(1234 + 500 + 100 + 999)));
+	await expect(dayHeader).toContainText(
+		euros(-(1234 + 500 + 100 + 999) - Number(saved.replace(",", ""))),
+	);
 	const block = day.locator("ul").locator("..");
 	await expect(block).toHaveCSS("background-color", rgb("#ffffff"));
 	await expect(block).toHaveCSS("overflow", "hidden");
@@ -184,9 +187,10 @@ test("each row shows its icon, pill, account, badges and amount on one 56 px lin
 	await expect(pill(page, label.bare)).toHaveText("Sans catégorie");
 	await expect(badges(page, label.bare)).toHaveCount(0);
 
-	// A move between accounts, as the matcher proposed it, shown as its outflow.
-	await expect(rowIcon(page, label.out).locator("svg.lucide-arrow-left-right")).toBeVisible();
-	await expect(pill(page, label.out)).toHaveText("Virement");
+	// A move between accounts, as the matcher proposed it, shown as its outflow:
+	// a standard row with its own category until confirmed, as Sure's `d55eac220`.
+	await expect(rowIcon(page, label.out).locator("svg.lucide-circle-dashed")).toBeVisible();
+	await expect(pill(page, label.out)).toHaveText("Sans catégorie");
 	await expect(badges(page, label.out)).toHaveText(["Correspondance automatique"]);
 	await expect(badges(page, label.out).locator("svg.lucide-wand-sparkles")).toBeVisible();
 	await expect(rowButton(page, label.out)).toContainText(`Vers ${livret.name}`);

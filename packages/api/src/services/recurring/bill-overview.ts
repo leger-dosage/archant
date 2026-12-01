@@ -48,8 +48,8 @@ const BILLS_HORIZON_DAYS = 90;
 // Sure's `NEXT_UP_LIMIT`: « Prochaine » answers what comes next, never a second list.
 const NEXT_SHOWN = 4;
 
-// Sure's `compute_kpis`: what falls due within a week.
-const DUE_SOON_DAYS = 7;
+// Sure's `@next_seven_until`: today and the six days after it.
+const DUE_SOON_LAST_DAY = 6;
 
 // Sure's `collect_notices`: a price change stays news for 30 days.
 const NOTICE_DAYS = 30;
@@ -161,6 +161,8 @@ export type BillsOverview = {
 	next: BillRow[];
 	/** In `currency`, the rows in another one left out. */
 	totals: { remaining: MinorUnits; overdue: MinorUnits; dueSoon: MinorUnits; paid: MinorUnits };
+	/** The last day `totals.dueSoon` counts, six days after today. */
+	dueSoonUntil: IsoDate;
 	/** The series whose rows the totals leave out, each once (NFR2). */
 	leftOut: { id: string; name: string }[];
 	review: SuggestedPayment[];
@@ -189,6 +191,12 @@ type LoadedRow = BillRow & {
 	status: (typeof recurringOccurrences.$inferSelect)["status"];
 	seriesStatus: (typeof recurringTransactions.$inferSelect)["status"];
 };
+
+/** Sure's rail order: the effective date, then the due date, then the id. */
+const byEffectiveDate = (a: BillRow, b: BillRow) =>
+	a.effectiveDueOn.localeCompare(b.effectiveDueOn) ||
+	a.dueOn.localeCompare(b.dueOn) ||
+	a.occurrenceId.localeCompare(b.occurrenceId);
 
 /**
  * The occurrences `where` keeps, by due date, each with its series' names,
@@ -441,13 +449,17 @@ async function priceNotices(deps: ServiceDeps, day: IsoDate): Promise<PriceNotic
  * month's paid ones. A recurring transfer counts only into a card or a loan,
  * a debt the household pays, as Sure's `payable_series_ids`. An inactive
  * series' open ones are « Inactive »; an active series' overdue ones need
- * attention, those due by the month's end are the month's, beside its paid
- * ones, and the later ones show one per series. Skipped and missed
- * occurrences are not listed. The totals are Sure's `compute_kpis` in the
- * reporting currency, a row in another one left out and its series named
- * (NFR2). The review queue holds the suggestions of every payable
- * occurrence, open or paid this month, later ones included though « Après ce mois-ci » shows one per series, as Sure's
- * `suggested_allocations(payable_occurrences)`.
+ * attention, those whose effective date falls by the month's end are the
+ * month's, beside the paid ones whose effective date falls in it, and the
+ * later ones show one per series. Every date is the effective one, a snooze
+ * included, as Sure's since #4106. Skipped and missed occurrences are not
+ * listed. The totals are Sure's `compute_kpis` in the reporting currency, a
+ * row in another one left out and its series named (NFR2); « next 7 days »
+ * reads every open, not overdue occurrence from today to six days on, next
+ * month's included, as Sure's since #4562. The review queue holds the
+ * suggestions of every open occurrence, later ones included though « Après
+ * ce mois-ci » shows one per series, and of the month's paid ones, as Sure's
+ * `suggested_allocations(open_occurrences + @paid_this_month)`.
  */
 export async function billsOverview(deps: ServiceDeps): Promise<BillsOverview> {
 	const day = today(deps.timeZone);
@@ -459,19 +471,25 @@ export async function billsOverview(deps: ServiceDeps): Promise<BillsOverview> {
 			inArray(recurringTransactions.status, ["active", "inactive"]),
 			payable(deps.db),
 			lte(recurringOccurrences.dueOn, addDays(day, BILLS_HORIZON_DAYS)),
-			or(gte(recurringOccurrences.dueOn, monthStart), eq(recurringOccurrences.status, "scheduled")),
+			// Sure's `EFFECTIVE_DUE_ON_SQL >= month start`: the later of the due
+			// and snoozed dates is on or after it when either one is.
+			or(
+				gte(recurringOccurrences.dueOn, monthStart),
+				gte(recurringOccurrences.snoozedUntil, monthStart),
+				eq(recurringOccurrences.status, "scheduled"),
+			),
 		),
 		day,
 	);
 	const open = rows.filter((row) => row.status === "scheduled");
 	const active = open.filter((row) => row.seriesStatus === "active");
-	const attention = active.filter((row) => row.state === "overdue");
-	const upcoming = active.filter((row) => row.state !== "overdue");
-	const thisMonth = upcoming.filter((row) => row.dueOn <= monthEnd);
+	const attention = active.filter((row) => row.state === "overdue").toSorted(byEffectiveDate);
+	const upcoming = active.filter((row) => row.state !== "overdue").toSorted(byEffectiveDate);
+	const thisMonth = upcoming.filter((row) => row.effectiveDueOn <= monthEnd);
 	const seen = new Set<string>();
-	// Rows come by due date: a series' first is its earliest.
+	// By effective date: a series' first is its earliest.
 	const later = upcoming.filter((row) => {
-		if (row.dueOn <= monthEnd || seen.has(row.seriesId)) {
+		if (row.effectiveDueOn <= monthEnd || seen.has(row.seriesId)) {
 			return false;
 		}
 
@@ -479,16 +497,26 @@ export async function billsOverview(deps: ServiceDeps): Promise<BillsOverview> {
 
 		return true;
 	});
+	// Bounded by the month's end: a bill paid ahead lists in the month it falls due.
 	const paid = rows.filter(
-		(row) => row.status === "paid" && row.dueOn >= monthStart && row.dueOn <= monthEnd,
+		(row) =>
+			row.status === "paid" && row.effectiveDueOn >= monthStart && row.effectiveDueOn <= monthEnd,
 	);
-	const month = rows.filter((row) => thisMonth.includes(row) || paid.includes(row));
+	const month = [...thisMonth, ...paid].toSorted(byEffectiveDate);
 	const owed = [...attention, ...thisMonth];
+	const dueSoonUntil = addDays(day, DUE_SOON_LAST_DAY);
+	// Every occurrence, not « Après ce mois-ci »'s one per series: a weekly
+	// bill due twice this week owes twice.
+	const dueSoon = upcoming.filter(
+		(row) => row.effectiveDueOn >= day && row.effectiveDueOn <= dueSoonUntil,
+	);
 	const counted = (row: BillRow) => row.currency === currency;
 	const total = (list: readonly BillRow[], pick: (row: BillRow) => MinorUnits) =>
 		toMinorUnits(list.filter(counted).reduce((sum, row) => sum + pick(row), 0));
 	const leftOut = new Map(
-		[...owed, ...paid].filter((row) => !counted(row)).map((row) => [row.seriesId, row.name]),
+		[...owed, ...paid, ...dueSoon]
+			.filter((row) => !counted(row))
+			.map((row) => [row.seriesId, row.name]),
 	);
 
 	return {
@@ -496,26 +524,22 @@ export async function billsOverview(deps: ServiceDeps): Promise<BillsOverview> {
 		attention: attention.map(toRow),
 		month: month.map(toRow),
 		later: later.map(toRow),
-		inactive: open.filter((row) => row.seriesStatus === "inactive").map(toRow),
+		inactive: open
+			.filter((row) => row.seriesStatus === "inactive")
+			.toSorted(byEffectiveDate)
+			.map(toRow),
 		next: [...thisMonth, ...later]
 			.filter((row) => row.effectiveDueOn >= day)
-			.toSorted(
-				(a, b) =>
-					a.effectiveDueOn.localeCompare(b.effectiveDueOn) ||
-					a.dueOn.localeCompare(b.dueOn) ||
-					a.occurrenceId.localeCompare(b.occurrenceId),
-			)
+			.toSorted(byEffectiveDate)
 			.slice(0, NEXT_SHOWN)
 			.map(toRow),
 		totals: {
 			remaining: total(owed, remainingOfRow),
 			overdue: total(attention, remainingOfRow),
-			dueSoon: total(
-				owed.filter((row) => row.effectiveDueOn <= addDays(day, DUE_SOON_DAYS)),
-				remainingOfRow,
-			),
+			dueSoon: total(dueSoon, remainingOfRow),
 			paid: total(paid, (row) => row.confirmed),
 		},
+		dueSoonUntil,
 		leftOut: [...leftOut].map(([id, name]) => ({ id, name })),
 		review: await suggestionsOf(deps.db, [...open, ...paid], allocations),
 		notices: await priceNotices(deps, day),

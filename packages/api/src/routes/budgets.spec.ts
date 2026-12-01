@@ -234,6 +234,23 @@ describe("household budget periods", () => {
 		});
 	});
 
+	it("averages a category's periods without spending as zero, up to the latest past period", async () => {
+		const account = await openOwn({ openingDate: "2026-04-01" });
+		const leisure = await ownCategory("Loisirs");
+		await sendOwn("PATCH", "/api/preferences/household", { monthStartDay: 25 });
+		await line(account.id, "2026-06-26", "-60", leisure);
+		await line(account.id, "2026-08-20", "-1");
+		// The current period's: it ends nothing until « Loisirs » spends in it.
+		await line(account.id, "2026-09-01", "-1");
+
+		const budget = await budgetOf("2026-08");
+
+		// The June and July periods: 60 and nothing, as Sure's #5018.
+		expect(
+			budget.categories.find((item: { categoryId: string }) => item.categoryId === leisure),
+		).toMatchObject({ median: 6_000, average: 3_000 });
+	});
+
 	it("keeps a saved slug available when the new current period moves the upper bound", async () => {
 		expect((await save("2028-09", "100", "0")).status).toBe(200);
 		await sendOwn("PATCH", "/api/preferences/household", { monthStartDay: 25 });
@@ -1009,9 +1026,10 @@ describe("PUT /api/budgets/:month/categories/:categoryId", () => {
 
 		const budget = await budgetOf("2026-09");
 
-		// 300, 50 and 900, where its child's 100 in May counted and September did not.
-		expect(lineOf(budget, parent)).toMatchObject({ median: 30_000, average: 41_667 });
-		expect(lineOf(budget, works)).toMatchObject({ median: 10_000, average: 10_000 });
+		// June to September: 300, 50, nothing and 900, where its child's 100 in May counted.
+		expect(lineOf(budget, parent)).toMatchObject({ median: 30_000, average: 31_250 });
+		// May to July, the household's latest past month with a line: 100 and nothing twice.
+		expect(lineOf(budget, works)).toMatchObject({ median: 10_000, average: 3_333 });
 	});
 
 	it("refuses a month not set up, and writes nothing", async () => {

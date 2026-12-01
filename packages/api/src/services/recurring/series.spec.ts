@@ -17,12 +17,14 @@ import { recurringTransactions } from "@archant/data/schema/recurring-transactio
 import type { RecurringStatus } from "@archant/data/schema/recurring-transactions";
 
 import { createLogger } from "../../lib/logger.ts";
+import { confirmProposalOf } from "../../testing/recurring.ts";
 import { createTempDatabase } from "../../testing/temp-database.ts";
 import { confirmImport, createImport, revertImport } from "../imports.ts";
 import { createAccount } from "../ledger/accounts.ts";
 import { bulkUpdateTransactions, updateTransaction } from "../ledger/edits.ts";
 import { ingest } from "../ledger/ingest.ts";
 import { findTransaction } from "../ledger/queries.ts";
+import { oneByOne } from "../ledger/shared.ts";
 import { recordSnapshot } from "../ledger/snapshots.ts";
 import { splitTransaction } from "../ledger/splits.ts";
 import { applyRules, createRule } from "../rules.ts";
@@ -162,8 +164,10 @@ describe("detection", () => {
 		const checking = await account("Courant");
 		const loan = await account("Prêt", { type: "loan", subtype: "mortgage" });
 		const dates = ["2026-07-05", "2026-08-05", "2026-09-05"];
-		await addRows(checking, dates, "ECHEANCE PRET", -80_000);
+		const outflows = await addRows(checking, dates, "ECHEANCE PRET", -80_000);
 		await addRows(loan, dates, "ECHEANCE", 80_000);
+		// A proposal's sides are standard lines until confirmed (Sure's `d55eac220`).
+		await oneByOne(outflows, async (outflow) => confirmProposalOf(outflow, deps()));
 
 		await expect(runRecurring(deps(), { backfill: false })).resolves.toMatchObject({
 			detected: 0,
@@ -1287,10 +1291,11 @@ describe("addRecurringFromEntry", () => {
 		const savings = await account("Livret");
 		const [outflow = ""] = await addRows(checking, ["2026-09-10"], "VIR LIVRET", -20_000);
 		const [inflow = ""] = await addRows(savings, ["2026-09-10"], "VIR COURANT", 20_000);
-		// Ingestion links the pair on its own.
+		// Ingestion links the pair on its own; confirmed, it is a transfer.
 		await expect(findTransaction(deps(), inflow)).resolves.toMatchObject({
 			transfer: { counterpartAccountId: checking },
 		});
+		await confirmProposalOf(outflow, deps());
 
 		await expect(addRecurringFromEntry(deps(), outflow)).rejects.toMatchObject({
 			code: "VALIDATION_ERROR",
@@ -1307,6 +1312,7 @@ describe("addRecurringFromEntry", () => {
 		await expect(findTransaction(deps(), outflow)).resolves.toMatchObject({
 			transfer: { kind: "loan_payment" },
 		});
+		await confirmProposalOf(outflow, deps());
 
 		await expect(addRecurringFromEntry(deps(), outflow)).rejects.toMatchObject({
 			code: "VALIDATION_ERROR",

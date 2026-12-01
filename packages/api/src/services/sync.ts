@@ -4,6 +4,7 @@ import type {
 	BankStatement,
 	PsuContext,
 } from "../connectors/bank-connector.ts";
+import type { BalanceContext } from "../domain/balances/balance-context.ts";
 import type { IsoDate } from "../domain/dates.ts";
 import type { ParsedStatement } from "../domain/statement.ts";
 import type { ErrorCode } from "../lib/errors.ts";
@@ -18,6 +19,8 @@ import { bankConnections } from "@archant/data/schema/bank-connections";
 import { merchants } from "@archant/data/schema/merchants";
 
 import { BankProviderError } from "../connectors/bank-connector.ts";
+import { balanceContext } from "../domain/balances/balance-context.ts";
+import { postedBalance } from "../domain/balances/posted-balance.ts";
 import { addDays, addMonths, daysBetween, startOfDay, today } from "../domain/dates.ts";
 import { AppError } from "../lib/errors.ts";
 import {
@@ -159,6 +162,9 @@ async function runSync(
 			lastSyncedAt: bankAccounts.lastSyncedAt,
 			accountId: accounts.id,
 			currency: accounts.currency,
+			type: accounts.type,
+			treatBalanceAsAvailableCredit: bankAccounts.treatBalanceAsAvailableCredit,
+			creditLimit: bankAccounts.creditLimit,
 		})
 		.from(bankAccounts)
 		.innerJoin(accounts, eq(accounts.bankAccountId, bankAccounts.id))
@@ -181,12 +187,14 @@ async function runSync(
 		uid: string,
 		accountId: string,
 		currency: string,
+		context: BalanceContext,
 	): Promise<BankBalance | null> => {
 		try {
 			const balance = await connector.fetchBalance(
 				uid,
 				isCurrencyCode(currency) ? currency : null,
 				psu,
+				context,
 			);
 
 			logOtherCurrencies(deps, { connectionId, accountId }, balance);
@@ -248,13 +256,31 @@ async function runSync(
 				);
 			}
 
-			const balance = await readBalance(item.providerUid, item.accountId, item.currency);
+			const balance = await readBalance(
+				item.providerUid,
+				item.accountId,
+				item.currency,
+				balanceContext(
+					item.type,
+					item,
+					statement.transactions.flatMap(({ externalId, date, pending }) =>
+						externalId === null || pending ? [] : [{ reference: externalId, date }],
+					),
+				),
+			);
+			const posted =
+				balance === null
+					? null
+					: {
+							...balance,
+							...postedBalance(item, balance, statement.pending, statement.pendingComplete),
+						};
 			// Read before `ingest`, so the lines and the anchor commit together.
 			const result = await ingest(
 				deps,
 				item.accountId,
-				toParsedStatement(statement, balance, day),
-				{ connectionId },
+				toParsedStatement(statement, posted, day),
+				{ connectionId, pendingTotal: posted?.pendingTotal ?? null },
 				{ origin: "sync" },
 			);
 

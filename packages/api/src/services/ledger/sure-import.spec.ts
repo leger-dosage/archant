@@ -142,7 +142,11 @@ describe("insertSureEntries", () => {
 			line("Transaction", { id: "t5", account_id: "a1", date: "2026-09-13", amount: "7" }),
 			line("Transaction", { id: "t6", account_id: "i1", date: "2026-09-01", amount: "-1000" }),
 			line("Transaction", { id: "t7", account_id: "gone", date: "2026-09-01", amount: "1" }),
-			line("Transfer", { outflow_transaction_id: "t3", inflow_transaction_id: "t4" }),
+			line("Transfer", {
+				outflow_transaction_id: "t3",
+				inflow_transaction_id: "t4",
+				status: "confirmed",
+			}),
 			// Reversed: in Archant's sign the outflow is above zero and the inflow below.
 			line("Transaction", { id: "t8", account_id: "a1", date: "2026-09-14", amount: "-20" }),
 			line("Transaction", { id: "t9", account_id: "a2", date: "2026-09-14", amount: "20" }),
@@ -287,7 +291,7 @@ describe("insertSureEntries", () => {
 				child: 1,
 			},
 			{ amount: -500, oneTime: 1, categoryId: null, tags: 0 },
-			// A transfer side loses `one_time`.
+			// A confirmed transfer's side loses `one_time`, as Sure's importer sets its kinds.
 			{ amount: -5000, oneTime: 0 },
 			{ amount: -700 },
 			{ amount: 2000 },
@@ -302,7 +306,7 @@ describe("insertSureEntries", () => {
 				sql`select t.kind, t.status from transfers t join entries e on e.id = t.outflow_transaction_id where e.account_id = ${a1}`,
 			),
 			// `t8` → `t9` has both signs reversed, `t10` → `t9` its inflow below zero.
-		).toEqual([{ kind: "internal_move", status: "pending" }]);
+		).toEqual([{ kind: "internal_move", status: "confirmed" }]);
 		expect(
 			await temp.db.all(
 				sql`select count(*) as count from rejected_transfers r join entries e on e.id = r.outflow_transaction_id where e.account_id = ${a1}`,

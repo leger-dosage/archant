@@ -11,7 +11,7 @@ import type {
 	LockedFields,
 	TransactionExtra,
 } from "@archant/data/schema/transactions";
-import type { TransferKind } from "@archant/data/transfer-kinds";
+import type { TransferKind, TransferStatus } from "@archant/data/transfer-kinds";
 
 import { direction } from "../cash-flow.ts";
 import { squishLabel } from "../normalize-label.ts";
@@ -166,8 +166,11 @@ export type RuleCandidate = {
 	tagIds: readonly string[];
 	excluded: boolean;
 	investmentActivityLabel: ActivityLabel | null;
-	/** The transfer the row is a side of: `direction` needs its kind. */
-	transfer: { kind: TransferKind } | null;
+	/**
+	 * The transfer the row is a side of, a proposal included: `direction`
+	 * needs its kind and status, and a row in any transfer expects no account.
+	 */
+	transfer: { kind: TransferKind; status: TransferStatus } | null;
 	expectedTransferAccountId: string | null;
 	lockedFields: LockedFields;
 };

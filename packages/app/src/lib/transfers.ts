@@ -1,6 +1,10 @@
 import type { MinorUnits } from "@archant/data/money";
-import type { TransferKind } from "@archant/data/transfer-kinds";
-import { EXPENSE_TRANSFER_KINDS } from "@archant/data/transfer-kinds";
+import type { TransferKind, TransferStatus } from "@archant/data/transfer-kinds";
+import {
+	EXPENSE_TRANSFER_KINDS,
+	categorySetOnOutflow,
+	countedTransfer,
+} from "@archant/data/transfer-kinds";
 
 /** DESIGN.md's `transfer` colour, also `--transfer` in styles.css. */
 export const TRANSFER_COLOR = "#5e6ad2";
@@ -31,15 +35,23 @@ export function transferCaption(
 const expenseKinds: ReadonlySet<TransferKind> = new Set(EXPENSE_TRANSFER_KINDS);
 
 /**
- * Whether a row shows, and lets the user change, its category: not a transfer
- * side, or a spent one, the outflow of a loan payment or an investment
- * contribution. The dashboard counts that outflow in its category (`countsInCashFlow`
- * in the API), so the list shows what it counts. Sure lets a loan payment keep a
- * category as well (`Transfer#categorizable?`).
+ * Whether a row shows, and lets the user change, its category: not a side of
+ * a confirmed transfer, or a spent one, the outflow of a loan payment or an
+ * investment contribution. The dashboard counts that outflow in its category
+ * (`countsInCashFlow` in the API), so the list shows what it counts. Sure lets
+ * a loan payment keep a category as well (`Transfer#categorizable?`). A
+ * proposal's side is the standard row it was, as Sure's until confirmed, but
+ * for the inflow whose category is its outflow's (`categorySetOnOutflow`).
  */
 export function showsCategory(
 	amount: MinorUnits,
-	transfer: { kind: TransferKind } | null,
+	transfer: { kind: TransferKind; status: TransferStatus } | null,
 ): boolean {
-	return transfer === null || (amount < 0 && expenseKinds.has(transfer.kind));
+	if (transfer === null) {
+		return true;
+	}
+
+	return countedTransfer(transfer) === null
+		? !categorySetOnOutflow(amount, transfer)
+		: amount < 0 && expenseKinds.has(transfer.kind);
 }
