@@ -329,6 +329,23 @@ describe("categories, existing ones", () => {
 
 		expect(await rows(sql`select name from categories`)).toEqual([{ name: "-Divers" }]);
 	});
+
+	it("strips one prefix only, so a name that began with an apostrophe keeps it", async () => {
+		await ownDatabase();
+
+		await publish(
+			"categories",
+			["name,color,parent_category,lucide_icon", "'=SUM(1),,,", "''=SUM(1),,,", "-42,,,"].join(
+				"\n",
+			),
+		);
+
+		expect(await rows(sql`select name from categories order by name`)).toEqual([
+			{ name: "'=SUM(1)" },
+			{ name: "-42" },
+			{ name: "=SUM(1)" },
+		]);
+	});
 });
 
 describe("merchants", () => {

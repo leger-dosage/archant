@@ -264,8 +264,10 @@ export function numberOf(
 	row: CsvRow,
 	key: ColumnKey,
 	errors: SureIssue[],
+	prepare: (raw: string) => string = (raw) => raw,
 ): string | null {
-	const raw = cellOf(sheet, row, key);
+	const cell = cellOf(sheet, row, key);
+	const raw = cell === undefined ? undefined : prepare(cell);
 
 	if (raw === undefined || raw.trim() === "") {
 		errors.push(csvIssue("required", { line: lineOf(row), field: key }));

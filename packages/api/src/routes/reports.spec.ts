@@ -1086,9 +1086,9 @@ describe("GET /api/reports/export", () => {
 		);
 		expect(response.headers.get("cache-control")).toBe("no-store");
 		expect((await response.text()).split("\n").slice(0, 3)).toEqual([
-			"Category,Sep 2026,Total",
-			"EXPENSES,,",
-			expect.stringMatching(/^Uncategorized,/u),
+			'"Category","Sep 2026","Total"',
+			'"EXPENSES","",""',
+			expect.stringMatching(/^"Uncategorized",/u),
 		]);
 	});
 });
