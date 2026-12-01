@@ -196,6 +196,27 @@ async function pendingExclusionOf(accountId: string) {
 	);
 }
 
+/** SEB's shape of a card purchase: no counterparty, the operation type as the bank code. */
+const sebCardPurchase = (line: Record<string, unknown>) => ({
+	...line,
+	creditor: null,
+	bank_transaction_code: { description: "Card purchase" },
+	remittance_information: ["RACKSTA KROG"],
+});
+
+/** A line booked on 25 September under its own reference. */
+const bookedAs = (line: Record<string, unknown>, reference: string) => ({
+	...line,
+	entry_reference: reference,
+	status: "BOOK",
+	booking_date: "2026-09-25",
+});
+
+const purchasesOf = (accountId: string) =>
+	temp.db.all(
+		sql`select e.date, t.label, t.pending from entries e join transactions t on t.entry_id = e.id where e.account_id = ${accountId} and e.amount = -1200 order by e.date`,
+	);
+
 /** The fixtures, with the first page's pending line left out. */
 function withoutPending() {
 	const page = z
@@ -1224,6 +1245,54 @@ describe("syncConnection", () => {
 			{ label: "Carrefour Market", mcc: "5411", pending: null },
 			{ label: "Boulangerie Test", mcc: "5462", pending: null },
 		]);
+	});
+
+	it("books a pending card purchase named from its remittance by amount, beside its booked twin", async () => {
+		const page = z
+			.object({ transactions: z.array(z.record(z.string(), z.unknown())) })
+			.loose()
+			.parse(fixtures.transactionsPage1);
+		const withPending = (
+			lines: (line: Record<string, unknown>) => Record<string, unknown>[],
+		): Parameters<typeof mockProvider>[0] => ({
+			transactions: (url) =>
+				url.searchParams.get("continuation_key") === "page-2"
+					? transactionsPage(url)
+					: HttpResponse.json({
+							...page,
+							transactions: page.transactions.flatMap((line) =>
+								line["status"] === "PDNG" ? lines(sebCardPurchase(line)) : [line],
+							),
+						}),
+		});
+		mockProvider(withPending((line) => [line]));
+		const connectionId = await newConnection();
+		const { accountId } = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+		await syncConnection(deps(), connectionId);
+
+		await expect(purchasesOf(accountId)).resolves.toEqual([
+			{ date: "2026-09-23", label: "RACKSTA KROG - Card purchase", pending: 1 },
+		]);
+
+		// Booked under new references, as SEB does, twice the same day: the
+		// first takes the pending entry by amount, the second is its own payment.
+		mockProvider(
+			withPending((line) => [bookedAs(line, "20260925-0009"), bookedAs(line, "20260925-0010")]),
+		);
+		vi.setSystemTime(NOW + DAY);
+
+		await syncConnection(deps(), connectionId);
+
+		await expect(purchasesOf(accountId)).resolves.toEqual([
+			{ date: "2026-09-23", label: "RACKSTA KROG - Card purchase", pending: 0 },
+			{ date: "2026-09-25", label: "RACKSTA KROG - Card purchase", pending: 0 },
+		]);
+
+		vi.setSystemTime(NOW + 2 * DAY);
+
+		await syncConnection(deps(), connectionId);
+
+		await expect(transactionCount(accountId)).resolves.toBe(7);
 	});
 
 	it("keeps one entry for a pending line listed beside its booked version", async () => {
