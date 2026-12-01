@@ -39,6 +39,11 @@ export const bankAccounts = sqliteTable(
 		})
 			.notNull()
 			.default(false),
+		// Sure's `anchor_pending_total`: the size of the pending lines added back
+		// to the current anchor, minor units; zero when it counts none, null when
+		// unknown. Only an anchor at zero is kept as its day's reconciliation
+		// once a newer one comes: a pending line may later book on or before it.
+		anchorPendingTotal: integer("anchor_pending_total").$type<MinorUnits>(),
 		// Epoch milliseconds of this account's last committed sync. The window
 		// lives here, not on the connection: an account that keeps failing
 		// would otherwise come back with a gap once the others moved on.

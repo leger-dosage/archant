@@ -1774,7 +1774,7 @@ describe("exportArchive", () => {
 		await linkBankAccount(
 			{ db, timeZone: "Europe/Paris" },
 			linked.id,
-			{ bankAccountId: "bank-account-1", balance: toMinorUnits(500_000) },
+			{ bankAccountId: "bank-account-1", balance: toMinorUnits(500_000), pendingCounted: null },
 			{ origin: "sync" },
 		);
 

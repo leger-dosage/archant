@@ -2039,7 +2039,7 @@ async function synced() {
 			balance: null,
 			rejected: [],
 		},
-		{ connectionId: linked.connection.id },
+		{ connectionId: linked.connection.id, pendingTotal: toMinorUnits(0) },
 		{ origin: "sync" },
 	);
 

@@ -1950,7 +1950,7 @@ describe("ingest from a bank connection", () => {
 				balance: null,
 				rejected: [],
 			},
-			{ connectionId: bank.connectionId },
+			{ connectionId: bank.connectionId, pendingTotal: toMinorUnits(0) },
 			{ origin: "sync", dryRun: true },
 		);
 

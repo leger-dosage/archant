@@ -10,6 +10,7 @@ import { and, eq, lte, or } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, expect, vi } from "vitest";
 
 import type { Micros } from "@archant/data/micros";
+import type { MinorUnits } from "@archant/data/money";
 import { toMinorUnits } from "@archant/data/money";
 import { balances } from "@archant/data/schema/balances";
 import { bankAccounts } from "@archant/data/schema/bank-accounts";
@@ -661,7 +662,11 @@ export const link = (accountId: string, bankAccountId: string, balance: number |
 	linkBankAccount(
 		deps(),
 		accountId,
-		{ bankAccountId, balance: balance === null ? null : toMinorUnits(balance) },
+		{
+			bankAccountId,
+			balance: balance === null ? null : toMinorUnits(balance),
+			pendingCounted: null,
+		},
 		{ origin: "sync" },
 	);
 
@@ -686,12 +691,13 @@ export const sync = (
 	connectionId: string,
 	lines: NormalizedTransaction[],
 	balance: ParsedStatement["balance"] = null,
+	pendingTotal: MinorUnits | null = toMinorUnits(0),
 ) =>
 	ingest(
 		deps(),
 		accountId,
 		{ transactions: lines, balance, rejected: [] },
-		{ connectionId },
+		{ connectionId, pendingTotal },
 		{ origin: "sync" },
 	);
 
