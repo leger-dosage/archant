@@ -27,7 +27,7 @@ const TransactionSheet = lazy(async () => ({
 	default: (await import("@/components/TransactionSheet")).TransactionSheet,
 }));
 
-// Recharts weighs more than the rest of the dashboard, and the Sankey most of it.
+// The Sankey and its layout library load with the chart, not with the dashboard.
 const CashFlowSankey = lazy(async () => ({
 	default: (await import("@/components/CashFlowSankey")).CashFlowSankey,
 }));

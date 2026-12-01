@@ -1308,6 +1308,40 @@ test("a click on a Sankey node zooms onto its sub-category, « Retour à la tré
 	await expect(page.getByText(childLabel)).toBeVisible();
 });
 
+test("on a phone the Sankey leaves the sub-category column out, and a parent still zooms onto it", async ({
+	page,
+	api,
+}) => {
+	// October 2021 belongs to this test alone.
+	const account = await api.openAccount({ openingBalance: "0", openingDate: "2021-09-15" });
+	const parent = await api.createCategory({ name: uniqueName("Maison") });
+	const child = await api.createCategory({ name: uniqueName("Jardin"), parentId: parent.id });
+	await api.addTransaction(account.id, { date: "2021-10-01", label: "Paie", amount: "200,00" });
+	const inChild = await api.addTransaction(account.id, {
+		date: "2021-10-04",
+		label: uniqueName("Graines"),
+		amount: "-20,00",
+	});
+	await api.categorise([inChild], child.id);
+	// Sure's 640 px floor: five columns on a phone leave about 60 px between bars.
+	await page.setViewportSize({ width: 390, height: 844 });
+
+	await page.goto(dashboardOf("2021-10"));
+
+	const chart = sankey(page).getByRole("img", { name: /^Flux de trésorerie de la période/u });
+	await chart.scrollIntoViewIfNeeded();
+	const node = (id: string) => chart.locator(`g[data-node="${id}"]`);
+	await expect(node(`expense_${parent.id}`)).toHaveCount(1);
+	await expect(node(`expense_sub_${child.id}`)).toHaveCount(0);
+
+	await node(`expense_${parent.id}`).locator("path").click();
+
+	await expect(
+		sankey(page).getByRole("button", { name: "Retour à la trésorerie totale" }),
+	).toBeVisible();
+	await expect(node(`expense_sub_${child.id}`)).toHaveCount(1);
+});
+
 test("« Dépenses » compares a month's spending with the whole previous month, a refund never lowering it", async ({
 	page,
 	api,
