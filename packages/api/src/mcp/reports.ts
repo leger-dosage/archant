@@ -287,10 +287,10 @@ export const getIncomeStatementTool = defineTool({
 				net_income: formatted("Income less expenses, negative when more went out"),
 				savings_rate: percent('net_income over income, three decimals; "0,000%" without income'),
 				median_monthly_income: formatted(
-					"The median of every month's income, the history's months with income",
+					"The median of the period's monthly income, over its months with income",
 				),
 				median_monthly_expenses: formatted(
-					"The median of every month's expenses, positive, the history's months with expenses",
+					"The median of the period's monthly expenses, positive, over its months with expenses",
 				),
 				avg_monthly_expenses: formatted("The mean of those months' expenses, positive"),
 			})
