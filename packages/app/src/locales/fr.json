@@ -1018,7 +1018,9 @@
 			"deleteDescription_one": "L'opération sélectionnée sera supprimée définitivement, et le solde de son compte recalculé sans elle.",
 			"deleteDescription_other": "Les {{count}} opérations sélectionnées seront supprimées définitivement, et le solde de leurs comptes recalculé sans elles.",
 			"deleteTransactions_one": "Supprimer {{count}} opération",
-			"deleteTransactions_other": "Supprimer {{count}} opérations"
+			"deleteTransactions_other": "Supprimer {{count}} opérations",
+			"partTransferred_one": "{{count}} opération divisée n'a pas été supprimée : une de ses parties est rapprochée d'un virement. Dissociez d'abord ce virement.",
+			"partTransferred_other": "{{count}} opérations divisées n'ont pas été supprimées : une partie de chacune est rapprochée d'un virement. Dissociez d'abord ces virements."
 		},
 		"categorize_one": "Catégoriser ({{count}})",
 		"categorize_other": "Catégoriser ({{count}})"
@@ -2769,7 +2771,7 @@
 			"title": "Ce mois-ci en chiffres",
 			"remaining": "Restant ce mois-ci",
 			"overdue": "En retard",
-			"dueSoon": "À payer sous 7 jours",
+			"dueSoon": "À payer sous 7 jours, jusqu'au {{date}}",
 			"paid": "Payé ce mois-ci"
 		},
 		"next": {
@@ -2886,7 +2888,7 @@
 			"description": "Chaque facture et chaque revenu suivis, avec ce qu'ils coûtent par mois. Ouvrez-en un pour voir ses paiements et ses changements de prix.",
 			"search": "Rechercher une facture",
 			"status": "Statut",
-			"anyStatus": "Tous les statuts",
+			"currentBills": "Factures en cours",
 			"statuses": {
 				"overdue": "En retard",
 				"due": "Bientôt due",
@@ -2915,6 +2917,7 @@
 			"perMonth": "{{amount}}/mois",
 			"noMatch": "Aucun résultat",
 			"noMatchDescription": "Essayez de retirer un filtre ou de modifier la recherche.",
+			"endedHidden": "Les factures terminées sont masquées.",
 			"rollup": "Abonnements",
 			"monthly": "Par mois",
 			"annual": "Par an",
@@ -2996,6 +2999,13 @@
 			"dismiss": "Ce n'est pas une facture",
 			"added": "Facture ajoutée à vos récurrences",
 			"dismissed": "Écartée. Elle ne sera plus proposée."
+		},
+		"suggestedIncome": {
+			"title": "Nouveaux revenus possibles",
+			"confirm": "Ajouter le revenu",
+			"dismiss": "Ce n'est pas un revenu",
+			"added": "Revenu ajouté à vos récurrences",
+			"dismissed": "Écarté. Il ne sera plus proposé."
 		},
 		"actions": "Actions pour {{name}}",
 		"edit": "Modifier",
@@ -4066,6 +4076,7 @@
 		"DUPLICATE_RESOLVED": "Ce doublon possible a déjà été fusionné ou écarté.",
 		"NOT_SPLITTABLE": "Cette opération ne peut pas être divisée : un virement, une opération en attente, exclue, signalée comme doublon possible ou déjà divisée ne se divise pas.",
 		"NOT_CONVERTIBLE": "Cette opération ne peut pas être convertie en ordre : un virement, une opération en attente, exclue, signalée comme doublon possible, divisée ou déjà convertie ne se convertit pas.",
+		"SPLIT_PART_TRANSFERRED": "Une partie de cette division est rapprochée d'un virement. Dissociez ce virement avant de modifier, d'annuler ou de supprimer la division.",
 		"TRANSACTION_SPLIT": "Cette opération fait partie d'une division. Modifiez la division, ou annulez-la d'abord.",
 		"TRANSACTION_CHANGED": "Cette opération a changé depuis qu'elle vous a été montrée. Elle n'a pas été supprimée.",
 		"BUDGET_NOT_SET_UP": "Définissez d'abord les dépenses prévues de ce mois.",
@@ -4181,7 +4192,7 @@
 			"sign_mismatch": "Ce type ne correspond pas au sens de l'opération : un achat sort du compte, une vente, un dividende ou des intérêts y entrent.",
 			"already_attached": "Cette opération paie déjà cette échéance.",
 			"transfer_side": "Un virement ne paie qu'un virement récurrent vers son compte.",
-			"split_parent": "Cette opération est divisée : rattachez plutôt l'une de ses lignes.",
+			"split_parent": "Cette opération est devenue un ordre : elle ne paie aucune facture.",
 			"invalid_number": "Indiquez un nombre entier.",
 			"invalid_year": "Année invalide.",
 			"invalid_area": "La surface ne peut pas être négative.",
@@ -4196,6 +4207,7 @@
 		"RECURRING_TRANSFER_ALREADY_EXISTS": "Un virement récurrent existe déjà pour cette paire de comptes.",
 		"RECURRING_DISABLED": "Les transactions récurrentes sont désactivées pour ce foyer.",
 		"PAYMENT_EXCEEDS_TRANSACTION": "Le montant de cette opération paie déjà d'autres échéances.",
+		"SPLIT_COUNTERPART_ALLOCATED": "Cette opération est divisée, et l'opération d'origine ou l'une de ses lignes paie déjà une facture.",
 		"GOAL_ACCOUNT_TAKEN": "Un autre objectif prend désormais tout le solde de « {{account}} ». Modifiez l'un des deux pour qu'il y affecte un montant.",
 		"TRADES_NOT_SUPPORTED": "Ce compte ne prend pas en charge les ordres : seuls un compte d'investissement et une plateforme d'échange crypto en reçoivent."
 	},

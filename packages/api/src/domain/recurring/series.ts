@@ -265,16 +265,24 @@ export type CleanerSteps = { inactive: string[] };
  * Sure's `Cleaner#cleanup_stale_transactions`, run by « Nettoyer les
  * obsolètes » alone: an `active` series last seen before `staleBefore`
  * becomes `inactive`, unless one of its transactions since passes `matches`,
- * a recurring transfer's outflows included as Sure's since #1590. Any other
- * series is left as it is, a suggestion with no transaction left included.
- * Sure's removal of old inactive series has no port: a household keeps its
- * history.
+ * a recurring transfer's outflows included as Sure's since #1590, but for one
+ * `claims`, a confirmed payment's transaction id to its series, names another
+ * series, as Sure's `unclaimed_by_other_series`. Any other series is left as
+ * it is, a suggestion with no transaction left included. Sure's removal of
+ * old inactive series has no port: a household keeps its history.
  */
 export function cleanerSteps(
 	stored: readonly StoredSeries[],
-	candidates: readonly RecurringCandidate[],
+	candidates: readonly (RecurringCandidate & { id: string })[],
 	today: IsoDate,
+	claims: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
 ): CleanerSteps {
+	// Same-amount transfer series sit within each other's tolerance: a
+	// neighbour's payment is no sign this one still runs.
+	const claimedElsewhere = (series: StoredSeries, candidate: { id: string }) =>
+		series.destinationAccountId !== null &&
+		[...(claims.get(candidate.id) ?? [])].some((owner) => owner !== series.id);
+
 	const inactive = stored
 		.filter((series) => {
 			if (series.status !== "active") {
@@ -285,7 +293,12 @@ export function cleanerSteps(
 
 			return (
 				series.lastOccurrenceDate < threshold &&
-				!candidates.some((candidate) => candidate.date >= threshold && matches(series, candidate))
+				!candidates.some(
+					(candidate) =>
+						candidate.date >= threshold &&
+						matches(series, candidate) &&
+						!claimedElsewhere(series, candidate),
+				)
 			);
 		})
 		.map((series) => series.id);

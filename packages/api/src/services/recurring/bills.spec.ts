@@ -763,7 +763,8 @@ describe("markTransferRecurring", () => {
 			categoryId: null,
 			rules: [monthly(5)],
 		});
-		await expect(stored()).resolves.toMatchObject([{ labelKey: null, dedupScope: "" }]);
+		// Sure's `day-<n>`: the same pair and amount on another day is another series.
+		await expect(stored()).resolves.toMatchObject([{ labelKey: null, dedupScope: "day-5" }]);
 
 		const overview = await billsOverview(deps());
 
@@ -843,7 +844,7 @@ describe("markTransferRecurring", () => {
 		).toEqual([marked.id, marked.id]);
 	});
 
-	it("takes an amount another destination holds, never one another transfer into the same holds", async () => {
+	it("takes an amount another destination or another day holds, never one another transfer into the same holds on its day", async () => {
 		const checking = await account();
 		const loan = await opened("Prêt immobilier", "loan", "mortgage");
 		const other = await opened("Prêt auto", "loan", "mortgage");
@@ -852,14 +853,64 @@ describe("markTransferRecurring", () => {
 			await transfer(checking, loan, "2026-09-05", 80_000),
 		);
 		await markTransferRecurring(deps(), await transfer(checking, other, "2026-09-07", 50_000));
-		await markTransferRecurring(deps(), await transfer(checking, loan, "2026-09-09", 60_000));
+		await markTransferRecurring(deps(), await transfer(checking, loan, "2026-09-12", 60_000));
+		await markTransferRecurring(deps(), await transfer(checking, loan, "2026-08-05", 70_000));
 
 		await expect(editBill(deps(), first.id, { amount: "500,00" })).resolves.toMatchObject({
 			amount: -50_000,
 		});
-		await expect(refusal(editBill(deps(), first.id, { amount: "600,00" }))).resolves.toMatchObject({
+		await expect(editBill(deps(), first.id, { amount: "600,00" })).resolves.toMatchObject({
+			amount: -60_000,
+		});
+		await expect(refusal(editBill(deps(), first.id, { amount: "700,00" }))).resolves.toMatchObject({
 			code: "RECURRING_ALREADY_EXISTS",
 		});
+	});
+
+	it("follows the same pair and amount on two days of the month as two series, as Sure's #4855", async () => {
+		const checking = await account();
+		const savings = await opened("Livret A", "depository", "savings");
+		const first = await markTransferRecurring(
+			deps(),
+			await transfer(checking, savings, "2026-09-01", 200_000),
+		);
+		const second = await markTransferRecurring(
+			deps(),
+			await transfer(checking, savings, "2026-09-28", 200_000),
+		);
+
+		expect([first.expectedDayOfMonth, second.expectedDayOfMonth]).toEqual([1, 28]);
+		// Within two days of the 28th's schedule: the same series, posted late.
+		await expect(
+			refusal(
+				markTransferRecurring(deps(), await transfer(checking, savings, "2026-08-30", 200_000)),
+			),
+		).resolves.toMatchObject({ code: "RECURRING_TRANSFER_ALREADY_EXISTS" });
+		await expect(stored()).resolves.toHaveLength(2);
+	});
+
+	it("moves a recurring transfer's day with its key, never onto a day another series of the pair and amount holds", async () => {
+		const checking = await account();
+		const savings = await opened("Livret A", "depository", "savings");
+		const first = await markTransferRecurring(
+			deps(),
+			await transfer(checking, savings, "2026-09-01", 200_000),
+		);
+		await markTransferRecurring(deps(), await transfer(checking, savings, "2026-09-28", 200_000));
+
+		await expect(
+			refusal(editBill(deps(), first.id, { frequency: { preset: "monthly", dayOfMonth: "28" } })),
+		).resolves.toMatchObject({ code: "RECURRING_ALREADY_EXISTS" });
+		await expect(
+			editBill(deps(), first.id, { frequency: { preset: "monthly", dayOfMonth: "15" } }),
+		).resolves.toMatchObject({ expectedDayOfMonth: 15 });
+		await expect(
+			temp.db
+				.select({ dedupScope: recurringTransactions.dedupScope })
+				.from(recurringTransactions)
+				.where(eq(recurringTransactions.id, first.id))
+				.get(),
+		).resolves.toEqual({ dedupScope: "day-15" });
 	});
 
 	it("keeps its account and type through an edit, as Sure's dialog", async () => {

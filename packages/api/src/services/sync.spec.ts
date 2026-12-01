@@ -727,6 +727,31 @@ describe("syncConnection", () => {
 			]);
 		});
 
+		it("moves an anchor synced before migration 0119 forward once, then keeps snapshots", async () => {
+			mockProvider({ balances: () => onlyAvailable("1234.56"), transactions: booked });
+			const connectionId = await newConnection();
+			const { accountId, bankAccountId } = await linkedAccount(connectionId, FIXTURE_CHECKING_UID);
+			await syncConnection(deps(), connectionId);
+			// 0119 adds the column without a backfill: every anchor of an upgraded database reads null.
+			await temp.db
+				.update(bankAccounts)
+				.set({ anchorPendingTotal: null })
+				.where(eq(bankAccounts.id, bankAccountId));
+
+			vi.setSystemTime(NOW + DAY);
+			await syncConnection(deps(), connectionId);
+
+			await expect(reconciliations(accountId)).resolves.toEqual([]);
+			await expect(pendingTotalOf(bankAccountId)).resolves.toBe(0);
+
+			vi.setSystemTime(NOW + 2 * DAY);
+			await syncConnection(deps(), connectionId);
+
+			await expect(reconciliations(accountId)).resolves.toEqual([
+				{ date: "2026-09-25", amount: 123456 },
+			]);
+		});
+
 		it("adds back pending lines both ways from an expected balance", async () => {
 			const page = z
 				.object({ transactions: z.array(z.record(z.string(), z.unknown())) })

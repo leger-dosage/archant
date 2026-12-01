@@ -6,6 +6,7 @@ import { TRANSFER_KINDS, TRANSFER_STATUSES } from "@archant/data/transfer-kinds"
 import { MAX_TAGS_PER_TRANSACTION } from "../schemas/transactions.ts";
 import {
 	car,
+	confirmProposals,
 	errorBody,
 	home,
 	listed,
@@ -50,7 +51,8 @@ async function household() {
 		label: "Plus tard",
 		amount: "500,00",
 	});
-	const [automatic] = (await listed("?direction=transfer")).items;
+	// A proposal is no transfer to the « Sens » filter (Sure's `d55eac220`): every row is read.
+	const automatic = (await listed("")).items.find((item) => item.transfer !== null);
 
 	return {
 		checking,
@@ -107,7 +109,13 @@ describe("transfers", () => {
 
 	it("links a move to savings on creation", async () => {
 		const { checking, outflow, inflow, transferId } = await household();
+		// Until confirmed, a proposal's sides count as the expense and income they were.
+		expect((await listed("?direction=transfer")).items).toEqual([]);
+		await expect(listed("")).resolves.toMatchObject({
+			sum: { amount: 50000, income: 100000, expense: -50000 },
+		});
 
+		await confirmProposals();
 		const data = await listed("?direction=transfer");
 
 		expect(data.items.map((item) => item.id).toSorted()).toEqual([outflow, inflow].toSorted());
@@ -115,7 +123,7 @@ describe("transfers", () => {
 			transfer: {
 				id: transferId,
 				kind: "internal_move",
-				status: "pending",
+				status: "confirmed",
 				counterpartAccountName: "Livret A",
 			},
 		});
@@ -190,6 +198,7 @@ describe("transfers", () => {
 			amount: "300,00",
 		});
 
+		await confirmProposals();
 		const data = await listed("?direction=transfer");
 
 		expect(data.items.find((item) => item.id === repaid)).toMatchObject({
@@ -213,7 +222,8 @@ describe("transfers", () => {
 			label: "ECHEANCE",
 			amount: "1 200,00",
 		});
-		const [automatic] = (await listed("?direction=transfer")).items;
+		// A proposal is no transfer to the « Sens » filter (Sure's `d55eac220`): every row is read.
+		const automatic = (await listed("")).items.find((item) => item.transfer !== null);
 
 		expect(automatic?.transfer?.kind).toBe("loan_payment");
 		await ownRequest("DELETE", `/api/transfers/${automatic?.transfer?.id ?? ""}`);
@@ -247,6 +257,7 @@ describe("transfers", () => {
 		});
 		await postOwn(loan.id, { date: "2026-09-13", label: "ECHEANCE", amount: "1 200,00" });
 
+		await confirmProposals();
 		const data = await listed("?direction=transfer");
 
 		expect(data.items.map((item) => item.transfer?.kind)).toEqual(["loan_payment", "loan_payment"]);
@@ -267,7 +278,8 @@ describe("transfers", () => {
 			label: "VERSEMENT",
 			amount: "500,00",
 		});
-		const [automatic] = (await listed("?direction=transfer")).items;
+		// A proposal is no transfer to the « Sens » filter (Sure's `d55eac220`): every row is read.
+		const automatic = (await listed("")).items.find((item) => item.transfer !== null);
 
 		expect(automatic?.transfer?.kind).toBe("investment_contribution");
 		await ownRequest("DELETE", `/api/transfers/${automatic?.transfer?.id ?? ""}`);
@@ -295,6 +307,7 @@ describe("transfers", () => {
 		await postOwn(card.id, { date: "2026-09-12", label: "VERSEMENT PEA", amount: "-500,00" });
 		await postOwn(account.id, { date: "2026-09-12", label: "VERSEMENT", amount: "500,00" });
 
+		await confirmProposals();
 		const data = await listed("?direction=transfer");
 
 		expect(data.items.map((item) => item.transfer?.kind)).toEqual([
@@ -317,6 +330,7 @@ describe("transfers", () => {
 		await postOwn(account.id, { date: "2026-09-15", label: "RETRAIT", amount: "-300,00" });
 		await postOwn(checking.id, { date: "2026-09-15", label: "RETRAIT PEA", amount: "300,00" });
 
+		await confirmProposals();
 		const data = await listed("?direction=transfer");
 
 		expect(data.items.map((item) => item.transfer?.kind)).toEqual([
@@ -338,6 +352,7 @@ describe("transfers", () => {
 		await postOwn(checking.id, { date: "2026-09-15", label: "PNEUS", amount: "-400,00" });
 		await postOwn(vehicle.id, { date: "2026-09-15", label: "PNEUS", amount: "400,00" });
 
+		await confirmProposals();
 		const data = await listed("?direction=transfer");
 
 		expect(data.items.map((item) => item.transfer?.kind)).toEqual([
@@ -459,7 +474,8 @@ describe("transfers", () => {
 		const loan = await openOwn(mortgage);
 		await postOwn(checking.id, { date: "2026-09-05", label: "ECHEANCE PRET", amount: "-800,00" });
 		await postOwn(loan.id, { date: "2026-09-05", label: "ECHEANCE", amount: "800,00" });
-		const [automatic] = (await listed("?direction=transfer")).items;
+		// A proposal is no transfer to the « Sens » filter (Sure's `d55eac220`): every row is read.
+		const automatic = (await listed("")).items.find((item) => item.transfer !== null);
 		const path = `/api/transfers/${automatic?.transfer?.id ?? ""}/recurring`;
 
 		const marked = await ownRequest("POST", path);
@@ -600,6 +616,7 @@ describe("transfers", () => {
 
 	it("filters by direction, and deletes the rows of a direction in bulk", async () => {
 		const { checking, later } = await household();
+		await confirmProposals();
 		const spent = await postOwn(checking.id, { date: "2026-09-14", label: "Café", amount: "-20" });
 		const earned = await postOwn(checking.id, { date: "2026-09-14", label: "Prime", amount: "30" });
 
@@ -615,7 +632,7 @@ describe("transfers", () => {
 			ownRequest("POST", "/api/transactions/bulk-delete", {
 				filter: { direction: "expense" },
 			}),
-		).resolves.toEqual({ status: 200, body: { data: { deleted: 1 } } });
+		).resolves.toEqual({ status: 200, body: { data: { deleted: 1, skipped: 0 } } });
 	});
 });
 

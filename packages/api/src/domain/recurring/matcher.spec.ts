@@ -64,6 +64,7 @@ const entry = (
 	pending: false,
 	excluded: false,
 	splitParent: false,
+	parentEntryId: null,
 	transfer: null,
 	...overrides,
 });
@@ -72,6 +73,7 @@ const context = (today: string, overrides: Partial<MatchContext> = {}): MatchCon
 	today,
 	rejected: new Set(),
 	confirmedEntryIds: new Set(),
+	allocatedEntryIds: new Set(),
 	...overrides,
 });
 
@@ -221,23 +223,21 @@ describe("matchPayments", () => {
 		expect(decisions[1]?.signals).toMatchObject({ account: 1000 });
 	});
 
-	it("leaves out an excluded row, a split parent and every transfer side, a loan payment's outflow included", () => {
+	it("leaves out an excluded row and every transfer side, a loan payment's outflow included", () => {
 		const decisions = matchPayments(
 			byId(series()),
 			[
 				occurrence("o1", "2026-08-05"),
-				occurrence("o2", "2026-09-05"),
 				occurrence("o3", "2026-10-05"),
 				occurrence("o4", "2026-11-05"),
 			],
 			[
 				entry("e1", "2026-08-05", MORTGAGE_AMOUNT, { excluded: true }),
-				entry("e2", "2026-09-05", MORTGAGE_AMOUNT, { splitParent: true }),
 				entry("e3", "2026-10-05", MORTGAGE_AMOUNT, {
-					transfer: { kind: "internal_move", intoAccountId: "s9" },
+					transfer: { kind: "internal_move", status: "confirmed", intoAccountId: "s9" },
 				}),
 				entry("e4", "2026-11-05", MORTGAGE_AMOUNT, {
-					transfer: { kind: "loan_payment", intoAccountId: "l1" },
+					transfer: { kind: "loan_payment", status: "confirmed", intoAccountId: "l1" },
 				}),
 			],
 			context("2026-11-05"),
@@ -245,6 +245,22 @@ describe("matchPayments", () => {
 		);
 
 		expect(decisions).toEqual([]);
+	});
+
+	it("pays a bill with a proposal's outflow, a standard row until confirmed, as Sure's", () => {
+		const decisions = matchPayments(
+			byId(series()),
+			[occurrence("o1", "2026-08-05")],
+			[
+				entry("e1", "2026-08-05", MORTGAGE_AMOUNT, {
+					transfer: { kind: "loan_payment", status: "pending", intoAccountId: "l1" },
+				}),
+			],
+			context("2026-08-05"),
+			live,
+		);
+
+		expect(decisions).toEqual([expect.objectContaining({ occurrenceId: "o1", entryId: "e1" })]);
 	});
 
 	it("pays a recurring transfer with the outflow of a transfer into its destination, scored 4000 for it", () => {
@@ -255,7 +271,7 @@ describe("matchPayments", () => {
 			[
 				entry("e1", "2026-08-05", MORTGAGE_AMOUNT, {
 					label: "VIR SEPA PRET",
-					transfer: { kind: "loan_payment", intoAccountId: "l1" },
+					transfer: { kind: "loan_payment", status: "confirmed", intoAccountId: "l1" },
 				}),
 			],
 			context("2026-08-05"),
@@ -286,14 +302,14 @@ describe("matchPayments", () => {
 			[
 				entry("e1", "2026-08-05", MORTGAGE_AMOUNT),
 				entry("e2", "2026-09-05", MORTGAGE_AMOUNT, {
-					transfer: { kind: "internal_move", intoAccountId: "s1" },
+					transfer: { kind: "internal_move", status: "confirmed", intoAccountId: "s1" },
 				}),
 				entry("e3", "2026-10-05", -MORTGAGE_AMOUNT, {
-					transfer: { kind: "loan_payment", intoAccountId: null },
+					transfer: { kind: "loan_payment", status: "confirmed", intoAccountId: null },
 				}),
 				entry("e4", "2026-11-05", MORTGAGE_AMOUNT, {
 					accountId: "a2",
-					transfer: { kind: "loan_payment", intoAccountId: "l1" },
+					transfer: { kind: "loan_payment", status: "confirmed", intoAccountId: "l1" },
 				}),
 			],
 			context("2026-11-05"),
@@ -518,6 +534,112 @@ describe("matchPayments", () => {
 	});
 });
 
+const streaming = (id: string, amount: number) =>
+	series({
+		id,
+		merchantId: "m1",
+		labelKey: null,
+		amount: toMinorUnits(amount),
+		billType: "subscription",
+	});
+const dueAugust = (id: string, seriesId: string) => occurrence(id, "2026-08-05", { seriesId });
+const charge = (id: string, amount: number, overrides: Partial<MatchEntry> = {}) =>
+	entry(id, "2026-08-05", amount, { merchantId: "m1", label: "NETFLIX", ...overrides });
+
+describe("matchPayments with a split charge", () => {
+	const parent = charge("p", -1599, { excluded: true, splitParent: true });
+
+	it("settles the bill with a charge split before the matcher ran, its lines excluded or not", () => {
+		const lines = [
+			charge("c1", -500, { parentEntryId: "p", excluded: true }),
+			charge("c2", -1099, { parentEntryId: "p", excluded: true }),
+		];
+
+		expect(
+			matchPayments(
+				byId(streaming("s1", -1599)),
+				[dueAugust("o1", "s1")],
+				[parent, ...lines],
+				context("2026-08-05"),
+				live,
+			),
+		).toMatchObject([{ occurrenceId: "o1", entryId: "p", state: "confirmed" }]);
+	});
+
+	it("never pays with a transaction the user excluded", () => {
+		expect(
+			matchPayments(
+				byId(streaming("s1", -1599)),
+				[dueAugust("o1", "s1")],
+				[charge("e1", -1599, { excluded: true })],
+				context("2026-08-05"),
+				live,
+			),
+		).toEqual([]);
+	});
+
+	it("pays one of two bills of one merchant with a split charge, the parent first, split before or after", () => {
+		const bills = byId(streaming("s1", -1599), streaming("s2", -500));
+		const occurrences = [dueAugust("o1", "s1"), dueAugust("o2", "s2")];
+		const lines = [
+			charge("c1", -500, { parentEntryId: "p" }),
+			charge("c2", -1099, { parentEntryId: "p" }),
+		];
+		const splitFirst = matchPayments(
+			bills,
+			occurrences,
+			[...lines, parent],
+			context("2026-08-05"),
+			live,
+		);
+		// Matched before the split: the parent already pays the first bill.
+		const splitAfter = matchPayments(
+			bills,
+			[dueAugust("o2", "s2")],
+			[...lines, parent],
+			context("2026-08-05", {
+				confirmedEntryIds: new Set(["p"]),
+				allocatedEntryIds: new Set(["p"]),
+			}),
+			live,
+		);
+
+		expect(splitFirst).toMatchObject([{ occurrenceId: "o1", entryId: "p" }]);
+		expect(splitAfter).toEqual([]);
+	});
+
+	it("leaves the parent out once one of its lines pays a bill", () => {
+		expect(
+			matchPayments(
+				byId(streaming("s1", -1599)),
+				[dueAugust("o1", "s1")],
+				[parent, charge("c1", -500, { parentEntryId: "p" })],
+				context("2026-08-05", { allocatedEntryIds: new Set(["c1"]) }),
+				live,
+			),
+		).toEqual([]);
+	});
+
+	it("pays a bill with each line of a split, siblings being separate money", () => {
+		expect(
+			matchPayments(
+				byId(streaming("s1", -500), streaming("s2", -1099)),
+				[dueAugust("o1", "s1"), dueAugust("o2", "s2")],
+				[
+					parent,
+					charge("c1", -500, { parentEntryId: "p" }),
+					charge("c2", -1099, { parentEntryId: "p" }),
+				],
+				context("2026-08-05"),
+				live,
+			).toSorted((a, b) => a.occurrenceId.localeCompare(b.occurrenceId)),
+		).toMatchObject([
+			{ occurrenceId: "o1", entryId: "c1" },
+			{ occurrenceId: "o2", entryId: "c2" },
+		]);
+	});
+});
+
 describe("windowOf", () => {
 	const monthly = series();
 
@@ -614,7 +736,7 @@ describe("entryWindow", () => {
 /** A loan payment's outflow on the due date, into `intoAccountId`. */
 const outflow = (intoAccountId: string) =>
 	entry("e1", "2026-08-05", MORTGAGE_AMOUNT, {
-		transfer: { kind: "loan_payment", intoAccountId },
+		transfer: { kind: "loan_payment", status: "confirmed", intoAccountId },
 	});
 
 describe("explain", () => {

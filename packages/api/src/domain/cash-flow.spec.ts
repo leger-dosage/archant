@@ -21,17 +21,31 @@ describe("direction", () => {
 	});
 
 	it("makes both sides of an internal move and of a card payment transfers", () => {
-		expect(direction(tx(-50000, { kind: "internal_move" }))).toBe("transfer");
-		expect(direction(tx(50000, { kind: "internal_move" }))).toBe("transfer");
-		expect(direction(tx(-30000, { kind: "credit_card_payment" }))).toBe("transfer");
-		expect(direction(tx(30000, { kind: "credit_card_payment" }))).toBe("transfer");
+		expect(direction(tx(-50000, { kind: "internal_move", status: "confirmed" }))).toBe("transfer");
+		expect(direction(tx(50000, { kind: "internal_move", status: "confirmed" }))).toBe("transfer");
+		expect(direction(tx(-30000, { kind: "credit_card_payment", status: "confirmed" }))).toBe(
+			"transfer",
+		);
+		expect(direction(tx(30000, { kind: "credit_card_payment", status: "confirmed" }))).toBe(
+			"transfer",
+		);
 	});
 
 	it("makes the outflow of a loan payment or an investment contribution a transfer, as Sure's type filter, where it was an expense", () => {
-		expect(direction(tx(-40000, { kind: "loan_payment" }))).toBe("transfer");
-		expect(direction(tx(-40000, { kind: "investment_contribution" }))).toBe("transfer");
-		expect(direction(tx(40000, { kind: "loan_payment" }))).toBe("transfer");
-		expect(direction(tx(40000, { kind: "investment_contribution" }))).toBe("transfer");
+		expect(direction(tx(-40000, { kind: "loan_payment", status: "confirmed" }))).toBe("transfer");
+		expect(direction(tx(-40000, { kind: "investment_contribution", status: "confirmed" }))).toBe(
+			"transfer",
+		);
+		expect(direction(tx(40000, { kind: "loan_payment", status: "confirmed" }))).toBe("transfer");
+		expect(direction(tx(40000, { kind: "investment_contribution", status: "confirmed" }))).toBe(
+			"transfer",
+		);
+	});
+
+	it("follows the sign of a proposal's sides, as Sure's standard kind until confirmed", () => {
+		expect(direction(tx(-50000, { kind: "internal_move", status: "pending" }))).toBe("expense");
+		expect(direction(tx(50000, { kind: "internal_move", status: "pending" }))).toBe("income");
+		expect(direction(tx(-40000, { kind: "loan_payment", status: "pending" }))).toBe("expense");
 	});
 
 	it("ignores exclusion and account settings", () => {
@@ -54,12 +68,24 @@ describe("countsInCashFlow", () => {
 		expect(counted(tx(-2000))).toBe(true);
 		expect(counted(tx(3000))).toBe(true);
 		expect(counted(tx(-2000), true)).toBe(false);
-		expect(counted(tx(-50000, { kind: "internal_move" }))).toBe(false);
-		expect(counted(tx(30000, { kind: "credit_card_payment" }))).toBe(false);
-		expect(counted(tx(-40000, { kind: "loan_payment" }))).toBe(true);
-		expect(counted(tx(-40000, { kind: "investment_contribution" }))).toBe(true);
-		expect(counted(tx(40000, { kind: "investment_contribution" }))).toBe(false);
-		expect(counted(tx(-40000, { kind: "investment_contribution" }), true)).toBe(false);
+		expect(counted(tx(-50000, { kind: "internal_move", status: "confirmed" }))).toBe(false);
+		expect(counted(tx(30000, { kind: "credit_card_payment", status: "confirmed" }))).toBe(false);
+		expect(counted(tx(-40000, { kind: "loan_payment", status: "confirmed" }))).toBe(true);
+		expect(counted(tx(-40000, { kind: "investment_contribution", status: "confirmed" }))).toBe(
+			true,
+		);
+		expect(counted(tx(40000, { kind: "investment_contribution", status: "confirmed" }))).toBe(
+			false,
+		);
+		expect(
+			counted(tx(-40000, { kind: "investment_contribution", status: "confirmed" }), true),
+		).toBe(false);
+	});
+
+	it("counts both sides of a proposal as the standard rows they were", () => {
+		expect(counted(tx(-50000, { kind: "internal_move", status: "pending" }))).toBe(true);
+		expect(counted(tx(50000, { kind: "internal_move", status: "pending" }))).toBe(true);
+		expect(counted(tx(40000, { kind: "investment_contribution", status: "pending" }))).toBe(true);
 	});
 
 	it("never counts a pending row", () => {

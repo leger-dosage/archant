@@ -45,6 +45,9 @@ function RecurringSettingsPage() {
 	const detect = useDetectRecurring();
 	const cleanup = useCleanupRecurring();
 	const suggestions = (recurring.data ?? []).filter((item) => item.status === "suggested");
+	// Sure's #3675: income is reviewed apart, under its own wording.
+	const suggestedBills = suggestions.filter((item) => item.billType !== "income");
+	const suggestedIncome = suggestions.filter((item) => item.billType === "income");
 
 	useEffect(() => {
 		document.title = t("app.pageTitle", {
@@ -122,7 +125,10 @@ function RecurringSettingsPage() {
 						</div>
 					</Section>
 
-					{suggestions.length > 0 && <RecurringSuggestions items={suggestions} canWrite />}
+					{suggestedBills.length > 0 && <RecurringSuggestions items={suggestedBills} canWrite />}
+					{suggestedIncome.length > 0 && (
+						<RecurringSuggestions items={suggestedIncome} canWrite income />
+					)}
 
 					<div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-4">
 						<div className="flex flex-col gap-0.5">

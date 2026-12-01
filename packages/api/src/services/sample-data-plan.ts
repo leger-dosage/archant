@@ -405,7 +405,10 @@ export function samplePlan(options: {
 		category: string | null,
 		date: IsoDate,
 	) => transaction(account, money(major), label, category, date);
-	/** Sure's `create_transfer!`, its status Sure's default, `pending`. */
+	/**
+	 * Sure's `create_transfer!`, `confirmed` since `50343bcb6`: a pending
+	 * transfer would leave both lines counted as income and expenses.
+	 */
 	const transferMinor = (
 		from: string,
 		to: string,
@@ -417,7 +420,7 @@ export function samplePlan(options: {
 			outflowSourceId: transaction(from, amount, label, null, date),
 			inflowSourceId: transaction(to, -amount, label, null, date),
 			kind: null,
-			status: "pending",
+			status: "confirmed",
 			notes: null,
 		});
 	};

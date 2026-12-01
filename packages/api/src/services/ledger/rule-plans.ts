@@ -235,6 +235,7 @@ export async function ruleCandidates(
 			extra: transactions.extra,
 			expectedTransferAccountId: transactions.expectedTransferAccountId,
 			transferKind: transferColumns.transferKind,
+			transferStatus: transferColumns.transferStatus,
 		})
 		.from(entries)
 		.innerJoin(transactions, eq(transactions.entryId, entries.id))
@@ -257,10 +258,13 @@ export async function ruleCandidates(
 		rows.map((row) => row.id),
 	);
 
-	return rows.map(({ transferKind, amount, ...row }) => ({
+	return rows.map(({ transferKind, transferStatus, amount, ...row }) => ({
 		...row,
 		amount: toMinorUnits(amount),
 		tagIds: tagsOf.get(row.id) ?? [],
-		transfer: transferKind === null ? null : { kind: transferKind },
+		transfer:
+			transferKind === null || transferStatus === null
+				? null
+				: { kind: transferKind, status: transferStatus },
 	}));
 }

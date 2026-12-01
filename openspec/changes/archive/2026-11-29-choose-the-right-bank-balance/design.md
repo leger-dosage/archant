@@ -16,4 +16,4 @@ The balance choice is AD-18's « current anchor » paragraph, written from Sure'
 
 ## Migration Plan
 
-`0118_anchor_pending_total` adds a nullable integer column. No backfill: `null` is Sure's unknown total.
+`0119_anchor_pending_total` adds a nullable integer column. No backfill: `null` is Sure's unknown total.
