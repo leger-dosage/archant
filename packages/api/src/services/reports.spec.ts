@@ -534,7 +534,7 @@ describe("getCashFlowStatistics", () => {
 });
 
 describe("getIncomeStatement", () => {
-	it("gives Sure's monthly statistics without an account filter, the next month included, and none with one", async () => {
+	it("gives Sure's monthly statistics over the period's months without an account filter, and none with one", async () => {
 		const checking = await account({ openingDate: "2026-06-01" });
 		const savings = await account({
 			name: "Livret",
@@ -547,16 +547,18 @@ describe("getIncomeStatement", () => {
 		await spend(savings, "2026-08-31", 1_200);
 		await spend(savings, "2026-09-30", 1_400);
 
-		const query = { from: "2026-09-01", to: "2026-09-30", byMonth: false, comparePrevious: false };
+		const query = { from: "2026-07-01", to: "2026-09-30", byMonth: false, comparePrevious: false };
 		const all = await getIncomeStatement(deps(), query);
 		const scoped = await getIncomeStatement(deps(), { ...query, accountIds: [savings] });
 
+		// October lies outside the period, and September holds no expense: two
+		// months on each side, the median their mean.
 		expect(all.breakdown).toMatchObject({
 			medianMonthlyIncome: 1_300,
-			medianMonthlyExpenses: -30_000,
-			avgMonthlyExpenses: -33_333,
+			medianMonthlyExpenses: -20_000,
+			avgMonthlyExpenses: -20_000,
 		});
-		expect(scoped).toMatchObject({ income: 1_400, breakdown: null });
+		expect(scoped).toMatchObject({ income: 2_600, breakdown: null });
 	});
 
 	it("keeps a refund as income in its category, where the net dashboard lowers the expense", async () => {

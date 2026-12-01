@@ -836,10 +836,10 @@ type StatementBreakdown = {
 	/** Each side's top-level lines' sub-categories, by the line's category id. */
 	subcategories: SubcategoryLines;
 	/**
-	 * Sure's `median_income`, `median_expense` and `avg_expense`, from
-	 * `FamilyStats`: over every month of the history with a line on that
-	 * side, the current and future months included, whatever the period, 0
-	 * without one; expenses negative, as `CashFlow` signs them.
+	 * Sure's `median_monthly_income`, `median_monthly_expenses` and
+	 * `avg_monthly_expenses` since `31269e676`: `FamilyStats`' rules over the
+	 * period's calendar months with a line on that side, 0 without one;
+	 * expenses negative, as `CashFlow` signs them.
 	 */
 	medianMonthlyIncome: MinorUnits;
 	medianMonthlyExpenses: MinorUnits;
@@ -928,20 +928,13 @@ export async function getIncomeStatement(
 	const accountIds = query.accountIds === undefined ? null : [...new Set(query.accountIds)];
 	const days = daysBetween(query.from, query.to) + 1;
 	const previousRange = { from: addDays(query.from, -days), to: addDays(query.from, -1) };
-	// One read for every figure: without an account filter, the statistics
-	// need the whole history, so the period's totals filter it rather than
-	// scan it again; with one, Sure gives no statistics, so the periods suffice.
+	// One read for every figure: the period, its months and the one before it.
 	const [dayRows, allCategories] = await Promise.all([
-		cashFlowByDay(
-			deps,
-			accountIds === null
-				? { accountIds: [...countedIds] }
-				: {
-						from: query.comparePrevious ? previousRange.from : query.from,
-						to: query.to,
-						accountIds,
-					},
-		),
+		cashFlowByDay(deps, {
+			from: query.comparePrevious ? previousRange.from : query.from,
+			to: query.to,
+			accountIds: accountIds ?? [...countedIds],
+		}),
 		breakdownCategories(deps),
 	]);
 	const rowsIn = (range: DateRange) =>
@@ -951,7 +944,8 @@ export async function getIncomeStatement(
 
 		return { ...range, income, expenses };
 	};
-	const { income, expenses, lines, subcategories } = grossCashFlow(rowsIn(query), allCategories);
+	const periodRows = rowsIn(query);
+	const { income, expenses, lines, subcategories } = grossCashFlow(periodRows, allCategories);
 
 	return {
 		from: query.from,
@@ -962,7 +956,7 @@ export async function getIncomeStatement(
 		accountIds,
 		breakdown:
 			accountIds === null
-				? { lines, subcategories, ...statementStatistics(dayRows), categories: allCategories }
+				? { lines, subcategories, ...statementStatistics(periodRows), categories: allCategories }
 				: null,
 		months: buckets?.map(totalsOf) ?? null,
 		previous: query.comparePrevious ? totalsOf(previousRange) : null,

@@ -135,6 +135,28 @@ async function household() {
 	};
 }
 
+/** A household opened in 2021, one account in euros and one in dollars. */
+async function since2021() {
+	const { db } = await ownDatabase();
+	const opened = { openingBalance: "0,00", openingDate: "2021-01-01" };
+	const euros = await openOwn({ ...opened, name: "Courant" });
+	const dollars = await openOwn({ ...opened, name: "Dollars", currency: "USD" });
+	const auth = createTestAuth(db);
+	const app = buildTestApp(db, createLogger("silent"), auth);
+	const session = withSession(buildTestApp(db, createLogger("silent"), auth), template.cookie);
+	const token = (await connect(session, app, await registerClient(app))).access_token;
+
+	return {
+		euros,
+		dollars,
+		insights: async (start_date: string, end_date: string) =>
+			statement.parse(
+				(await callTool(app, token, "get_income_statement", { start_date, end_date }))
+					.structuredContent,
+			).insights,
+	};
+}
+
 const QUARTER = { start_date: "2026-07-01", end_date: "2026-09-30" };
 
 describe("get_income_statement", () => {
@@ -208,10 +230,11 @@ describe("get_income_statement", () => {
 		]);
 	});
 
-	it("takes Sure's monthly statistics over the whole history, next month included and a one-time line left out", async () => {
+	it("takes Sure's monthly statistics over the period's months alone, a one-time line left out", async () => {
 		const tools = await household();
 		const { checking } = tools.accounts;
 		await postOwn(checking.id, { date: "2026-10-05", label: "COURSES", amount: "-300,00" });
+		await postOwn(checking.id, { date: "2026-06-05", label: "SALAIRE", amount: "9 000,00" });
 		const oneTime = await postOwn(checking.id, {
 			date: "2026-09-15",
 			label: "ÉLECTROMÉNAGER",
@@ -221,14 +244,75 @@ describe("get_income_statement", () => {
 
 		const result = await tools.read(QUARTER);
 
-		// Out: 50,00, 874,20, 100,00 and October's 300,00, where October was
-		// left out and the one-time 900,00 made September 1 000,00.
+		// In: 2 000,00, 2 512,00 and 2 500,00; out: 50,00, 874,20 and 100,00.
+		// June and October lie outside the quarter, and the one-time 900,00
+		// counts in no month.
 		expect(result.insights).toMatchObject({
 			median_monthly_income: eur("2 500,00"),
-			median_monthly_expenses: eur("200,00"),
-			avg_monthly_expenses: eur("331,05"),
+			median_monthly_expenses: eur("100,00"),
+			avg_monthly_expenses: eur("341,40"),
 		});
 		expect(result.expense.total).toBe(eur("1 024,20"));
+	});
+
+	describe("Sure's period insights (#5888)", () => {
+		it("covers only the requested period", async () => {
+			const tools = await since2021();
+			const lines: [string, string][] = [
+				["2021-01-10", "-300,00"],
+				["2021-02-10", "-100,00"],
+				["2021-03-05", "-150,00"],
+				["2021-03-20", "-50,00"],
+				["2021-03-25", "1 000,00"],
+				["2021-06-10", "-5 000,00"],
+				["2021-06-25", "9 000,00"],
+			];
+			// In order, as the owner types them.
+			await lines.reduce(async (previous, [date, amount]) => {
+				await previous;
+				await postOwn(tools.euros.id, { date, label: "LIGNE", amount });
+			}, Promise.resolve());
+
+			expect(await tools.insights("2021-01-01", "2021-03-31")).toMatchObject({
+				median_monthly_expenses: eur("200,00"),
+				avg_monthly_expenses: eur("200,00"),
+				median_monthly_income: eur("1 000,00"),
+			});
+		});
+
+		it("counts a month whose only expense is zero", async () => {
+			const tools = await since2021();
+			await postOwn(tools.euros.id, { date: "2021-01-10", label: "AUTORISATION", amount: "0,00" });
+			await postOwn(tools.euros.id, { date: "2021-02-10", label: "LIGNE", amount: "-100,00" });
+
+			expect(await tools.insights("2021-01-01", "2021-02-28")).toMatchObject({
+				median_monthly_expenses: eur("50,00"),
+				avg_monthly_expenses: eur("50,00"),
+			});
+		});
+
+		it("leaves out a month whose only expense is in another currency", async () => {
+			const tools = await since2021();
+			await postOwn(tools.dollars.id, { date: "2021-01-10", label: "LIGNE", amount: "-100,00" });
+			await postOwn(tools.euros.id, { date: "2021-02-10", label: "LIGNE", amount: "-100,00" });
+
+			expect(await tools.insights("2021-01-01", "2021-02-28")).toMatchObject({
+				median_monthly_expenses: eur("100,00"),
+				avg_monthly_expenses: eur("100,00"),
+			});
+		});
+
+		it("gives zero for a period without transactions", async () => {
+			const tools = await since2021();
+			await postOwn(tools.euros.id, { date: "2021-03-10", label: "LIGNE", amount: "-100,00" });
+			await postOwn(tools.euros.id, { date: "2021-03-25", label: "SALAIRE", amount: "1 000,00" });
+
+			expect(await tools.insights("2001-01-01", "2001-12-31")).toMatchObject({
+				median_monthly_income: eur("0,00"),
+				median_monthly_expenses: eur("0,00"),
+				avg_monthly_expenses: eur("0,00"),
+			});
+		});
 	});
 
 	it("gives a negative net income and savings rate when more went out", async () => {

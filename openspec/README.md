@@ -30,6 +30,7 @@ Use `pnpm exec openspec list` for current status. For work beyond the archived p
 - [Investment figures as Sure now computes them](changes/archive/2026-11-30-investment-figures-as-sure/proposal.md).
 - [Count empty months in category averages](changes/archive/2026-11-30-count-empty-months-in-category-averages/proposal.md).
 - [Follow Sure's reports breakdown](changes/archive/2026-11-30-follow-sure-reports-breakdown/proposal.md).
+- [get_income_statement insights over the requested period](changes/archive/2026-12-01-income-statement-insights-over-period/proposal.md), from Sure `31269e676`.
 - [The bills overview as Sure now shows it](changes/archive/2026-11-30-bills-overview-as-sure-shows-it/proposal.md).
 - [Bill matching and occurrence fixes from Sure](changes/archive/2026-11-30-fix-bill-matching-and-occurrences/proposal.md).
 - [Claim a pending line only when the match is unambiguous](changes/archive/2026-11-29-claim-pending-only-when-unambiguous/proposal.md), Sure's `a748b7927`.
