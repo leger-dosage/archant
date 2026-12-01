@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { z } from "zod";
 
 import {
+	accountMenu,
 	daysAgo,
 	euros,
 	expect,
@@ -276,9 +277,7 @@ test("each group is a section whose accounts carry their type icon, as the accou
 	const header = page.getByRole("heading", { level: 1, name: card.name }).locator("..");
 	await expect(header.locator('[data-slot="tinted-icon"] svg.lucide-credit-card')).toBeVisible();
 	await expect(header.locator('[data-slot="tinted-icon"]')).toHaveCSS("width", "36px");
-	await expect(
-		header.getByRole("button", { name: `Actions du compte ${card.name}` }),
-	).toBeVisible();
+	await expect(accountMenu(page, card.name)).toBeVisible();
 });
 
 // Story 7.1: loan accounts, with Story 24.1's terms.
@@ -365,7 +364,7 @@ test("the owner's ING mortgage created through the form is listed under « Passi
 	await expect(card("Durée")).toContainText("25 ans");
 
 	// What the overview does not name still reached the server.
-	await page.getByRole("button", { name: `Actions du compte ${name}` }).click();
+	await accountMenu(page, name).click();
 	await page.getByRole("menuitem", { name: "Modifier" }).click();
 	const edit = page.getByRole("dialog", { name: "Modifier le compte" });
 	await expect(edit.getByLabel("Apport personnel")).toHaveValue("0,00");
@@ -395,7 +394,7 @@ test("a crypto account's tax treatment and subtype typed at creation read back i
 		.getByRole("link", { name: new RegExp(name) })
 		.click();
 	const openEdit = async () => {
-		await page.getByRole("button", { name: `Actions du compte ${name}` }).click();
+		await accountMenu(page, name).click();
 		await page.getByRole("menuitem", { name: "Modifier" }).click();
 
 		return page.getByRole("dialog", { name: "Modifier le compte" });
@@ -461,7 +460,7 @@ test("a card's details typed at creation read back in its edit dialog, with no t
 		.getByRole("region", { name: "Passifs" })
 		.getByRole("link", { name: new RegExp(name) })
 		.click();
-	await page.getByRole("button", { name: `Actions du compte ${name}` }).click();
+	await accountMenu(page, name).click();
 	await page.getByRole("menuitem", { name: "Modifier" }).click();
 	const edit = page.getByRole("dialog", { name: "Modifier le compte" });
 	await expect(edit.getByLabel("Crédit disponible")).toHaveValue("3000,00");
@@ -476,7 +475,7 @@ test("a card's details typed at creation read back in its edit dialog, with no t
 	await edit.getByRole("button", { name: "Enregistrer" }).click();
 	await expect(edit).toBeHidden();
 	await page.reload();
-	await page.getByRole("button", { name: `Actions du compte ${name}` }).click();
+	await accountMenu(page, name).click();
 	await page.getByRole("menuitem", { name: "Modifier" }).click();
 	await expect(edit.getByLabel("Frais annuels")).toHaveValue("99,00");
 	await expect(edit.getByLabel("Crédit disponible")).toHaveValue("");
@@ -496,7 +495,7 @@ test("a loan's rate and term edited in the dialog show in its overview", async (
 	await expect(card("Taux d'intérêt")).toContainText("4,900 %");
 	await expect(card("Type")).toContainText("Inconnu");
 	await expect(card("Durée")).toContainText("2 ans");
-	await page.getByRole("button", { name: `Actions du compte ${loan.name}` }).click();
+	await accountMenu(page, loan.name).click();
 	await page.getByRole("menuitem", { name: "Modifier" }).click();
 	const dialog = page.getByRole("dialog", { name: "Modifier le compte" });
 	const rate = dialog.getByLabel("Taux d'intérêt");
@@ -551,7 +550,7 @@ test("a variable loan's rate changes are added, refused before origination, and 
 		.getByRole("tabpanel", { name: "Aperçu" })
 		.getByRole("group", { name: "Type", exact: true });
 	await expect(type).toContainText("Variable");
-	await page.getByRole("button", { name: `Actions du compte ${loan.name}` }).click();
+	await accountMenu(page, loan.name).click();
 	await page.getByRole("menuitem", { name: "Modifier" }).click();
 	const dialog = page.getByRole("dialog", { name: "Modifier le compte" });
 	const changes = dialog.getByRole("group", { name: "Changements de taux" });
@@ -589,7 +588,7 @@ test("a variable loan's rate changes are added, refused before origination, and 
 
 	await expect(dialog).toBeHidden();
 	await expect(type).toContainText("Fixe");
-	await page.getByRole("button", { name: `Actions du compte ${loan.name}` }).click();
+	await accountMenu(page, loan.name).click();
 	await page.getByRole("menuitem", { name: "Modifier" }).click();
 	await expect(changes).toHaveCount(0);
 	await dialog.getByRole("combobox", { name: "Type de taux" }).click();
@@ -605,7 +604,7 @@ test("a variable loan's rate changes are added, refused before origination, and 
 	await expect(changes.getByLabel("Date d'effet du changement 2")).toHaveCount(0);
 	await dialog.getByRole("button", { name: "Enregistrer" }).click();
 	await expect(dialog).toBeHidden();
-	await page.getByRole("button", { name: `Actions du compte ${loan.name}` }).click();
+	await accountMenu(page, loan.name).click();
 	await page.getByRole("menuitem", { name: "Modifier" }).click();
 	await dialog.getByText("Changements de taux", { exact: true }).click();
 	await expect(changes.getByLabel(/^Date d'effet du changement/u)).toHaveCount(1);
@@ -700,7 +699,7 @@ test("the owner's ING mortgage shows its schedule as his bank's table, and follo
 	// DESIGN.md's `inset`, Sure's `bg-container-inset`: `muted` is the page's own grey.
 	await expect(table.locator("tr[data-past]").last()).toHaveCSS("background-color", rgb("#f2f2f3"));
 
-	await page.getByRole("button", { name: `Actions du compte ${loan.name}` }).click();
+	await accountMenu(page, loan.name).click();
 	await page.getByRole("menuitem", { name: "Modifier" }).click();
 	const dialog = page.getByRole("dialog", { name: "Modifier le compte" });
 	await dialog.getByLabel("Durée (mois)").fill("240");
@@ -1085,7 +1084,7 @@ test("the ING mortgage repaid early charts its balance, its contract and where i
 		// Shorter terms repay more each month, so both follow at once.
 		const before = await payoff.textContent();
 		const scheduledBefore = await scheduled.textContent();
-		await page.getByRole("button", { name: `Actions du compte ${loan.name}` }).click();
+		await accountMenu(page, loan.name).click();
 		await page.getByRole("menuitem", { name: "Modifier" }).click();
 		const dialog = page.getByRole("dialog", { name: "Modifier le compte" });
 		await dialog.getByLabel("Durée (mois)").fill("240");
@@ -1504,7 +1503,7 @@ test("an other asset shows Sure's valuation notice when created and edited, an o
 	).toContainText(euros(200_000));
 
 	await assetRow.click();
-	await page.getByRole("button", { name: `Actions du compte ${jewellery}` }).click();
+	await accountMenu(page, jewellery).click();
 	await page.getByRole("menuitem", { name: "Modifier" }).click();
 	const edit = page.getByRole("dialog", { name: "Modifier le compte" });
 	await expect(edit.getByRole("note")).toHaveText(notice);
@@ -1517,7 +1516,7 @@ test("an other asset shows Sure's valuation notice when created and edited, an o
 		.getByRole("region", { name: "Passifs" })
 		.getByRole("link", { name: new RegExp(relative) })
 		.click();
-	await page.getByRole("button", { name: `Actions du compte ${relative}` }).click();
+	await accountMenu(page, relative).click();
 	await page.getByRole("menuitem", { name: "Modifier" }).click();
 	await expect(edit.getByLabel("Nom", { exact: true })).toHaveValue(relative);
 	await expect(edit.getByRole("note")).toHaveCount(0);

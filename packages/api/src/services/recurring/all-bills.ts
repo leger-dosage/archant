@@ -79,7 +79,7 @@ type SubscriptionRollup = {
 	annual: MinorUnits | null;
 	/** The active ones in another currency, which the sums leave out (NFR2). */
 	leftOut: { id: string; name: string }[];
-	/** Any series' ten latest changes within a year. */
+	/** The ten latest changes within a year of the subscriptions that have not ended. */
 	priceChanges: PriceChange[];
 };
 
@@ -87,6 +87,11 @@ export type AllBills = {
 	bills: BillRecord[];
 	/** Only with `type = subscription`. */
 	subscriptions: SubscriptionRollup | null;
+	/**
+	 * Sure's `@dismissed_series_hidden`: nothing lists, no status, search or
+	 * type narrows the list, and an ended series is hidden.
+	 */
+	endedHidden: boolean;
 };
 
 // Sure's `recent_price_changes(5)` and the rollup's `limit(10)`.
@@ -297,14 +302,16 @@ export async function priceChangesWhere(
 /**
  * Sure's `load_subscription_rollup` over `rows`: the active ones counted,
  * their monthly equivalents summed in the reporting currency, those in
- * another one left out and named, and any series' ten latest price changes
- * of the past year.
+ * another one left out and named, and the ten latest price changes of the
+ * past year of the subscriptions the actor reads that have not ended, as
+ * Sure's since #4581.
  */
 async function subscriptionRollup(
-	db: Reader,
+	deps: ServiceDeps,
 	rows: readonly BillRecord[],
 	day: IsoDate,
 ): Promise<SubscriptionRollup> {
+	const { db } = deps;
 	const currency = await getReportingCurrency(db);
 	const active = rows.filter((row) => row.status === "active");
 	const repeating = active.filter((row) => row.frequency.key !== ONCE_PRESET);
@@ -321,19 +328,26 @@ async function subscriptionRollup(
 			.map((row) => ({ id: row.id, name: displayName(row) })),
 		priceChanges: await priceChangesWhere(
 			db,
-			gte(recurringPriceChanges.effectiveOn, addMonths(day, -ROLLUP_PRICE_CHANGE_MONTHS)),
+			and(
+				eq(recurringTransactions.billType, "subscription"),
+				ne(recurringTransactions.status, "ended"),
+				recurringScope(deps),
+				gte(recurringPriceChanges.effectiveOn, addMonths(day, -ROLLUP_PRICE_CHANGE_MONTHS)),
+			),
 			ROLLUP_PRICE_CHANGES,
 		),
 	};
 }
 
 /**
- * Sure's `load_all_series`: every series but the suggestions, ended ones
- * included, each with its monthly equivalent and its current occurrence's
- * payments. `q` searches the name, the merchant's name and the label; the
- * status filters read the current occurrence's payment state, or `paused`
- * and `ended`. Sorted by status then next date, by name, or by amount.
- * With `type = subscription`, Sure's subscription rollup comes beside.
+ * Sure's `load_all_series`: every series but the suggestions, each with its
+ * monthly equivalent and its current occurrence's payments. An ended series
+ * lists only under the `ended` filter, as Sure's since #4581: removing a
+ * detected bill leaves it ended so detection does not find it again, and it
+ * is no current bill. `q` searches the name, the merchant's name and the
+ * label; the status filters read the current occurrence's payment state, or
+ * `paused` and `ended`. Sorted by status then next date, by name, or by
+ * amount. With `type = subscription`, Sure's subscription rollup comes beside.
  */
 export async function allBills(deps: ServiceDeps, query: AllBillsQuery): Promise<AllBills> {
 	const day = today(deps.timeZone);
@@ -348,7 +362,8 @@ export async function allBills(deps: ServiceDeps, query: AllBillsQuery): Promise
 		),
 	);
 	const needle = query.q?.toLocaleLowerCase("fr");
-	const bills = rows
+	const current = query.status === "ended" ? rows : rows.filter((row) => row.status !== "ended");
+	const bills = current
 		.filter(
 			(row) =>
 				(needle === undefined ||
@@ -363,7 +378,13 @@ export async function allBills(deps: ServiceDeps, query: AllBillsQuery): Promise
 	return {
 		bills,
 		subscriptions:
-			query.type === "subscription" ? await subscriptionRollup(deps.db, bills, day) : null,
+			query.type === "subscription" ? await subscriptionRollup(deps, bills, day) : null,
+		endedHidden:
+			bills.length === 0 &&
+			query.status === undefined &&
+			query.q === undefined &&
+			query.type === undefined &&
+			current.length < rows.length,
 	};
 }
 

@@ -96,7 +96,10 @@ describe("a deleted transaction and the next sync", () => {
 		const lines = [newBankLine(), newBankLine({ externalId: "EB2", label: "AUTRE" })];
 		const ids = await createdBySync(account.id, bank.connectionId, lines);
 
-		await expect(bulkDeleteTransactions(deps(), { ids }, asUser)).resolves.toBe(2);
+		await expect(bulkDeleteTransactions(deps(), { ids }, asUser)).resolves.toEqual({
+			deleted: 2,
+			skipped: 0,
+		});
 		const synced = await sync(account.id, bank.connectionId, lines);
 
 		expect(synced.created).toHaveLength(2);

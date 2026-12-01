@@ -450,16 +450,18 @@ describe("exportArchive", () => {
 		expect(archive.fileName).toBe("archant_export_20260921_120000.zip");
 		expect(archive.names).toEqual(ENTRIES);
 		expect(archive.text["version.txt"]).toBe("export_version: 2\n");
-		expect(archive.text["accounts.csv"]).toBe("id,name,type,subtype,balance,currency,created_at\n");
+		expect(archive.text["accounts.csv"]).toBe(
+			'"id","name","type","subtype","balance","currency","created_at"\n',
+		);
 		expect(archive.text["transactions.csv"]).toBe(
-			"date,account_name,amount,name,category,tags,notes,currency\n",
+			'"date","account_name","amount","name","category","tags","notes","currency"\n',
 		);
 		expect(archive.text["trades.csv"]).toBe(
-			"date,account_name,ticker,quantity,price,amount,currency\n",
+			'"date","account_name","ticker","quantity","price","amount","currency"\n',
 		);
-		expect(archive.text["merchants.csv"]).toBe("name,color,website_url\n");
+		expect(archive.text["merchants.csv"]).toBe('"name","color","website_url"\n');
 		expect(archive.text["rules.csv"]).toBe(
-			"name,resource_type,active,effective_date,conditions,actions\n",
+			'"name","resource_type","active","effective_date","conditions","actions"\n',
 		);
 		expect(archive.text["attachments.json"]).toBe(
 			'{"version":1,"binary_included":false,"attachments":[]}',
@@ -1774,7 +1776,7 @@ describe("exportArchive", () => {
 		await linkBankAccount(
 			{ db, timeZone: "Europe/Paris" },
 			linked.id,
-			{ bankAccountId: "bank-account-1", balance: toMinorUnits(500_000) },
+			{ bankAccountId: "bank-account-1", balance: toMinorUnits(500_000), pendingCounted: null },
 			{ origin: "sync" },
 		);
 
@@ -1835,6 +1837,47 @@ describe("exportArchive", () => {
 		expect(archive.of("Transaction").find((row) => row["id"] === id)?.["name"]).toBe(label);
 	});
 
+	it("escapes each CSV cell so two names never read back as one, and quotes every cell", async () => {
+		await ownDatabase();
+		const checking = await openOwn();
+		await created("/api/categories", {
+			name: "=SUM(1)",
+			color: "#e99537",
+			icon: "tag",
+			parentId: null,
+		});
+		await created("/api/categories", {
+			name: "'=SUM(1)",
+			color: "#e99537",
+			icon: "tag",
+			parentId: null,
+		});
+		await created("/api/categories", {
+			name: "Food;=1+1",
+			color: "#e99537",
+			icon: "tag",
+			parentId: null,
+		});
+		await postOwn(checking.id, { date: "2026-09-10", label: "-42", amount: "-1,00" });
+		await postOwn(checking.id, { date: "2026-09-11", label: "'+44 Taxis", amount: "-1,00" });
+
+		const archive = await exported();
+
+		expect(archive.csv("categories.csv").map(([name]) => name)).toEqual(
+			expect.arrayContaining(["'=SUM(1)", "''=SUM(1)", "Food;=1+1"]),
+		);
+		expect(archive.csv("transactions.csv").map((row) => row[3])).toEqual(
+			expect.arrayContaining(["-42", "''+44 Taxis"]),
+		);
+		expect(archive.text["categories.csv"]).toMatch(
+			/^"name","color","parent_category","lucide_icon"\n/u,
+		);
+		expect(archive.text["categories.csv"]).toContain('"Food;=1+1"');
+		expect(archive.of("Category").map((row) => row["name"])).toEqual(
+			expect.arrayContaining(["=SUM(1)", "'=SUM(1)"]),
+		);
+	});
+
 	it("is checked by a preflight that refuses what Sure refuses", async () => {
 		const { ids, toSavings } = await household();
 		const archive = await exported();
@@ -1892,6 +1935,8 @@ describe("exportArchive", () => {
 	it("gives each side of a transfer Sure's kind, and keeps the refused pair", async () => {
 		const { toSavings, toCard, toLoan, toPea, refused } = await household();
 		await sendOwn("PATCH", `/api/transfers/${toCard.transfer}`, { notes: "Carte de mars" });
+		await sendOwn("POST", `/api/transfers/${toLoan.transfer}/confirm`);
+		await sendOwn("POST", `/api/transfers/${toPea.transfer}/confirm`);
 
 		const archive = await exported();
 		const kinds = new Map(archive.of("Transaction").map((row) => [row["id"], row["kind"]]));
@@ -1903,7 +1948,8 @@ describe("exportArchive", () => {
 				kinds.get(pair.inflow),
 			]),
 		).toEqual([
-			["funds_movement", "funds_movement"],
+			// Still a proposal: Sure's sides keep `standard` until `Transfer#confirm!`.
+			["standard", "standard"],
 			["cc_payment", "funds_movement"],
 			["loan_payment", "funds_movement"],
 			["investment_contribution", "funds_movement"],
@@ -2247,7 +2293,9 @@ describe("exportArchive", () => {
 	});
 
 	it("writes goals and their links to goals.ndjson, outside the lines Sure's preflight reads", async () => {
-		const { ids, food } = await household();
+		const { ids, food, toSavings } = await household();
+		// Confirmed, the move to savings is no expense of September (Sure's `d55eac220`).
+		await sendOwn("POST", `/api/transfers/${toSavings.transfer}/confirm`);
 		const holiday = await goalOf({
 			name: "Vacances",
 			targetAmount: "2 000,50",

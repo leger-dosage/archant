@@ -8,9 +8,11 @@ import {
 	addStandard,
 	categoryOf,
 	categoryOriginOf,
+	confirmedPair,
 	contributionOf,
 	deps,
 	firstPage,
+	insertTransfer,
 	loanPaymentOf,
 	lockedFields,
 	matchedPair,
@@ -20,6 +22,7 @@ import {
 	openPea,
 	pairOf,
 	transferAmount,
+	unpair,
 	useLedgerDatabase,
 } from "../../testing/ledger.ts";
 import { bulkUpdateTransactions } from "./edits.ts";
@@ -106,7 +109,7 @@ describe("the direction filter", () => {
 
 describe("transfer sides and categories", () => {
 	it("leaves a transfer side out of « Sans catégorie »", async () => {
-		const { checking: joint, livret, outflow, inflow } = await matchedPair();
+		const { checking: joint, livret, outflow, inflow } = await confirmedPair();
 		const standard = await add(joint.id, { amount: toMinorUnits(-transferAmount()) });
 
 		const page = await listTransactions(
@@ -118,6 +121,30 @@ describe("transfer sides and categories", () => {
 		expect(page.items.map((item) => item.id)).toEqual([standard]);
 		expect(page.items.map((item) => item.id)).not.toContain(outflow);
 		expect(page.items.map((item) => item.id)).not.toContain(inflow);
+	});
+
+	it("counts a proposal's sides as the standard rows they were, in « Sans catégorie », the « Sens » filter and the sums, as Sure's", async () => {
+		const { checking: joint, livret, outflow, inflow, amount } = await matchedPair();
+		const accountIds = [joint.id, livret.id];
+
+		const uncategorised = await listTransactions(
+			deps(),
+			{ accountIds, uncategorised: true },
+			firstPage,
+		);
+		const [incomes, expenses, moves] = await Promise.all(
+			(["income", "expense", "transfer"] as const).map(async (value) =>
+				listTransactions(deps(), { accountIds, direction: [value] }, firstPage),
+			),
+		);
+
+		expect(sortedIds(uncategorised)).toEqual([outflow, inflow].toSorted());
+		expect(incomes && sortedIds(incomes)).toEqual([inflow]);
+		expect(expenses && sortedIds(expenses)).toEqual([outflow]);
+		expect(moves?.items).toEqual([]);
+		await expect(sumTransactions(deps(), { accountIds })).resolves.toEqual([
+			{ currency: "EUR", amount: 0, income: amount, expense: -amount, count: 2 },
+		]);
 	});
 
 	it("lists the outflow of a loan payment under « Sans catégorie », as the dashboard counts it, and under « Transfert » for the « Sens » filter", async () => {
@@ -141,7 +168,7 @@ describe("transfer sides and categories", () => {
 	});
 
 	it("sets no bulk category on an internal move, other fields on every row", async () => {
-		const { checking: joint, livret, outflow, inflow } = await matchedPair();
+		const { checking: joint, livret, outflow, inflow } = await confirmedPair();
 		const standard = await add(joint.id, { amount: toMinorUnits(-transferAmount()) });
 		const groceries = await newCategory("Courses");
 		const outflowLocks = await lockedFields(outflow);
@@ -164,7 +191,7 @@ describe("transfer sides and categories", () => {
 	});
 
 	it("selects for a bulk edit as many rows as the totals count, transfer sides included", async () => {
-		const { checking: joint, livret } = await matchedPair();
+		const { checking: joint, livret } = await confirmedPair();
 		const mortgage = await openLoan();
 		await loanPaymentOf(joint.id, mortgage.id);
 		await add(joint.id, { amount: toMinorUnits(-transferAmount()) });
@@ -218,5 +245,28 @@ describe("transfer sides and categories", () => {
 		await expect(categoryOf(loan.inflow)).resolves.toBeNull();
 		await expect(categoryOf(move.outflow)).resolves.toBeNull();
 		await expect(categoryOf(move.inflow)).resolves.toBeNull();
+	});
+
+	it("sets a bulk category on a proposal's sides, but the inflow of a proposed loan payment, as Sure's `category_editable?`", async () => {
+		const { checking: joint, outflow, inflow } = await matchedPair();
+		const mortgage = await openLoan();
+		const loan = await pairOf("loan_payment", joint.id, mortgage.id);
+		await unpair(loan.outflow);
+		await insertTransfer(loan.outflow, loan.inflow, "loan_payment", undefined, "pending");
+		const housing = await newCategory("Logement");
+
+		await expect(
+			bulkUpdateTransactions(
+				deps(),
+				{ ids: [outflow, inflow, loan.outflow, loan.inflow] },
+				{ categoryId: housing },
+				{ origin: "user" },
+			),
+		).resolves.toMatchObject({ matched: 4, changed: 3 });
+
+		await expect(categoryOf(outflow)).resolves.toBe(housing);
+		await expect(categoryOf(inflow)).resolves.toBe(housing);
+		await expect(categoryOf(loan.outflow)).resolves.toBe(housing);
+		await expect(categoryOf(loan.inflow)).resolves.toBeNull();
 	});
 });

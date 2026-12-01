@@ -140,6 +140,51 @@ describe("Mint", () => {
 		expect((await lines()).map((line) => line.amount)).toEqual([855, -200_000]);
 	});
 
+	it("reads the amount as a magnitude, `Transaction Type` alone giving the direction", async () => {
+		await ownDatabase();
+		await checking();
+		await publish("mint", [
+			"Date,Description,Amount,Transaction Type,Account Name",
+			"01/15/2026,Signed debit,-8.55,debit,Checking",
+			"01/16/2026,Plain debit,8.55,debit,Checking",
+			"01/17/2026,Signed credit,-2500.00,credit,Checking",
+			'01/18/2026,Dollar credit,"$1,234.56",credit,Checking',
+		]);
+
+		expect((await lines()).map(({ label, amount }) => ({ label, amount }))).toEqual([
+			{ label: "Signed debit", amount: -855 },
+			{ label: "Plain debit", amount: -855 },
+			{ label: "Signed credit", amount: 250_000 },
+			{ label: "Dollar credit", amount: 123_456 },
+		]);
+	});
+
+	it("reads an amount written without its leading zero, in the file's number format", async () => {
+		await ownDatabase();
+		await checking();
+		await publish("mint", [
+			"Date,Description,Amount,Transaction Type,Account Name",
+			"01/15/2026,Debit,.50,debit,Checking",
+			"01/16/2026,Signed debit,-.50,debit,Checking",
+			"01/17/2026,Credit,-.50,credit,Checking",
+		]);
+		await publish(
+			"mint",
+			[
+				"Date;Description;Amount;Transaction Type;Account Name",
+				"01/18/2026;European credit;,50;credit;Checking",
+			],
+			{ configuration: { separator: ";", numberFormat: "1.234,56" } },
+		);
+
+		expect((await lines()).map(({ label, amount }) => ({ label, amount }))).toEqual([
+			{ label: "Debit", amount: -50 },
+			{ label: "Signed debit", amount: -50 },
+			{ label: "Credit", amount: 50 },
+			{ label: "European credit", amount: 50 },
+		]);
+	});
+
 	it("keeps signing from `Transaction Type` when a type column is sent, and reads its currency column", async () => {
 		await ownDatabase();
 		await openOwn({ name: "Checking", openingDate: "2025-12-01", currency: "USD" });

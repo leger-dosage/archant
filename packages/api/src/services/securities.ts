@@ -43,13 +43,16 @@ export async function enabledProvider(
 	return id === undefined ? null : createPriceProvider(id, { apiUrl: deps.priceApiUrl });
 }
 
-/** A security the household holds, and the first day it needs a price for. */
-export type HeldSecurity = { securityId: string; from: IsoDate };
+/**
+ * A security the household holds, the first day it needs a price for, and
+ * the last, `null` while an account still holds it.
+ */
+export type HeldSecurity = { securityId: string; from: IsoDate; until: IsoDate | null };
 
 /**
  * The securities whose prices are fetched, oldest first: each one traded,
  * from its first trade's date, a sold one included, since the past is valued
- * from its prices.
+ * from its prices, to its last trade once no account holds it.
  */
 export async function heldSecurities(deps: Pick<PriceDeps, "db">): Promise<HeldSecurity[]> {
 	return tradedSecurities(deps.db);

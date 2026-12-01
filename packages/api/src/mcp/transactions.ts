@@ -81,7 +81,7 @@ export const transaction = z.object({
 	is_transfer: z
 		.boolean()
 		.describe(
-			"A side of a transfer between two of the household's accounts, proposed or confirmed.",
+			"A side of a confirmed transfer between two of the household's accounts; a proposed one's sides count as income or expenses until the owner confirms it.",
 		),
 });
 
@@ -118,7 +118,7 @@ export function itemOf(item: TransactionRecord, names: NameBook): z.input<typeof
 		category: item.categoryId === null ? null : nameOf(names.categories, item.categoryId),
 		merchant: item.merchantId === null ? null : nameOf(names.merchants, item.merchantId),
 		tags: item.tagIds.map((id) => nameOf(names.tags, id)),
-		is_transfer: item.transfer !== null,
+		is_transfer: item.transfer?.status === "confirmed",
 	};
 }
 
@@ -641,7 +641,7 @@ export const createTransactionTool = defineTool({
 export const deleteTransactionTool = defineTool({
 	name: "delete_transaction",
 	title: "Delete a transaction",
-	description: `Permanently deletes a transaction, as Sure's delete_transaction and « Supprimer » on its sheet in Archant, and recomputes the account's balances from its date. Pass the id, account_id, date and amount get_transaction gave and the owner agreed to, the amount in Sure's sign: as given for an expense, negated for an income. When the transaction no longer has them, nothing is deleted and it answers transaction_changed with the fields that differ. A split's line alone answers split_child: deleting the split's parent deletes its lines with it. A side of a transfer goes with its transfer, the other side becoming a standard transaction. A line a bank or a file brought comes back at the next sync or import still listing it. Returns the transaction as it was.`,
+	description: `Permanently deletes a transaction, as Sure's delete_transaction and « Supprimer » on its sheet in Archant, and recomputes the account's balances from its date. Pass the id, account_id, date and amount get_transaction gave and the owner agreed to, the amount in Sure's sign: as given for an expense, negated for an income. When the transaction no longer has them, nothing is deleted and it answers transaction_changed with the fields that differ. A split's line alone answers split_child: deleting the split's parent deletes its lines with it, unless one of them is a side of a confirmed transfer, which answers split_part_transferred: that transfer must be removed first. A side of a transfer goes with its transfer, the other side becoming a standard transaction. A line a bank or a file brought comes back at the next sync or import still listing it. Returns the transaction as it was.`,
 	scope: "archant:write",
 	annotations: DESTROYS,
 	input: deleteTransactionInput,
@@ -681,6 +681,11 @@ export const deleteTransactionTool = defineTool({
 						error: "split_child",
 						message:
 							"Split child transactions cannot be deleted individually. Delete the split parent instead.",
+					},
+					SPLIT_PART_TRANSFERRED: {
+						error: "split_part_transferred",
+						message:
+							"A part of this split is linked as a transfer. Remove that transfer before you delete the transaction.",
 					},
 				},
 			},

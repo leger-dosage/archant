@@ -19,8 +19,12 @@ import {
 
 const TODAY = "2026-09-21";
 
-function row(date: string, overrides: Partial<RecurringCandidate> = {}): RecurringCandidate {
+function row(
+	date: string,
+	overrides: Partial<RecurringCandidate & { id: string }> = {},
+): RecurringCandidate & { id: string } {
 	return {
+		id: `e-${date}`,
 		accountId: "a1",
 		date,
 		amount: toMinorUnits(-1399),
@@ -120,9 +124,12 @@ describe("occurrencesOf", () => {
 			row("2026-09-05", { ...noMerchant, currency: "USD" }),
 			row("2026-09-05", {
 				...noMerchant,
-				transfer: { kind: "internal_move", intoAccountId: "s9" },
+				transfer: { kind: "internal_move", status: "confirmed", intoAccountId: "s9" },
 			}),
-			row("2026-09-05", { ...noMerchant, transfer: { kind: "loan_payment", intoAccountId: "l1" } }),
+			row("2026-09-05", {
+				...noMerchant,
+				transfer: { kind: "loan_payment", status: "confirmed", intoAccountId: "l1" },
+			}),
 		];
 
 		expect(occurrencesOf(series(), candidates, TODAY)).toEqual([]);
@@ -132,19 +139,21 @@ describe("occurrencesOf", () => {
 		const transfer = series({ destinationAccountId: "l1", merchantId: null, labelKey: null });
 		const paid = row("2026-09-05", {
 			label: "VIR SEPA",
-			transfer: { kind: "loan_payment", intoAccountId: "l1" },
+			transfer: { kind: "loan_payment", status: "confirmed", intoAccountId: "l1" },
 		});
 		const candidates = [
 			paid,
-			row("2026-08-05", { transfer: { kind: "internal_move", intoAccountId: "s9" } }),
+			row("2026-08-05", {
+				transfer: { kind: "internal_move", status: "confirmed", intoAccountId: "s9" },
+			}),
 			row("2026-07-05", {
 				amount: toMinorUnits(1399),
-				transfer: { kind: "loan_payment", intoAccountId: null },
+				transfer: { kind: "loan_payment", status: "confirmed", intoAccountId: null },
 			}),
 			row("2026-07-05"),
 			row("2026-06-05", {
 				accountId: "a2",
-				transfer: { kind: "loan_payment", intoAccountId: "l1" },
+				transfer: { kind: "loan_payment", status: "confirmed", intoAccountId: "l1" },
 			}),
 		];
 
@@ -450,7 +459,10 @@ const active = (overrides: Partial<StoredSeries> = {}) =>
 
 /** A loan payment's outflow on 5 September, into `intoAccountId`. */
 const outflow = (intoAccountId: string) =>
-	row("2026-09-05", { transfer: { kind: "loan_payment", intoAccountId } });
+	row("2026-09-05", { transfer: { kind: "loan_payment", status: "confirmed", intoAccountId } });
+
+/** Confirmed payments of `owners` on the transaction `e1`. */
+const claimed = (...owners: string[]) => new Map([["e1", new Set(owners)]]);
 
 describe("cleanerSteps", () => {
 	const noMerchant = { merchantId: null, label: "PRLV NETFLIX" };
@@ -507,6 +519,20 @@ describe("cleanerSteps", () => {
 
 		expect(cleanerSteps([transfer], [outflow("l1")], TODAY).inactive).toEqual([]);
 		expect(cleanerSteps([transfer], [outflow("l2")], TODAY).inactive).toEqual(["s1"]);
+	});
+
+	it("leaves a recurring transfer stale on an outflow another series' confirmed payment holds, as Sure's #4855", () => {
+		const transfer = active({
+			destinationAccountId: "l1",
+			merchantId: null,
+			labelKey: null,
+			lastOccurrenceDate: "2026-06-05",
+		});
+		const paid = { ...outflow("l1"), id: "e1" };
+
+		expect(cleanerSteps([transfer], [paid], TODAY, claimed("s2")).inactive).toEqual(["s1"]);
+		expect(cleanerSteps([transfer], [paid], TODAY, claimed("s1", "s2")).inactive).toEqual(["s1"]);
+		expect(cleanerSteps([transfer], [paid], TODAY, claimed("s1")).inactive).toEqual([]);
 	});
 
 	it("never marks a suggestion inactive nor deletes one, even with no row in its window", () => {

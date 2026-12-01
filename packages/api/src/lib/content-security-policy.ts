@@ -8,9 +8,9 @@ import type { secureHeaders } from "hono/secure-headers";
  */
 export const THEME_SCRIPT_HASH = "sha256-rAeCpAn2Kteerk13PeCDOI8kvlaCDjXxkwzZgMe0DQU=";
 
-type Policy = NonNullable<
-	NonNullable<Parameters<typeof secureHeaders>[0]>["contentSecurityPolicy"]
->;
+type Options = NonNullable<Parameters<typeof secureHeaders>[0]>;
+
+type Policy = NonNullable<Options["contentSecurityPolicy"]>;
 
 /** Where Enable Banking serves the logos its bank list names. */
 const BANK_LOGO_ORIGIN = "https://enablebanking.com";
@@ -49,3 +49,18 @@ export function contentSecurityPolicy(bankApiUrl: string): Policy {
 export function attachmentContentSecurityPolicy(bankApiUrl: string): Policy {
 	return { ...contentSecurityPolicy(bankApiUrl), sandbox: [] };
 }
+
+/**
+ * Device features no page of Archant uses, refused to the page and to
+ * anything injected into it, as Sure's `permissions_policy.rb` refuses them.
+ * Passkeys are left out on purpose: `publickey-credentials-get` must stay
+ * allowed for « Clés d'accès et clés de sécurité ».
+ */
+export const PERMISSIONS_POLICY = {
+	camera: [],
+	microphone: [],
+	geolocation: [],
+	usb: [],
+	payment: [],
+	fullscreen: [],
+} satisfies NonNullable<Options["permissionsPolicy"]>;

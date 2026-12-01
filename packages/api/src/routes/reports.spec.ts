@@ -11,6 +11,7 @@ import {
 	buildApp,
 	car,
 	cashFlowOf,
+	confirmProposals,
 	errorBody,
 	expense,
 	home,
@@ -440,6 +441,7 @@ describe("GET /api/reports/cash-flow", () => {
 		await spend(excludedAccount.id, "-14,00");
 		await spend(inactive.id, "-15,00");
 		await spend(dollars.id, "-16.00");
+		await confirmProposals();
 		const transfers = await listed("?direction=transfer");
 		expect(transfers.items).toHaveLength(4);
 
@@ -474,6 +476,7 @@ describe("GET /api/reports/cash-flow", () => {
 		const loan = await openOwn({ ...august, ...mortgage });
 		const outflow = await spend(checking.id, "-1 200,00", undefined, "2026-09-12");
 		const inflow = await spend(loan.id, "1 200,00", undefined, "2026-09-12");
+		await confirmProposals();
 		const [matched] = (await listed("?direction=transfer")).items;
 		expect(matched?.transfer?.kind).toBe("loan_payment");
 
@@ -495,6 +498,7 @@ describe("GET /api/reports/cash-flow", () => {
 		const account = await openOwn({ ...august, ...pea });
 		const outflow = await spend(checking.id, "-500,00", undefined, "2026-09-12");
 		const inflow = await spend(account.id, "500,00", undefined, "2026-09-12");
+		await confirmProposals();
 		const [matched] = (await listed("?direction=transfer")).items;
 		expect(matched?.transfer?.kind).toBe("investment_contribution");
 
@@ -540,6 +544,7 @@ describe("GET /api/reports/cash-flow", () => {
 		const housing = await ownCategory("Logement");
 		const outflow = await spend(checking.id, "-1 200,00", undefined, "2026-09-12");
 		await spend(loan.id, "1 200,00", undefined, "2026-09-12");
+		await confirmProposals();
 		const [matched] = (await listed("?direction=transfer")).items;
 		expect(matched?.transfer?.kind).toBe("loan_payment");
 
@@ -560,6 +565,7 @@ describe("GET /api/reports/cash-flow", () => {
 		const savings = await ownCategory("Épargne");
 		const outflow = await spend(checking.id, "-500,00", savings, "2026-09-12");
 		await spend(account.id, "500,00", undefined, "2026-09-12");
+		await confirmProposals();
 		const [matched] = (await listed("?direction=transfer")).items;
 		expect(matched?.transfer?.kind).toBe("investment_contribution");
 
@@ -584,6 +590,7 @@ describe("GET /api/reports/cash-flow", () => {
 		});
 		await spend(account.id, "-700,00", undefined, "2026-09-12");
 		await spend(lifeInsurance.id, "700,00", undefined, "2026-09-12");
+		await confirmProposals();
 		const [matched] = (await listed("?direction=transfer")).items;
 		expect(matched?.transfer?.kind).toBe("internal_move");
 
@@ -597,6 +604,7 @@ describe("GET /api/reports/cash-flow", () => {
 		const account = await openOwn({ ...august, ...home });
 		await spend(checking.id, "-2 000,00", undefined, "2026-09-12");
 		await spend(account.id, "2 000,00", undefined, "2026-09-12");
+		await confirmProposals();
 		const [matched] = (await listed("?direction=transfer")).items;
 		expect(matched?.transfer?.kind).toBe("internal_move");
 
@@ -611,6 +619,12 @@ describe("GET /api/reports/cash-flow", () => {
 		const courses = await ownCategory("Courses");
 		const outflow = await spend(checking.id, "-500,00", courses);
 		await spend(livret.id, "500,00", undefined, "2026-09-12");
+		// A proposal counts as the two lines it joins until confirmed, as Sure's `d55eac220`.
+		await expect(cashFlowOf("2026-09")).resolves.toMatchObject({
+			income: 50000,
+			expenses: -50000,
+		});
+		await confirmProposals();
 		const matched = (await listed("?direction=transfer")).items.find((item) => item.id === outflow);
 		expect(matched?.transfer).not.toBeNull();
 
@@ -957,13 +971,13 @@ describe("GET /api/reports/investment-summary", () => {
 			period: "last_30_days",
 			from: "2026-08-22",
 			to: "2026-09-21",
-			activity: { contributions: 0, withdrawals: 50_000, trades: 2 },
+			activity: { contributions: 0, withdrawals: 0, trades: 2 },
 		});
 		expect(july).toMatchObject({
 			period: null,
 			from: "2026-07-01",
 			to: "2026-07-31",
-			activity: { contributions: 100_500, withdrawals: 0, trades: 1 },
+			activity: { contributions: 0, withdrawals: 0, trades: 1 },
 		});
 		// 25 000 € − 1 005 € + 500 € + 12 € of cash, and 6 shares at 125 €,
 		// bought at 100,50 € with the fee: +147 € on 603 €.
@@ -1072,9 +1086,9 @@ describe("GET /api/reports/export", () => {
 		);
 		expect(response.headers.get("cache-control")).toBe("no-store");
 		expect((await response.text()).split("\n").slice(0, 3)).toEqual([
-			"Category,Sep 2026,Total",
-			"EXPENSES,,",
-			expect.stringMatching(/^Uncategorized,/u),
+			'"Category","Sep 2026","Total"',
+			'"EXPENSES","",""',
+			expect.stringMatching(/^"Uncategorized",/u),
 		]);
 	});
 });

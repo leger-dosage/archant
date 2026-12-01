@@ -194,7 +194,7 @@ function NextDue({ bill }: { bill: BillRecordData }) {
 }
 
 /**
- * Sure's `bills/all`: every series but the suggestions, with its type,
+ * Sure's `bills/all`: every current series, ended ones under their filter, with its type,
  * frequency, amount or band and monthly equivalent, next due date and
  * status, filtered, searched and sorted from the URL. With the type
  * « Abonnement », Sure's rollup sits above the table. A name opens the
@@ -225,7 +225,7 @@ export function AllBills({
 					value={query.status}
 					values={BILL_STATUS_FILTERS}
 					labelOf={(value) => t(`bills.allView.statuses.${value}`)}
-					any={t("bills.allView.anyStatus")}
+					any={t("bills.allView.currentBills")}
 					onChange={(status) => onQuery({ ...query, status })}
 				/>
 				<Choice
@@ -271,8 +271,18 @@ export function AllBills({
 					level={2}
 					icon={{ kind: "transfer", icon: ReceiptIcon }}
 					title={t("bills.allView.noMatch")}
-					description={t("bills.allView.noMatchDescription")}
-					action={null}
+					description={t(
+						data.endedHidden ? "bills.allView.endedHidden" : "bills.allView.noMatchDescription",
+					)}
+					action={
+						// Sure's #4581: the only bills are ended ones, so clearing a
+						// filter would change nothing; « Terminée » lists them.
+						data.endedHidden ? (
+							<Button variant="outline" onClick={() => onQuery({ ...query, status: "ended" })}>
+								{t("bills.allView.statuses.ended")}
+							</Button>
+						) : null
+					}
 				/>
 			)}
 

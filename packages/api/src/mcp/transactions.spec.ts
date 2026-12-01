@@ -203,7 +203,7 @@ async function bankLine(accountId: string) {
 				balance: null,
 				rejected: [],
 			},
-			{ connectionId },
+			{ connectionId, pendingTotal: toMinorUnits(0) },
 			{ origin: "sync" },
 		);
 	const [id] = (await resync()).created;
@@ -859,7 +859,10 @@ describe("delete_transaction", () => {
 		});
 		const tools = await assistants();
 		await expect(tools.read("get_transaction", { id: inflow })).resolves.toMatchObject({
-			structuredContent: { is_transfer: true, transfer: { counterpart_transaction_id: outflow } },
+			structuredContent: {
+				is_transfer: false,
+				transfer: { counterpart_transaction_id: outflow, status: "pending" },
+			},
 		});
 
 		const result = await tools.write("delete_transaction", {
@@ -1050,7 +1053,8 @@ describe("get_transactions and get_transaction in Sure's fields", () => {
 			category: null,
 			merchant: null,
 			tags: [],
-			is_transfer: true,
+			// A proposal is no transfer until confirmed, as Sure's `Transaction#transfer?`.
+			is_transfer: false,
 			account_id: account.id,
 			excluded: false,
 			source: { kind: "manual" },
@@ -1312,7 +1316,7 @@ describe("get_transactions sorted and filtered as Sure's", () => {
 				balance: null,
 				rejected: [],
 			},
-			{ connectionId },
+			{ connectionId, pendingTotal: toMinorUnits(0) },
 			{ origin: "sync" },
 		);
 

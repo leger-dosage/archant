@@ -189,9 +189,10 @@ describe("historical purchase fallback", () => {
 			const sale = {
 				quantity: q("-1"),
 				price: tradePrice(price),
+				fee: toMinorUnits(0),
 				costBasis: null,
 				costBasisLocked: false,
-				purchases: [{ quantity: q("1"), price: tradePrice(purchasePrice) }],
+				purchases: [{ quantity: q("1"), price: tradePrice(purchasePrice), fee: toMinorUnits(0) }],
 			};
 			expect(historicalSaleGain(sale, currency)).toBe(expected);
 			expect(historicalSaleGain({ ...sale, costBasis: toMicros(basis) }, currency)).toBe(expected);
@@ -204,11 +205,12 @@ describe("historical purchase fallback", () => {
 				{
 					quantity: q("-90000"),
 					price: tradePrice("1"),
+					fee: toMinorUnits(0),
 					costBasis: null,
 					costBasisLocked: false,
 					purchases: [
-						{ quantity: q("1"), price: tradePrice("0.000001") },
-						{ quantity: q("2"), price: tradePrice("0") },
+						{ quantity: q("1"), price: tradePrice("0.000001"), fee: toMinorUnits(0) },
+						{ quantity: q("2"), price: tradePrice("0"), fee: toMinorUnits(0) },
 					],
 				},
 				"EUR",
@@ -222,9 +224,10 @@ describe("historical purchase fallback", () => {
 				{
 					quantity: q("-1"),
 					price: tradePrice("1"),
+					fee: toMinorUnits(0),
 					costBasis: null,
 					costBasisLocked: false,
-					purchases: [{ quantity: q("3"), price: tradePrice("0.00015") }],
+					purchases: [{ quantity: q("3"), price: tradePrice("0.00015"), fee: toMinorUnits(0) }],
 				},
 				"EUR",
 			),
@@ -234,6 +237,7 @@ describe("historical purchase fallback", () => {
 		const sale = {
 			quantity: q("-2"),
 			price: tradePrice("20"),
+			fee: toMinorUnits(0),
 			costBasis: null,
 			costBasisLocked: false,
 			purchases: [],
@@ -244,22 +248,26 @@ describe("historical purchase fallback", () => {
 		).toBe(4000);
 		expect(
 			historicalSaleGain(
-				{ ...sale, purchases: [{ quantity: q("2"), price: tradePrice("0") }] },
+				{
+					...sale,
+					purchases: [{ quantity: q("2"), price: tradePrice("0"), fee: toMinorUnits(0) }],
+				},
 				"EUR",
 			),
 		).toBe(4000);
 	});
-	it("includes all positive purchases, ignoring sales and fees in the fallback", () => {
+	it("includes all positive purchases, ignoring sales, in the fallback", () => {
 		const purchases = [
-			{ quantity: q("10"), price: tradePrice("10") },
-			{ quantity: q("-10"), price: tradePrice("20") },
-			{ quantity: q("10"), price: tradePrice("30") },
+			{ quantity: q("10"), price: tradePrice("10"), fee: toMinorUnits(0) },
+			{ quantity: q("-10"), price: tradePrice("20"), fee: toMinorUnits(0) },
+			{ quantity: q("10"), price: tradePrice("30"), fee: toMinorUnits(0) },
 		];
 		expect(
 			historicalSaleGain(
 				{
 					quantity: q("-10"),
 					price: tradePrice("30"),
+					fee: toMinorUnits(0),
 					costBasis: null,
 					costBasisLocked: false,
 					purchases,
@@ -268,12 +276,13 @@ describe("historical purchase fallback", () => {
 			),
 		).toBe(10000);
 	});
-	it("uses a positive snapshot basis including purchase fees and gross sale proceeds", () => {
+	it("uses a positive snapshot basis including purchase fees", () => {
 		expect(
 			historicalSaleGain(
 				{
 					quantity: q("-2"),
 					price: tradePrice("20"),
+					fee: toMinorUnits(0),
 					costBasis: toMicros(11_000_000),
 					costBasisLocked: false,
 					purchases: [],
@@ -281,5 +290,39 @@ describe("historical purchase fallback", () => {
 				"EUR",
 			),
 		).toBe(1800);
+	});
+
+	it("takes a sale's fee off its proceeds, as Sure's `251b7bc2d`", () => {
+		expect(
+			historicalSaleGain(
+				{
+					quantity: q("-10"),
+					price: tradePrice("120"),
+					fee: toMinorUnits(500),
+					costBasis: toMicros(100_000_000),
+					costBasisLocked: false,
+					purchases: [],
+				},
+				"EUR",
+			),
+		).toBe(19_500);
+	});
+	it("adds each buy's fee to the fallback average, as Sure's `Holding#calculate_avg_cost`", () => {
+		expect(
+			historicalSaleGain(
+				{
+					quantity: q("-10"),
+					price: tradePrice("30"),
+					fee: toMinorUnits(200),
+					costBasis: null,
+					costBasisLocked: false,
+					purchases: [
+						{ quantity: q("10"), price: tradePrice("10"), fee: toMinorUnits(100) },
+						{ quantity: q("10"), price: tradePrice("30"), fee: toMinorUnits(300) },
+					],
+				},
+				"EUR",
+			),
+		).toBe(9_600);
 	});
 });

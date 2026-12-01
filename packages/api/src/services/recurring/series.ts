@@ -10,7 +10,7 @@ import type { Transaction } from "../ledger/shared.ts";
 import type { CurrentOccurrence } from "./occurrences.ts";
 import type { SQL } from "drizzle-orm";
 
-import { and, asc, between, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, between, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import type { AccountType } from "@archant/data/account-types";
@@ -250,7 +250,29 @@ async function clean(
 	day: IsoDate,
 	now: number,
 ): Promise<number> {
-	const steps = cleanerSteps(stored, candidates, day);
+	const claims = await tx
+		.select({
+			entryId: sql<string>`${recurringAllocations.entryId}`,
+			seriesId: recurringOccurrences.recurringTransactionId,
+		})
+		.from(recurringAllocations)
+		.innerJoin(
+			recurringOccurrences,
+			eq(recurringOccurrences.id, recurringAllocations.recurringOccurrenceId),
+		)
+		.where(
+			and(eq(recurringAllocations.state, "confirmed"), isNotNull(recurringAllocations.entryId)),
+		);
+	const steps = cleanerSteps(
+		stored,
+		candidates,
+		day,
+		claims.reduce((owners, claim) => {
+			owners.set(claim.entryId, (owners.get(claim.entryId) ?? new Set()).add(claim.seriesId));
+
+			return owners;
+		}, new Map<string, Set<string>>()),
+	);
 
 	await oneByOne(chunks(steps.inactive, IDS_PER_UPDATE), (ids) =>
 		tx

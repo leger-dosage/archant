@@ -1114,7 +1114,10 @@ async function contributionsBefore0093(withCategory: boolean) {
 	await insertTransfer(before, "t3", "e5", "e6");
 	before.$client.close();
 
-	const database = await migrated();
+	// Through 0093 only: 0118 then confirms these transfers, as the app does.
+	await migrateBefore(url, "0094");
+	const database = await createDb(url);
+	db = database;
 
 	return database.all(
 		sql`select entry_id as id, category_id as categoryId, category_origin as origin from transactions order by entry_id`,
@@ -1261,7 +1264,10 @@ describe("transfer status", () => {
 		await insertTransfer(before, "x1", "e1", "e2", "internal_move");
 		before.$client.close();
 
-		const database = await migrated();
+		// Through 0065 only: 0118 confirms what 0065 made pending.
+		await migrateBefore(url, "0066");
+		const database = await createDb(url);
+		db = database;
 
 		await expect(database.all(sql`select id, kind, status from transfers`)).resolves.toEqual([
 			{ id: "x1", kind: "internal_move", status: "pending" },
@@ -1276,6 +1282,131 @@ describe("transfer status", () => {
 		);
 		await expect(insertTransfer(database, "x3", "e3", "e2")).rejects.toThrow();
 		await expect(database.all(sql`select * from pragma_foreign_key_check`)).resolves.toEqual([]);
+	});
+});
+
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/** 0065's `when` in the journal, the moment 0118 confirms transfers before. */
+const TRANSFER_STATUS_WRITTEN_AT = 1_791_531_101_685;
+
+/** Five transfers, three made before 0065 and two after, before 0118. */
+async function household(locale: string | null) {
+	const before = await migratedBefore("0118");
+	await insertAccount(before, "a1", "depository", "checking");
+	await insertAccount(before, "a2", "investment", null);
+	await Promise.all(
+		["e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10"].map((id) =>
+			insertEntry(
+				before,
+				id,
+				"transaction",
+				null,
+				"2026-09-01",
+				Number(id.slice(1)) % 2 === 1 ? "a1" : "a2",
+			),
+		),
+	);
+	await before.run(sql`insert into transactions (entry_id, label, one_time) values
+		('e1', 'V', 1), ('e2', 'V', 1), ('e3', 'V', 0), ('e4', 'V', 0), ('e5', 'V', 0),
+		('e6', 'V', 0), ('e7', 'V', 1), ('e8', 'V', 1), ('e9', 'V', 1), ('e10', 'V', 1)`);
+	if (locale !== null) {
+		await before.run(
+			sql`insert into settings (key, value, updated_at) values ('locale', ${locale}, 0)`,
+		);
+	}
+	const old = TRANSFER_STATUS_WRITTEN_AT - 1;
+	const recent = TRANSFER_STATUS_WRITTEN_AT + 1;
+	await before.run(sql`insert into transfers (id, outflow_transaction_id, inflow_transaction_id, kind, status, created_at) values
+		('moved', 'e1', 'e2', 'internal_move', 'pending', ${old}),
+		('contributed', 'e3', 'e4', 'investment_contribution', 'pending', ${old}),
+		('categorised', 'e5', 'e6', 'investment_contribution', 'pending', ${old}),
+		('proposed', 'e7', 'e8', 'investment_contribution', 'pending', ${recent}),
+		('matched', 'e9', 'e10', 'internal_move', 'confirmed', ${recent})`);
+
+	return before;
+}
+
+describe("transfers made before 0065", () => {
+	it("confirms them as the app does, and leaves later proposals to review", async () => {
+		const before = await household("en");
+		await before.run(
+			sql`insert into categories (id, name, color, icon, created_at, updated_at) values ('kept', 'Savings', '#000000', 'tag', 0, 0)`,
+		);
+		await before.run(
+			sql`update transactions set category_id = 'kept', category_origin = 'user' where entry_id = 'e5'`,
+		);
+		before.$client.close();
+
+		const database = await migrated();
+
+		await expect(database.all(sql`select id, status from transfers order by id`)).resolves.toEqual([
+			{ id: "categorised", status: "confirmed" },
+			{ id: "contributed", status: "confirmed" },
+			{ id: "matched", status: "confirmed" },
+			{ id: "moved", status: "confirmed" },
+			{ id: "proposed", status: "pending" },
+		]);
+		const created = await database.all<{ id: string; name: string; color: string; icon: string }>(
+			sql`select id, name, color, icon from categories where id <> 'kept'`,
+		);
+		expect(created).toEqual([
+			{
+				id: expect.stringMatching(UUID_V4) as unknown,
+				name: "Investment Contributions",
+				color: "#0d9488",
+				icon: "trending-up",
+			},
+		]);
+		await expect(
+			database.all(
+				sql`select entry_id, one_time, category_id, category_origin from transactions order by cast(substr(entry_id, 2) as integer)`,
+			),
+		).resolves.toEqual([
+			{ entry_id: "e1", one_time: 0, category_id: null, category_origin: null },
+			{ entry_id: "e2", one_time: 0, category_id: null, category_origin: null },
+			{ entry_id: "e3", one_time: 0, category_id: created[0]?.id, category_origin: "rule" },
+			{ entry_id: "e4", one_time: 0, category_id: null, category_origin: null },
+			{ entry_id: "e5", one_time: 0, category_id: "kept", category_origin: "user" },
+			{ entry_id: "e6", one_time: 0, category_id: null, category_origin: null },
+			{ entry_id: "e7", one_time: 1, category_id: null, category_origin: null },
+			{ entry_id: "e8", one_time: 1, category_id: null, category_origin: null },
+			{ entry_id: "e9", one_time: 1, category_id: null, category_origin: null },
+			{ entry_id: "e10", one_time: 1, category_id: null, category_origin: null },
+		]);
+		await expect(database.all(sql`select * from pragma_foreign_key_check`)).resolves.toEqual([]);
+	});
+
+	it("reuses the household's category, in French when no language is saved", async () => {
+		const before = await household(null);
+		await before.run(
+			sql`insert into categories (id, name, color, icon, created_at, updated_at) values ('mine', 'contributions AUX investissements', '#000000', 'tag', 0, 0)`,
+		);
+		before.$client.close();
+
+		const database = await migrated();
+
+		await expect(database.all(sql`select id from categories`)).resolves.toEqual([{ id: "mine" }]);
+		await expect(
+			database.all(
+				sql`select entry_id, category_id from transactions where category_id is not null order by entry_id`,
+			),
+		).resolves.toEqual([
+			{ entry_id: "e3", category_id: "mine" },
+			{ entry_id: "e5", category_id: "mine" },
+		]);
+	});
+
+	it("creates no category when no old contribution needs one", async () => {
+		const database = await migrated();
+
+		await expect(database.all(sql`select id from categories`)).resolves.toEqual([]);
+		// The cutoff 0118 writes by hand is the `created_at` drizzle records for 0065.
+		await expect(
+			database.all(
+				sql`select count(*) as n from __drizzle_migrations where created_at = ${TRANSFER_STATUS_WRITTEN_AT}`,
+			),
+		).resolves.toEqual([{ n: 1 }]);
 	});
 });
 

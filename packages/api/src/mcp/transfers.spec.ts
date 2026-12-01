@@ -138,7 +138,8 @@ const money = (text: string) => text.replaceAll(" ", "\u00A0");
 
 /** The transfers of the household, as the transaction list shows them, one per pair. */
 async function transfersNow() {
-	const { items } = await listed("?direction=transfer");
+	// A proposal is no transfer to the « Sens » filter, so every row is read.
+	const { items } = await listed("");
 	const ids = new Set(items.flatMap((item) => (item.transfer === null ? [] : [item.transfer.id])));
 
 	return [...ids].map((id) => ({ id }));
@@ -155,19 +156,19 @@ async function sidesOf(ids: string[]) {
 }
 
 describe("the read tools", () => {
-	it("say a side is a transfer in the list, and give its transfer, status and other side in full", async () => {
+	it("say a proposal's side is no transfer in the list, as Sure's kind, and give its transfer, status and other side in full", async () => {
 		const { outflow, inflow, transferId } = await household();
 		const tools = await assistants();
 
 		const found = page.parse(
-			(await tools.read("get_transactions", { types: ["transfer"] })).structuredContent,
+			(await tools.read("get_transactions", { types: ["expense"] })).structuredContent,
 		);
 		const detail = transferOf.parse(
 			(await tools.read("get_transaction", { id: inflow })).structuredContent,
 		);
 
 		expect(found.transactions.find((item) => item.id === outflow)).toEqual(
-			expect.objectContaining({ is_transfer: true }),
+			expect.objectContaining({ is_transfer: false }),
 		);
 		expect(found.transactions.find((item) => item.id === outflow)).not.toHaveProperty("transfer");
 		expect(detail).toMatchObject({
@@ -202,9 +203,11 @@ describe("the read tools", () => {
 			(await tools.read("get_transaction", { id: source })).structuredContent,
 		);
 
-		expect(detail).toMatchObject({ transfer: { counterpart_transaction_id: inflow } });
+		expect(detail).toMatchObject({
+			transfer: { counterpart_transaction_id: inflow, status: "pending" },
+		});
 		expect(found.transactions.find((item) => item.id === inflow)).toMatchObject({
-			is_transfer: true,
+			is_transfer: false,
 		});
 		expect(found.transactions.find((item) => item.id === other)).toMatchObject({
 			is_transfer: false,

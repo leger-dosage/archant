@@ -5,10 +5,14 @@ import { beforeAll, expect, it } from "vitest";
 import { z } from "zod";
 
 import { users } from "@archant/data/schema/auth";
+import { recurringPriceChanges } from "@archant/data/schema/recurring-occurrences";
 import { recurringTransactions } from "@archant/data/schema/recurring-transactions";
 
+import { today } from "../domain/dates.ts";
+import { declareBill, editBill } from "../services/recurring/bills.ts";
 import { buildApp, expense, temp, useSignedInApp, valid } from "../testing/app.ts";
 import { addTestUser, buildTestApp, createTestAuth, withSession } from "../testing/auth.ts";
+import { bill } from "../testing/bills.ts";
 
 useSignedInApp();
 
@@ -300,4 +304,34 @@ it("applies immediate rules only where their author and the writer can edit", as
 	await expect((await post("Immediate scope after share")).json()).resolves.toMatchObject({
 		data: { categoryId, tagIds: [tagId] },
 	});
+});
+
+it("leaves the price changes of a subscription on an unshared account out of a member's rollup", async () => {
+	const admin = buildApp();
+	await expectStatus(
+		send(admin, "PATCH", "/api/preferences", { defaultAccountSharing: "private" }),
+		200,
+	);
+	const accountId = await create(admin, "/api/accounts", { ...valid, name: "Private streaming" });
+	const owner = { db: temp.db, timeZone: "Europe/Paris" };
+	const series = await declareBill(owner, bill(accountId, { name: "Private subscription" }));
+	await editBill(owner, series.id, { billType: "subscription" });
+	await temp.db.insert(recurringPriceChanges).values({
+		id: "private-price-change",
+		recurringTransactionId: series.id,
+		effectiveOn: today(owner.timeZone),
+		previousAmount: 1000,
+		newAmount: 1200,
+		currency: "EUR",
+		createdAt: 0,
+		updatedAt: 0,
+	});
+	const path = "/api/recurring/bills/all?type=subscription";
+
+	expect(await (await expectStatus(admin.request(path), 200)).text()).toContain(
+		"private-price-change",
+	);
+	expect(await (await expectStatus(member.request(path), 200)).text()).not.toContain(
+		"private-price-change",
+	);
 });

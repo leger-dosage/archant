@@ -4,15 +4,20 @@ import { describe, expect, it } from "vitest";
 
 import { toMinorUnits } from "@archant/data/money";
 
-import { absorbPending, assignIdentical, labelWords, suggestPostedMatch } from "./pending.ts";
+import {
+	absorbPending,
+	assignIdentical,
+	labelWords,
+	reconcileFuzzily,
+	suggestPostedMatch,
+} from "./pending.ts";
 
 const booked = (date: string, amount = -320) => ({ date, amount: toMinorUnits(amount) });
 
-const pending = (id: string, date: string, amount = -320, createdAt = 0): PendingCandidate => ({
+const pending = (id: string, date: string, amount = -320): PendingCandidate => ({
 	id,
 	date,
 	amount: toMinorUnits(amount),
-	createdAt,
 });
 
 const survivors = (lines: ReturnType<typeof booked>[], candidates: PendingCandidate[]) =>
@@ -27,28 +32,43 @@ describe("absorbPending", () => {
 		expect(survivors([booked("2026-09-20", -330)], [pending("p1", "2026-09-20")])).toEqual([null]);
 	});
 
-	it("takes the latest date first, then the oldest entry, then the smaller id", () => {
+	it("claims nothing when two pending entries of the amount lie in the window, as Sure since #4215", () => {
 		expect(
 			survivors([booked("2026-09-12")], [pending("p1", "2026-09-05"), pending("p2", "2026-09-10")]),
-		).toEqual(["p2"]);
+		).toEqual([null]);
+		expect(
+			survivors([booked("2026-09-22")], [pending("p1", "2026-09-21"), pending("p2", "2026-09-21")]),
+		).toEqual([null]);
+	});
+
+	it("still claims the single candidate when the other lies outside the window or the amount", () => {
 		expect(
 			survivors(
-				[booked("2026-09-22")],
-				[pending("p1", "2026-09-21", -320, 2), pending("p2", "2026-09-21", -320, 1)],
+				[booked("2026-09-12")],
+				[pending("p1", "2026-09-03"), pending("p2", "2026-09-10"), pending("p3", "2026-09-13")],
 			),
 		).toEqual(["p2"]);
 		expect(
-			survivors([booked("2026-09-22")], [pending("p2", "2026-09-21"), pending("p1", "2026-09-21")]),
-		).toEqual(["p1"]);
+			survivors(
+				[booked("2026-09-12")],
+				[pending("p1", "2026-09-10", -330), pending("p2", "2026-09-11")],
+			),
+		).toEqual(["p2"]);
 	});
 
 	it("lets one pending entry absorb one line at most", () => {
 		expect(
+			survivors([booked("2026-09-22"), booked("2026-09-22")], [pending("p1", "2026-09-22")]),
+		).toEqual(["p1", null]);
+	});
+
+	it("claims the one candidate an earlier line of the statement left", () => {
+		expect(
 			survivors(
-				[booked("2026-09-22"), booked("2026-09-22"), booked("2026-09-22")],
-				[pending("p1", "2026-09-22"), pending("p2", "2026-09-20")],
+				[booked("2026-09-12", -330), booked("2026-09-12")],
+				[pending("p1", "2026-09-10", -330), pending("p2", "2026-09-11")],
 			),
-		).toEqual(["p1", "p2", null]);
+		).toEqual(["p1", "p2"]);
 	});
 });
 
@@ -167,6 +187,39 @@ describe("labelWords", () => {
 		expect(labelWords("  Uber   ")).toBe("uber");
 		expect(labelWords("€ — ·")).toBe("");
 		expect(labelWords("")).toBe("");
+	});
+});
+
+const bookedEntry = (id: string, amount: number, label = "Cafe de la Gare 12") => ({
+	id,
+	amount: toMinorUnits(amount),
+	label,
+});
+
+describe("reconcileFuzzily", () => {
+	const cafe = { amount: toMinorUnits(-2000), label: "CAFE DE LA GARE" };
+
+	it("takes the single booking from the pending amount to a quarter above it, signs aside", () => {
+		expect(reconcileFuzzily(cafe, [bookedEntry("b1", -2000)])?.id).toBe("b1");
+		expect(reconcileFuzzily(cafe, [bookedEntry("b1", -2500)])?.id).toBe("b1");
+		expect(reconcileFuzzily(cafe, [bookedEntry("b1", 2400)])?.id).toBe("b1");
+		expect(reconcileFuzzily(cafe, [bookedEntry("b1", -2501)])).toBeUndefined();
+		expect(reconcileFuzzily(cafe, [bookedEntry("b1", -1999)])).toBeUndefined();
+	});
+
+	it("asks for the same first three label words", () => {
+		expect(reconcileFuzzily(cafe, [bookedEntry("b1", -2200, "Cafe de Paris")])).toBeUndefined();
+	});
+
+	it("suggests nothing for two fitting bookings, nor for a label without words", () => {
+		expect(
+			reconcileFuzzily(cafe, [bookedEntry("b1", -2100), bookedEntry("b2", -2200)]),
+		).toBeUndefined();
+		expect(
+			reconcileFuzzily({ amount: toMinorUnits(-2000), label: "—" }, [
+				bookedEntry("b1", -2100, "…"),
+			]),
+		).toBeUndefined();
 	});
 });
 
