@@ -1,10 +1,11 @@
 import type { IsoDate } from "../../domain/dates.ts";
 import type { GroupCandidate, PostedMatchSuggestion } from "../../domain/pending.ts";
 import type { NormalizedTransaction } from "../../domain/statement.ts";
+import type { ServiceDeps } from "../deps.ts";
 import type { KeyTarget, WrittenKeys } from "./entry-keys.ts";
 import type { Origin, Transaction } from "./shared.ts";
 
-import { and, between, eq, exists, inArray } from "drizzle-orm";
+import { and, asc, between, eq, exists, inArray, lt, ne } from "drizzle-orm";
 
 import { toMinorUnits } from "@archant/data/money";
 import { entries } from "@archant/data/schema/entries";
@@ -13,7 +14,12 @@ import type { EntryKeySource } from "@archant/data/schema/entry-keys";
 import { transactions } from "@archant/data/schema/transactions";
 
 import { addDays, minDate } from "../../domain/dates.ts";
-import { SUGGESTION_WINDOW_DAYS, suggestPostedMatch } from "../../domain/pending.ts";
+import {
+	PENDING_WINDOW_DAYS,
+	SUGGESTION_WINDOW_DAYS,
+	reconcileFuzzily,
+	suggestPostedMatch,
+} from "../../domain/pending.ts";
 import { mergeExtra } from "../../domain/transaction-extra.ts";
 import { attachKeys } from "./entry-keys.ts";
 import { changeOf, detailOf, transactionRow } from "./patch.ts";
@@ -45,7 +51,7 @@ export async function pendingOfConnection(
 			id: entries.id,
 			date: entries.date,
 			amount: entries.amount,
-			createdAt: entries.createdAt,
+			excluded: transactions.excluded,
 		})
 		.from(entries)
 		.innerJoin(transactions, eq(transactions.entryId, entries.id))
@@ -174,7 +180,8 @@ export async function heldFingerprints(
  * when it has none and `merchant` is not locked: rules do not run again here,
  * where Sure's re-run after each sync would put a rule's merchant back. The
  * id, the category, the tags, the transfer and the exclusion stay as they
- * are. Returns the earlier of the old and new dates, where balances move.
+ * are, except a stale exclusion the booking ends. Returns the earlier of the
+ * old and new dates, where balances move.
  */
 export async function absorb(
 	tx: Transaction,
@@ -219,6 +226,11 @@ export async function absorb(
 			...detailOf(change, origin, now),
 			pending: line.line.pending,
 			extra: mergeExtra(stored?.extra, line.line.extra, line.line.pending),
+			// The stale cleanup excluded it, and the bank books it after all under
+			// its reference: counted again, as Sure's import adapter re-activates it.
+			...(current.staleExcluded && !line.line.pending
+				? { excluded: false, staleExcluded: false }
+				: {}),
 		})
 		.where(eq(transactions.entryId, survivorId));
 	await attachKeys(tx, current.accountId, keyTarget, [{ entryId: survivorId, keys: line.keys }], {
@@ -226,4 +238,172 @@ export async function absorb(
 	});
 
 	return minDate(current.date, next.date);
+}
+
+/** Days a pending entry may wait for its booking before the cleanup excludes it, as Sure's `days: 8`. */
+const STALE_PENDING_DAYS = 8;
+
+/** The user locked `excluded` (AD-10): no cleanup writes it. */
+const excludedLocked = (lockedFields: Record<string, unknown>) =>
+	Object.hasOwn(lockedFields, "excluded");
+
+/**
+ * The cleanup Sure's Enable Banking processor runs once an account's lines
+ * are in (we-promise/sure#4215), in its own transaction so a failure leaves
+ * the sync whole. First Sure's `reconcile_pending_duplicates` over the
+ * account's live pending entries of the connection: a single booked entry of
+ * the connection with the same amount and currency, dated 0 to 8 days after,
+ * excludes the pending entry, only when no other live pending entry could be
+ * that booked entry's (`sole_pending_for?`), or one booking would hide two
+ * withdrawals; two booked entries do nothing; none looks for Sure's fuzzy
+ * suggestion, the single booked entry dated 0 to 3 days after, up to 25 %
+ * above the pending amount signs aside, with the same first three label
+ * words, stored as `medium` when the entry holds no suggestion and never
+ * dismissed one. Then Sure's `auto_exclude_stale_pending(mark: true)`: every
+ * live pending entry of the account dated before `today` less 8 days is
+ * excluded and marked `stale_excluded`, so its booking under the same
+ * reference counts it again (`absorb`). An entry whose `excluded` the user
+ * locked is left alone (AD-10), where Sure would exclude it again at every
+ * sync. Excluding moves no balance: a pending entry is in none (AD-9).
+ */
+export async function cleanUpPending(
+	deps: ServiceDeps,
+	accountId: string,
+	connectionId: string,
+	today: IsoDate,
+): Promise<{ reconciled: number; suggested: number; stale: number }> {
+	return deps.db.transaction(
+		async (tx) => {
+			const now = Date.now();
+			const counts = { reconciled: 0, suggested: 0, stale: 0 };
+			const ofConnection = and(eq(entries.accountId, accountId), keyedBy(tx, connectionId));
+			const live = await tx
+				.select({
+					id: entries.id,
+					date: entries.date,
+					amount: entries.amount,
+					currency: entries.currency,
+					label: transactions.label,
+					lockedFields: transactions.lockedFields,
+					postedMatchId: transactions.postedMatchId,
+					dismissed: transactions.postedMatchDismissed,
+				})
+				.from(entries)
+				.innerJoin(transactions, eq(transactions.entryId, entries.id))
+				.where(and(ofConnection, eq(transactions.pending, true), eq(transactions.excluded, false)))
+				.orderBy(asc(entries.date), asc(entries.id));
+
+			// In turn, as Sure's `find_each`: an entry excluded here is no longer
+			// live when the next one asks whether its booking is its own.
+			await oneByOne(live, async (pending) => {
+				// Sure's `not_pending_sql` entries of the connection dated 0 to `days` after the pending one.
+				const booked = (days: number, sameAmount: boolean) =>
+					tx
+						.select({
+							id: entries.id,
+							date: entries.date,
+							amount: entries.amount,
+							label: transactions.label,
+						})
+						.from(entries)
+						.innerJoin(transactions, eq(transactions.entryId, entries.id))
+						.where(
+							and(
+								ofConnection,
+								ne(entries.id, pending.id),
+								eq(entries.currency, pending.currency),
+								eq(transactions.pending, false),
+								between(entries.date, pending.date, addDays(pending.date, days)),
+								sameAmount ? eq(entries.amount, pending.amount) : undefined,
+							),
+						);
+				const exact = await booked(PENDING_WINDOW_DAYS, true).limit(2);
+				const [only] = exact;
+
+				if (exact.length > 1) {
+					return;
+				}
+
+				if (only !== undefined) {
+					const claimants = await tx
+						.select({ id: entries.id })
+						.from(entries)
+						.innerJoin(transactions, eq(transactions.entryId, entries.id))
+						.where(
+							and(
+								ofConnection,
+								eq(entries.currency, pending.currency),
+								eq(entries.amount, only.amount),
+								eq(transactions.pending, true),
+								eq(transactions.excluded, false),
+								between(entries.date, addDays(only.date, -PENDING_WINDOW_DAYS), only.date),
+							),
+						)
+						.limit(2);
+
+					// Neither a suggestion then: it would point every pending entry at one booking.
+					if (claimants.length === 1 && !excludedLocked(pending.lockedFields)) {
+						await tx
+							.update(transactions)
+							.set({ excluded: true, staleExcluded: false })
+							.where(eq(transactions.entryId, pending.id));
+						await tx.update(entries).set({ updatedAt: now }).where(eq(entries.id, pending.id));
+						counts.reconciled += 1;
+					}
+
+					return;
+				}
+
+				if (pending.postedMatchId !== null || pending.dismissed) {
+					return;
+				}
+
+				const fuzzy = reconcileFuzzily(
+					{ amount: toMinorUnits(pending.amount), label: pending.label },
+					(await booked(SUGGESTION_WINDOW_DAYS, false)).map((row) => ({
+						id: row.id,
+						amount: toMinorUnits(row.amount),
+						label: row.label,
+					})),
+				);
+
+				if (fuzzy !== undefined) {
+					await tx
+						.update(transactions)
+						.set({ postedMatchId: fuzzy.id, postedMatchConfidence: "medium" })
+						.where(eq(transactions.entryId, pending.id));
+					counts.suggested += 1;
+				}
+			});
+
+			const stale = (
+				await tx
+					.select({ id: entries.id, lockedFields: transactions.lockedFields })
+					.from(entries)
+					.innerJoin(transactions, eq(transactions.entryId, entries.id))
+					.where(
+						and(
+							eq(entries.accountId, accountId),
+							eq(transactions.pending, true),
+							eq(transactions.excluded, false),
+							lt(entries.date, addDays(today, -STALE_PENDING_DAYS)),
+						),
+					)
+			)
+				.filter(({ lockedFields }) => !excludedLocked(lockedFields))
+				.map(({ id }) => id);
+
+			await inSequence(stale, KEYS_PER_LOOKUP, async (chunk) => {
+				await tx
+					.update(transactions)
+					.set({ excluded: true, staleExcluded: true })
+					.where(inArray(transactions.entryId, chunk));
+				await tx.update(entries).set({ updatedAt: now }).where(inArray(entries.id, chunk));
+			});
+			counts.stale = stale.length;
+
+			return counts;
+		},
+		{ behavior: "immediate" },
+	);
 }

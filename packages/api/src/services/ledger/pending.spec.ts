@@ -5,6 +5,7 @@ import { toMinorUnits } from "@archant/data/money";
 import { entries } from "@archant/data/schema/entries";
 import { entryKeys } from "@archant/data/schema/entry-keys";
 import { rules } from "@archant/data/schema/rules";
+import { transactions } from "@archant/data/schema/transactions";
 
 import { lineKeys } from "../../domain/keys.ts";
 import { createLogger } from "../../lib/logger.ts";
@@ -48,6 +49,7 @@ import {
 } from "../../testing/ledger.ts";
 import { createRule, runRulesAfterSync } from "../rules.ts";
 import { deleteTransaction, updateTransaction } from "./edits.ts";
+import { cleanUpPending } from "./pending.ts";
 import { cashFlowByCategory, findTransaction, listTransactions } from "./queries.ts";
 
 useLedgerDatabase();
@@ -398,24 +400,55 @@ describe("pending transactions", () => {
 		await expect(rowOf(pendingId)).resolves.toMatchObject({ date: "2026-09-13", pending: true });
 	});
 
-	it("gives a booked line the pending entry of the latest date, as Sure", async () => {
+	it("claims neither of two pending entries of the amount, creating the booked line, as Sure's #4215", async () => {
 		const { account, bank } = await linkedChecking();
 		const amount = -transferAmount();
-		const [older = "", later = ""] = await createdBySync(account.id, bank.connectionId, [
-			pendingLine(amount, { externalId: null, date: "2026-09-05" }),
-			pendingLine(amount, { externalId: null, date: "2026-09-10" }),
+		const [first = "", second = ""] = await createdBySync(account.id, bank.connectionId, [
+			pendingLine(amount, { externalId: null, date: "2026-09-05", label: "DAB 1" }),
+			pendingLine(amount, { externalId: null, date: "2026-09-10", label: "DAB 2" }),
 		]);
 
-		await sync(account.id, bank.connectionId, [
+		const booked = await sync(account.id, bank.connectionId, [
 			bookedLine(amount, { externalId: null, date: "2026-09-12", label: "AUTRE" }),
 		]);
 
-		await expect(rowOf(later)).resolves.toMatchObject({
-			date: "2026-09-10",
-			pending: false,
-			label: "AUTRE",
-		});
-		await expect(rowOf(older)).resolves.toMatchObject({ date: "2026-09-05", pending: true });
+		expect(booked.created).toHaveLength(1);
+		await expect(rowOf(first)).resolves.toMatchObject({ date: "2026-09-05", pending: true });
+		await expect(rowOf(second)).resolves.toMatchObject({ date: "2026-09-10", pending: true });
+	});
+
+	it("claims the one pending entry an earlier booked line of the statement left", async () => {
+		const { account, bank } = await linkedChecking();
+		const amount = -transferAmount();
+		const [first = "", second = ""] = await createdBySync(account.id, bank.connectionId, [
+			pendingLine(amount, { externalId: "p-1", date: "2026-09-05" }),
+			pendingLine(amount, { externalId: null, date: "2026-09-10" }),
+		]);
+
+		const booked = await sync(account.id, bank.connectionId, [
+			bookedLine(amount, { externalId: "p-1", date: "2026-09-11" }),
+			bookedLine(amount, { externalId: null, date: "2026-09-12", label: "AUTRE" }),
+		]);
+
+		expect(booked.created).toHaveLength(0);
+		await expect(rowOf(first)).resolves.toMatchObject({ pending: false });
+		await expect(rowOf(second)).resolves.toMatchObject({ pending: false, label: "AUTRE" });
+	});
+
+	it("never claims an excluded pending entry by amount", async () => {
+		const { account, bank } = await linkedChecking();
+		const amount = -transferAmount();
+		const [pendingId = ""] = await createdBySync(account.id, bank.connectionId, [
+			pendingLine(amount, { externalId: null, date: "2026-09-10" }),
+		]);
+		await updateTransaction(deps(), pendingId, { excluded: true }, asUser);
+
+		const booked = await sync(account.id, bank.connectionId, [
+			bookedLine(amount, { externalId: null, date: "2026-09-12" }),
+		]);
+
+		expect(booked.created).toHaveLength(1);
+		await expect(rowOf(pendingId)).resolves.toMatchObject({ pending: true });
 	});
 
 	it("never takes a pending entry of another connection by amount", async () => {
@@ -863,5 +896,276 @@ describe("a new pending purchase beside a booked one", () => {
 		await expect(keysOf(second)).resolves.toEqual(["ext:r9"]);
 		await expect(keysOf(first)).resolves.toEqual(held);
 		await expect(transactionCount(account.id)).resolves.toBe(2);
+	});
+});
+
+async function cleanupState(entryId: string) {
+	return temp.db
+		.select({
+			excluded: transactions.excluded,
+			staleExcluded: transactions.staleExcluded,
+			pending: transactions.pending,
+			postedMatchId: transactions.postedMatchId,
+			postedMatchConfidence: transactions.postedMatchConfidence,
+		})
+		.from(transactions)
+		.where(eq(transactions.entryId, entryId))
+		.get();
+}
+
+const live = { excluded: false, staleExcluded: false, pending: true, postedMatchId: null };
+
+describe("the pending cleanup after a sync, as Sure's #4215", () => {
+	it("excludes a pending entry its single booked twin follows, unmarked", async () => {
+		const { account, bank } = await linkedChecking();
+		const amount = -transferAmount();
+		const [bookedId = ""] = await createdBySync(account.id, bank.connectionId, [
+			bookedLine(amount, { externalId: "b-1", date: "2026-09-12" }),
+		]);
+		const [pendingId = ""] = await createdBySync(account.id, bank.connectionId, [
+			pendingLine(amount, { externalId: "p-1", date: "2026-09-04" }),
+		]);
+
+		await expect(
+			cleanUpPending(deps(), account.id, bank.connectionId, "2026-09-12"),
+		).resolves.toEqual({ reconciled: 1, suggested: 0, stale: 0 });
+
+		await expect(cleanupState(pendingId)).resolves.toMatchObject({
+			...live,
+			excluded: true,
+		});
+		await expect(cleanupState(bookedId)).resolves.toMatchObject({ excluded: false });
+	});
+
+	it("keeps two pending entries one booking could be, and suggests nothing", async () => {
+		const { account, bank } = await linkedChecking();
+		const amount = -transferAmount();
+		const [first = "", second = ""] = await createdBySync(account.id, bank.connectionId, [
+			pendingLine(amount, { externalId: null, date: "2026-09-08", label: "DAB" }),
+			pendingLine(amount, { externalId: null, date: "2026-09-10", label: "DAB" }),
+		]);
+		await sync(account.id, bank.connectionId, [
+			bookedLine(amount, { externalId: null, date: "2026-09-11", label: "DAB" }),
+		]);
+
+		await expect(
+			cleanUpPending(deps(), account.id, bank.connectionId, "2026-09-12"),
+		).resolves.toEqual({ reconciled: 0, suggested: 0, stale: 0 });
+
+		await expect(cleanupState(first)).resolves.toMatchObject(live);
+		await expect(cleanupState(second)).resolves.toMatchObject(live);
+	});
+
+	it("keeps a pending entry two bookings could be, and suggests nothing", async () => {
+		const { account, bank } = await linkedChecking();
+		const amount = -transferAmount();
+		await createdBySync(account.id, bank.connectionId, [
+			bookedLine(amount, { externalId: "b-1", date: "2026-09-11" }),
+			bookedLine(amount, { externalId: "b-2", date: "2026-09-12" }),
+		]);
+		const [pendingId = ""] = await createdBySync(account.id, bank.connectionId, [
+			pendingLine(amount, { externalId: "p-1", date: "2026-09-10" }),
+		]);
+
+		await cleanUpPending(deps(), account.id, bank.connectionId, "2026-09-12");
+
+		await expect(cleanupState(pendingId)).resolves.toMatchObject(live);
+	});
+
+	it("never takes another connection's booking, a booking before the pending date or 9 days after", async () => {
+		const { account, bank } = await linkedChecking();
+		const other = await newBankAccount();
+		const amount = -transferAmount();
+		await createdBySync(account.id, other.connectionId, [
+			bookedLine(amount, { externalId: "o-1", date: "2026-09-12" }),
+		]);
+		await createdBySync(account.id, bank.connectionId, [
+			bookedLine(amount, { externalId: "b-1", date: "2026-09-09" }),
+			bookedLine(amount, { externalId: "b-2", date: "2026-09-19" }),
+		]);
+		const [pendingId = ""] = await createdBySync(account.id, bank.connectionId, [
+			pendingLine(amount, { externalId: "p-1", date: "2026-09-10" }),
+		]);
+
+		await expect(
+			cleanUpPending(deps(), account.id, bank.connectionId, "2026-09-12"),
+		).resolves.toEqual({ reconciled: 0, suggested: 0, stale: 0 });
+		await expect(cleanupState(pendingId)).resolves.toMatchObject(live);
+	});
+
+	it("suggests the single booking up to a quarter above with the same first words, once", async () => {
+		const { account, bank } = await linkedChecking();
+		const [tipped = "", far = "", another = ""] = await createdBySync(
+			account.id,
+			bank.connectionId,
+			[
+				bookedLine(-1250, { externalId: "b-1", date: "2026-09-13", label: "Cafe de la Gare 12" }),
+				bookedLine(-1260, { externalId: "b-2", date: "2026-09-14", label: "Cafe de la Gare 13" }),
+				bookedLine(-1251, { externalId: "b-3", date: "2026-09-13", label: "Cafe du Port" }),
+			],
+		);
+		const [pendingId = ""] = await createdBySync(account.id, bank.connectionId, [
+			pendingLine(-1000, { externalId: "p-1", date: "2026-09-10", label: "CAFE DE LA GARE" }),
+		]);
+
+		await expect(
+			cleanUpPending(deps(), account.id, bank.connectionId, "2026-09-14"),
+		).resolves.toEqual({ reconciled: 0, suggested: 1, stale: 0 });
+		await expect(cleanupState(pendingId)).resolves.toMatchObject({
+			...live,
+			postedMatchId: tipped,
+			postedMatchConfidence: "medium",
+		});
+		expect([far, another]).not.toContain(tipped);
+
+		await expect(
+			cleanUpPending(deps(), account.id, bank.connectionId, "2026-09-14"),
+		).resolves.toEqual({ reconciled: 0, suggested: 0, stale: 0 });
+	});
+
+	it("suggests nothing for two fitting bookings, nor over a dismissed suggestion", async () => {
+		const { account, bank } = await linkedChecking();
+		await createdBySync(account.id, bank.connectionId, [
+			bookedLine(-2250, { externalId: "b-1", date: "2026-09-11", label: "Station Total" }),
+			bookedLine(-2260, { externalId: "b-2", date: "2026-09-12", label: "Station Total" }),
+			bookedLine(-3250, { externalId: "b-3", date: "2026-09-11", label: "Garage Martin" }),
+		]);
+		const [twice = "", dismissed = ""] = await createdBySync(account.id, bank.connectionId, [
+			pendingLine(-2000, { externalId: "p-1", date: "2026-09-10", label: "STATION TOTAL" }),
+			pendingLine(-3000, { externalId: "p-2", date: "2026-09-10", label: "GARAGE MARTIN" }),
+		]);
+		await temp.db
+			.update(transactions)
+			.set({ postedMatchDismissed: true })
+			.where(eq(transactions.entryId, dismissed));
+
+		await expect(
+			cleanUpPending(deps(), account.id, bank.connectionId, "2026-09-12"),
+		).resolves.toEqual({ reconciled: 0, suggested: 0, stale: 0 });
+		await expect(cleanupState(twice)).resolves.toMatchObject(live);
+		await expect(cleanupState(dismissed)).resolves.toMatchObject(live);
+	});
+
+	it("excludes and marks a pending entry dated more than 8 days ago, any connection's", async () => {
+		const { account, bank } = await linkedChecking();
+		const other = await newBankAccount();
+		const [stale = "", recent = ""] = await createdBySync(account.id, bank.connectionId, [
+			pendingLine(-transferAmount(), { externalId: "p-1", date: "2026-09-11" }),
+			pendingLine(-transferAmount(), { externalId: "p-2", date: "2026-09-12" }),
+		]);
+		const [otherStale = ""] = await createdBySync(account.id, other.connectionId, [
+			pendingLine(-transferAmount(), { externalId: "o-1", date: "2026-09-01" }),
+		]);
+
+		await expect(
+			cleanUpPending(deps(), account.id, bank.connectionId, "2026-09-20"),
+		).resolves.toEqual({ reconciled: 0, suggested: 0, stale: 2 });
+
+		await expect(cleanupState(stale)).resolves.toMatchObject({
+			excluded: true,
+			staleExcluded: true,
+			pending: true,
+		});
+		await expect(cleanupState(otherStale)).resolves.toMatchObject({ staleExcluded: true });
+		await expect(cleanupState(recent)).resolves.toMatchObject(live);
+	});
+
+	it("leaves an entry whose exclusion the user locked, stale or booked beside", async () => {
+		const { account, bank } = await linkedChecking();
+		const amount = -transferAmount();
+		await createdBySync(account.id, bank.connectionId, [
+			bookedLine(amount, { externalId: "b-1", date: "2026-09-02" }),
+		]);
+		const [pendingId = ""] = await createdBySync(account.id, bank.connectionId, [
+			pendingLine(amount, { externalId: "p-1", date: "2026-09-01" }),
+		]);
+		await updateTransaction(deps(), pendingId, { excluded: true }, asUser);
+		await updateTransaction(deps(), pendingId, { excluded: false }, asUser);
+
+		await expect(
+			cleanUpPending(deps(), account.id, bank.connectionId, "2026-09-20"),
+		).resolves.toEqual({ reconciled: 0, suggested: 0, stale: 0 });
+		await expect(cleanupState(pendingId)).resolves.toMatchObject(live);
+	});
+
+	it("counts a stale entry again when the bank books it under its reference", async () => {
+		const { account, bank } = await linkedChecking();
+		const amount = -transferAmount();
+		const [pendingId = ""] = await createdBySync(account.id, bank.connectionId, [
+			pendingLine(amount, { externalId: "p-1", date: "2026-09-01" }),
+		]);
+		await cleanUpPending(deps(), account.id, bank.connectionId, "2026-09-20");
+
+		await sync(account.id, bank.connectionId, [
+			bookedLine(amount, { externalId: "p-1", date: "2026-09-21" }),
+		]);
+
+		await expect(cleanupState(pendingId)).resolves.toMatchObject({
+			excluded: false,
+			staleExcluded: false,
+			pending: false,
+		});
+	});
+
+	it("keeps a stale entry excluded while the bank still lists it pending", async () => {
+		const { account, bank } = await linkedChecking();
+		const amount = -transferAmount();
+		const [pendingId = ""] = await createdBySync(account.id, bank.connectionId, [
+			pendingLine(amount, { externalId: "p-1", date: "2026-09-01" }),
+		]);
+		await cleanUpPending(deps(), account.id, bank.connectionId, "2026-09-20");
+
+		await sync(account.id, bank.connectionId, [
+			pendingLine(amount, { externalId: "p-1", date: "2026-09-01" }),
+		]);
+
+		await expect(cleanupState(pendingId)).resolves.toMatchObject({
+			excluded: true,
+			staleExcluded: true,
+			pending: true,
+		});
+	});
+
+	it("never undoes the user's exclusion of a stale entry when it books", async () => {
+		const { account, bank } = await linkedChecking();
+		const amount = -transferAmount();
+		const [pendingId = ""] = await createdBySync(account.id, bank.connectionId, [
+			pendingLine(amount, { externalId: "p-1", date: "2026-09-01" }),
+		]);
+		await cleanUpPending(deps(), account.id, bank.connectionId, "2026-09-20");
+		await updateTransaction(deps(), pendingId, { excluded: false }, asUser);
+		await updateTransaction(deps(), pendingId, { excluded: true }, asUser);
+
+		await expect(cleanupState(pendingId)).resolves.toMatchObject({ staleExcluded: false });
+		await sync(account.id, bank.connectionId, [
+			bookedLine(amount, { externalId: "p-1", date: "2026-09-21" }),
+		]);
+
+		await expect(cleanupState(pendingId)).resolves.toMatchObject({
+			excluded: true,
+			pending: false,
+		});
+	});
+
+	it("keeps the stale entry the user excluded again from a page loaded before the sync, as Sure", async () => {
+		const { account, bank } = await linkedChecking();
+		const amount = -transferAmount();
+		const [pendingId = ""] = await createdBySync(account.id, bank.connectionId, [
+			pendingLine(amount, { externalId: "p-1", date: "2026-09-01" }),
+		]);
+		await cleanUpPending(deps(), account.id, bank.connectionId, "2026-09-20");
+
+		await expect(
+			updateTransaction(deps(), pendingId, { excluded: true }, asUser),
+		).resolves.toMatchObject({ status: "updated", changed: true });
+		await expect(cleanupState(pendingId)).resolves.toMatchObject({ staleExcluded: false });
+		await sync(account.id, bank.connectionId, [
+			bookedLine(amount, { externalId: "p-1", date: "2026-09-21" }),
+		]);
+
+		await expect(cleanupState(pendingId)).resolves.toMatchObject({
+			excluded: true,
+			pending: false,
+		});
 	});
 });
