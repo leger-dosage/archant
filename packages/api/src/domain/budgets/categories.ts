@@ -31,8 +31,9 @@ type Envelope = {
 	section: BudgetSection | null;
 	/**
 	 * Sure's `median_monthly_expense` and `avg_monthly_expense`: its own
-	 * category's `CategoryStats` expense side over the whole history, never its
-	 * children's; `null` without a month that spent in it.
+	 * category's `CategoryStats` expense side, never its children's, the
+	 * median over the whole history, the average over its last twelve months
+	 * at most; `null` without a month that spent in it.
 	 */
 	median: MinorUnits | null;
 	average: MinorUnits | null;

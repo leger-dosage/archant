@@ -396,26 +396,30 @@ describe("budgetCategories", () => {
 	});
 
 	describe("medians and averages", () => {
-		const statistics = categoryStats([
-			...inMonth("2026-05", [row("Courses", -10_000), row("Travaux", -4_000), row(null, 2_000)]),
-			...inMonth("2026-06", [row("Courses", -30_000), row("Maison", -1_000), row(null, -500)]),
-			...inMonth("2026-07", [row("Courses", -20_000), row("Courses", 25_000)]),
-			...inMonth("2026-08", [row("Courses", -40_000), row(null, -1_500)]),
-			// The current month counts, as Sure's.
-			...inMonth("2026-09", [row("Courses", -90_000)]),
-		]);
+		const statistics = categoryStats(
+			[
+				...inMonth("2026-05", [row("Courses", -10_000), row("Travaux", -4_000), row(null, 2_000)]),
+				...inMonth("2026-06", [row("Courses", -30_000), row("Maison", -1_000), row(null, -500)]),
+				...inMonth("2026-07", [row("Courses", -20_000), row("Courses", 25_000)]),
+				...inMonth("2026-08", [row("Courses", -40_000), row(null, -1_500)]),
+				// The current month counts once it holds a line, as Sure's.
+				...inMonth("2026-09", [row("Courses", -90_000)]),
+			],
+			"2026-09",
+		);
 
 		it("read each envelope's own expense statistics, gross of refunds, the current month included", () => {
 			const result = budgetOf({ statistics });
 
 			// May to September: 100, 300, 200 (its refund apart, where it made 0), 400, 900.
 			expect(lineOf(result, "Courses")).toMatchObject({ median: 30_000, average: 38_000 });
-			// A parent's own rows alone: 10 in June, where its child's 40 in May counted too.
-			expect(lineOf(result, "Maison")).toMatchObject({ median: 1_000, average: 1_000 });
-			expect(lineOf(result, "Travaux")).toMatchObject({ median: 4_000, average: 4_000 });
+			// A parent's own rows alone: 10 in June, where its child's 40 in May counted too;
+			// its average spreads them to August, the latest past month, as Sure's #5018.
+			expect(lineOf(result, "Maison")).toMatchObject({ median: 1_000, average: 333 });
+			expect(lineOf(result, "Travaux")).toMatchObject({ median: 4_000, average: 1_000 });
 			expect(lineOf(result, "Jardin")).toMatchObject({ median: null, average: null });
-			// The months with an uncategorised outflow: 5 in June, 15 in August.
-			expect(result.uncategorised).toMatchObject({ median: 1_000, average: 1_000 });
+			// The months with an uncategorised outflow: 5 in June, 15 in August, none in July.
+			expect(result.uncategorised).toMatchObject({ median: 1_000, average: 667 });
 		});
 	});
 });
