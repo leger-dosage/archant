@@ -661,3 +661,21 @@ export async function linkedConnection(app: ReturnType<typeof buildTestApp>) {
 
 	return { client, connection, accountId: account?.id ?? "", requests };
 }
+
+/**
+ * Confirms every proposal the matcher made, as « Confirmer la correspondance »:
+ * only then do its sides count as a transfer (Sure's `d55eac220`).
+ */
+export async function confirmProposals() {
+	const pending = new Set(
+		(await listed("")).items.flatMap((item) =>
+			item.transfer?.status === "pending" ? [item.transfer.id] : [],
+		),
+	);
+
+	await [...pending].reduce<Promise<unknown>>(async (previous, id) => {
+		await previous;
+		const { status } = await ownRequest("POST", `/api/transfers/${id}/confirm`);
+		expect(status).toBe(200);
+	}, Promise.resolve());
+}

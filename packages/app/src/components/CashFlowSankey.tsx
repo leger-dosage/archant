@@ -1,12 +1,12 @@
 import type { DashboardCashFlowData } from "@/hooks/useDashboardCashFlow";
+import type { SankeyLink, SankeyNode } from "d3-sankey";
 import type { MouseEvent as ReactMouseEvent } from "react";
-import type { SankeyLinkProps, SankeyNodeProps } from "recharts";
 
 import { useNavigate } from "@tanstack/react-router";
+import { sankey, sankeyCenter } from "d3-sankey";
 import { ArrowLeftIcon } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ResponsiveContainer, Sankey } from "recharts";
 
 import { UNCATEGORISED } from "@archant/api/schemas/transactions";
 import { toMinorUnits } from "@archant/data/money";
@@ -14,14 +14,17 @@ import { toMinorUnits } from "@archant/data/money";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format-money";
 import { intlLocale } from "@/lib/locale";
+import { hiddenSankeyLabels, sankeyLabelOnRight } from "@/lib/sankey-labels";
+import { withoutSankeySubcategories } from "@/lib/sankey-subcategories";
 import { sankeyNodeHasChildren, zoomSankey } from "@/lib/sankey-zoom";
 
 type FlowNode = DashboardCashFlowData["sankey"]["nodes"][number];
 
 type FlowLink = DashboardCashFlowData["sankey"]["links"][number];
 
-/** A node as recharts lays it out: its own fields, then its place. */
-type LaidOutNode = FlowNode & { label: string; depth: number; x: number; y: number; dy: number };
+/** A node and a link as d3-sankey lays them out; `layer` is its column, which its types omit. */
+type LaidOutNode = SankeyNode<FlowNode & { index: number; layer?: number }, { index: number }>;
+type LaidOutLink = SankeyLink<FlowNode & { index: number; layer?: number }, { index: number }>;
 
 /** What the pointer rests on: a node, or a link, by index. */
 type Hovered = { kind: "node"; index: number } | { kind: "link"; index: number } | null;
@@ -38,6 +41,8 @@ const HOVER_OPACITY = 0.4;
 const LINK_OPACITY = 0.1;
 const CORNER_RADIUS = 8;
 const MIN_LABEL_SPACING = 28;
+/** Below this width the sub-category column goes: five columns on a phone leave about 60 px between bars. */
+const SUBCATEGORY_MIN_WIDTH = 640;
 
 /** Sure's shares, `percentage.round(1)`. */
 const shareFormat = new Intl.NumberFormat(intlLocale, {
@@ -53,41 +58,6 @@ function nodePadding(nodeCount: number, height: number): number {
 		MIN_NODE_PADDING,
 		Math.min(NODE_PADDING, Math.floor(available / Math.max(nodeCount - 1, 1))),
 	);
-}
-
-/**
- * Sure's `calculateHiddenLabels`: in each column, top to bottom, a label too
- * close to the last one shown is hidden; a tall chart keeps every tall node's.
- */
-function hiddenLabels(nodes: ReadonlyMap<number, LaidOutNode>, height: number): Set<number> {
-	const hidden = new Set<number>();
-	const large = height > 600;
-	const spacing = large ? MIN_LABEL_SPACING * 0.7 : MIN_LABEL_SPACING;
-	const columns = new Map<number, [number, LaidOutNode][]>();
-
-	for (const entry of nodes) {
-		columns.set(entry[1].depth, [...(columns.get(entry[1].depth) ?? []), entry]);
-	}
-
-	for (const column of columns.values()) {
-		let lastShown = Number.NEGATIVE_INFINITY;
-
-		for (const [index, node] of column.toSorted(
-			([, a], [, b]) => a.y + a.dy / 2 - (b.y + b.dy / 2),
-		)) {
-			const middle = node.y + node.dy / 2;
-
-			if (large && node.dy > spacing * 1.5) {
-				lastShown = middle;
-			} else if (middle - lastShown < spacing) {
-				hidden.add(index);
-			} else {
-				lastShown = middle;
-			}
-		}
-	}
-
-	return hidden;
 }
 
 /** Sure's `nodePath`: a source's left corners rounded, a target's right ones. */
@@ -113,15 +83,29 @@ function nodePath(
 /** Sure's `isNavigableCategoryNode`: the centre and the surplus open no list. */
 const isCategoryNode = (node: FlowNode) => node.kind === "income" || node.kind === "expense";
 
+/** A link's end once laid out: d3-sankey swaps its index for the node. */
+const laidOutEnd = (end: LaidOutLink["source"]) => (typeof end === "object" ? end : undefined);
+
+/** Sure's `d3.linkHorizontal`: a curve from the source's right edge to the target's left one. */
+function linkPath(link: LaidOutLink) {
+	const [x0, x1] = [laidOutEnd(link.source)?.x1 ?? 0, laidOutEnd(link.target)?.x0 ?? 0];
+	const middle = (x0 + x1) / 2;
+
+	return `M${x0},${link.y0} C${middle},${link.y0} ${middle},${link.y1} ${x1},${link.y1}`;
+}
+
 /**
- * Sure's cash flow Sankey, drawn by recharts: income lines flow into the
- * centre, the centre into expense lines and the surplus, links in a
- * gradient of their ends' colours. A label sits right of a node in the left
- * half, left of it otherwise, its name above its amount; labels that would
- * overlap in a column hide until a hover shows them. Hovering a node or a
- * link dims the rest and names it in a tooltip. Clicking a category's label
- * opens its transactions of the period; clicking a node that opens onto
- * others zooms onto them, « Retour à la trésorerie totale » zooming out.
+ * Sure's cash flow Sankey, laid out by d3-sankey as Sure's: income lines
+ * flow into the centre, the centre into expense lines and the surplus, links
+ * in a gradient of their ends' colours. Centre alignment keeps a sink at its
+ * depth and a source one column before the nearest node it feeds, so a
+ * category without sub-categories stays beside its siblings. A label faces
+ * the chart's middle, its name above its amount; one that would crowd a more
+ * prominent label or cover another bar hides until a hover shows it. Below
+ * 640 px the sub-category column goes. Hovering a node or a link dims the
+ * rest and names it in a tooltip. Clicking a category's label opens its
+ * transactions of the period; clicking a node that opens onto others zooms
+ * onto them, « Retour à la trésorerie totale » zooming out.
  */
 export function CashFlowSankey({
 	data,
@@ -140,20 +124,27 @@ export function CashFlowSankey({
 	const [hovered, setHovered] = useState<Hovered>(null);
 	const [tooltip, setTooltip] = useState<Tooltip | null>(null);
 	const [hidden, setHidden] = useState<ReadonlySet<number>>(new Set());
-	// Bumped once the container has measured: recharts draws the nodes in that
-	// later render, after which the label hiding below can read their places.
-	const [, setMeasured] = useState(0);
+	const [width, setWidth] = useState(0);
+	// Bumped once the page font replaces the fallback: label boxes depend on it.
+	const [fontsLoaded, setFontsLoaded] = useState(false);
 	const container = useRef<HTMLDivElement>(null);
-	// Filled while recharts draws the nodes, read once it has: label hiding
-	// needs every node's place in its column.
-	const laidOut = useRef(new Map<number, LaidOutNode>());
 	// Chromium hit-tests SVG text on its glyphs alone, so a click between a
 	// label's name and its amount reached the link under it: a transparent
 	// box the size of each label, measured once drawn, takes the click.
 	const labelElements = useRef(new Map<number, SVGTextElement>());
 	const [labelBoxes, setLabelBoxes] = useState<ReadonlyMap<number, DOMRect>>(new Map());
 
-	const graph = zoomRoot === null ? data.sankey : zoomSankey(data.sankey, zoomRoot);
+	// Drill-down reads the graph before the narrow-chart filter, so a category
+	// whose children are all sub-categories still opens on a phone; the
+	// zoomed-in view has no centre for the filter to work from.
+	const drillable = useMemo(
+		() => (zoomRoot === null ? data.sankey : zoomSankey(data.sankey, zoomRoot)),
+		[data.sankey, zoomRoot],
+	);
+	const graph = useMemo(
+		() => (width < SUBCATEGORY_MIN_WIDTH ? withoutSankeySubcategories(drillable) : drillable),
+		[drillable, width],
+	);
 	const nameOf = (node: FlowNode) =>
 		node.kind === "cash_flow"
 			? t("dashboard.cashflowSankey.cashFlow")
@@ -162,21 +153,90 @@ export function CashFlowSankey({
 				: (node.name ?? t("dashboard.uncategorised"));
 	const money = (amount: number) =>
 		formatMoney({ amount: toMinorUnits(amount), currency: data.currency });
-	const chartData = {
-		nodes: graph.nodes.map((node) => ({ ...node, label: nameOf(node) })),
-		links: graph.links.map((link) => ({ ...link, value: link.amount })),
-	};
+
+	// Kept between renders: a hover redraws the chart without moving a label,
+	// and the labels are measured again only when the layout or the font changes.
+	const layout = useMemo(
+		() =>
+			width > 0 && graph.links.length > 0
+				? sankey<FlowNode & { index: number; layer?: number }, { index: number }>()
+						.nodeAlign(sankeyCenter)
+						.nodeWidth(NODE_WIDTH)
+						.nodePadding(nodePadding(graph.nodes.length, height))
+						.extent([
+							[EXTENT_MARGIN, EXTENT_MARGIN],
+							[width - EXTENT_MARGIN, height - EXTENT_MARGIN],
+						])({
+						nodes: graph.nodes.map((node, index) => ({ ...node, index })),
+						links: graph.links.map((link, index) => ({
+							index,
+							source: link.source,
+							target: link.target,
+							value: link.amount,
+						})),
+					})
+				: null,
+		[graph, width, height],
+	);
+	const labelOnRight = layout === null ? () => true : sankeyLabelOnRight(layout.nodes, width);
 
 	useLayoutEffect(() => {
-		const next = hiddenLabels(laidOut.current, height);
+		const node = container.current;
+
+		if (node === null) {
+			return undefined;
+		}
+
+		setWidth(node.clientWidth);
+		const observer = new ResizeObserver(() => setWidth(node.clientWidth));
+		observer.observe(node);
+
+		return () => observer.disconnect();
+	}, []);
+
+	useEffect(() => {
+		let current = true;
+
+		if (document.fonts.status === "loading") {
+			void document.fonts.ready.then(() => {
+				if (current) {
+					setFontsLoaded(true);
+				}
+
+				return undefined;
+			});
+		}
+
+		return () => {
+			current = false;
+		};
+	}, []);
+
+	// Every label is drawn, then measured where it lands, before the browser
+	// paints: the rule hides those that crowd another or cover a bar.
+	useLayoutEffect(() => {
+		const boxes = new Map(
+			[...labelElements.current].map(([index, text]) => [index, text.getBBox()]),
+		);
+		const next =
+			layout === null
+				? new Set<number>()
+				: hiddenSankeyLabels(
+						layout.nodes.map((node) => ({
+							index: node.index,
+							x0: node.x0 ?? 0,
+							x1: node.x1 ?? 0,
+							y0: node.y0 ?? 0,
+							y1: node.y1 ?? 0,
+							value: node.value ?? 0,
+						})),
+						{ height, minSpacing: MIN_LABEL_SPACING, labelBoxes: boxes },
+					);
 
 		setHidden((current) =>
 			current.size === next.size && [...next].every((index) => current.has(index)) ? current : next,
 		);
 
-		const boxes = new Map(
-			[...labelElements.current].map(([index, text]) => [index, text.getBBox()]),
-		);
 		const sameBox = (a: DOMRect | undefined, b: DOMRect) =>
 			a !== undefined && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 		setLabelBoxes((current) =>
@@ -185,7 +245,7 @@ export function CashFlowSankey({
 				? current
 				: boxes,
 		);
-	});
+	}, [layout, height, fontsLoaded]);
 
 	const connected = (() => {
 		if (hovered === null) {
@@ -242,7 +302,7 @@ export function CashFlowSankey({
 	};
 
 	const zoomInto = (node: FlowNode) => {
-		if (sankeyNodeHasChildren(graph, node.id)) {
+		if (sankeyNodeHasChildren(drillable, node.id)) {
 			setZoomRoot(node.id);
 			leave();
 		}
@@ -265,30 +325,18 @@ export function CashFlowSankey({
 		});
 	};
 
-	const renderNode = (props: SankeyNodeProps) => {
-		const index = props.index;
-		const flow = graph.nodes[index];
-
-		if (flow === undefined) {
-			return <g />;
-		}
-
-		const node: LaidOutNode = {
-			...flow,
-			label: nameOf(flow),
-			depth: props.payload.depth,
-			x: props.x,
-			y: props.y,
-			dy: props.height,
-		};
-		laidOut.current.set(index, node);
-		const onLeft = props.x < (container.current?.clientWidth ?? 0) / 2;
+	const renderNode = (node: LaidOutNode) => {
+		const index = node.index;
+		const [x0, x1, y0, y1] = [node.x0 ?? 0, node.x1 ?? 0, node.y0 ?? 0, node.y1 ?? 0];
+		const onRight = labelOnRight(node);
+		const labelX = onRight ? x1 + 6 : x0 - 6;
 		const isSource = graph.links.some((link) => link.source === index);
 		const isTarget = graph.links.some((link) => link.target === index);
 		const corners = isSource === isTarget ? null : isSource ? "left" : "right";
 		const dimmed = connected !== null && !connected.nodes.has(index);
-		const labelShown = connected === null ? !hidden.has(index) : connected.nodes.has(index);
-		const zooms = sankeyNodeHasChildren(graph, node.id);
+		const labelHidden = hidden.has(index);
+		const labelShown = connected === null ? !labelHidden : connected.nodes.has(index);
+		const zooms = sankeyNodeHasChildren(drillable, node.id);
 		const labelOpens = isCategoryNode(node) || zooms;
 		const labelBox = labelBoxes.get(index);
 
@@ -299,7 +347,7 @@ export function CashFlowSankey({
 				style={{ opacity: dimmed ? HOVER_OPACITY : 1, transition: "opacity 0.3s ease" }}
 			>
 				<path
-					d={nodePath(props.x, props.y, props.width, props.height, corners)}
+					d={nodePath(x0, y0, x1 - x0, y1 - y0, corners)}
 					fill={node.color}
 					style={{ cursor: zooms ? "pointer" : "default" }}
 					onMouseEnter={(event) => showNode(event, index)}
@@ -307,7 +355,7 @@ export function CashFlowSankey({
 					onMouseLeave={leave}
 					onClick={() => zoomInto(node)}
 				/>
-				{labelShown && labelBox !== undefined && (
+				{labelShown && !labelHidden && labelBox !== undefined && (
 					<rect
 						x={labelBox.x}
 						y={labelBox.y}
@@ -327,14 +375,18 @@ export function CashFlowSankey({
 							labelElements.current.set(index, element);
 						}
 					}}
-					x={onLeft ? props.x + props.width + 6 : props.x - 6}
-					y={props.y + props.height / 2}
+					x={labelX}
+					y={(y0 + y1) / 2}
 					dy="-0.2em"
-					textAnchor={onLeft ? "start" : "end"}
+					textAnchor={onRight ? "start" : "end"}
 					className="fill-foreground text-xs font-medium select-none"
 					style={{
 						opacity: labelShown ? 1 : 0,
 						cursor: labelOpens ? "pointer" : "default",
+						// A hidden label can sit over another node's bar: it takes none of
+						// that bar's hovers and clicks, even while a hover shows it, which
+						// would otherwise put it under the pointer and flicker the hover.
+						pointerEvents: labelHidden ? "none" : undefined,
 						transition: "opacity 0.2s ease",
 					}}
 					onMouseEnter={(event) => showNode(event, index)}
@@ -342,9 +394,9 @@ export function CashFlowSankey({
 					onMouseLeave={leave}
 					onClick={() => openTransactions(node)}
 				>
-					<tspan>{node.label}</tspan>
+					<tspan>{nameOf(node)}</tspan>
 					<tspan
-						x={onLeft ? props.x + props.width + 6 : props.x - 6}
+						x={labelX}
 						dy="1.2em"
 						// Sure's 0.65rem falls under DESIGN.md's 12 px floor for any text.
 						className="fill-muted-foreground font-mono text-xs"
@@ -356,43 +408,44 @@ export function CashFlowSankey({
 		);
 	};
 
-	const renderLink = (props: SankeyLinkProps) => {
-		const link: FlowLink | undefined = graph.links[props.index];
+	const renderLink = (laidOut: LaidOutLink) => {
+		const index = laidOut.index;
+		const link: FlowLink | undefined = graph.links[index];
 		const source = link === undefined ? undefined : graph.nodes[link.source];
 		const target = link === undefined ? undefined : graph.nodes[link.target];
 
 		if (link === undefined || source === undefined || target === undefined) {
-			return <path />;
+			return null;
 		}
 
-		const id = `${gradientPrefix}-link-${props.index}`;
-		const dimmed = connected !== null && !connected.links.has(props.index);
+		const id = `${gradientPrefix}-link-${index}`;
+		const dimmed = connected !== null && !connected.links.has(index);
 
 		return (
-			<g key={`link-${props.index}`}>
+			<g key={`link-${index}`}>
 				<defs>
 					<linearGradient
 						id={id}
 						gradientUnits="userSpaceOnUse"
-						x1={props.sourceX}
-						x2={props.targetX}
+						x1={laidOutEnd(laidOut.source)?.x1}
+						x2={laidOutEnd(laidOut.target)?.x0}
 					>
 						<stop offset="0%" stopColor={source.color} stopOpacity={LINK_OPACITY} />
 						<stop offset="100%" stopColor={target.color} stopOpacity={LINK_OPACITY} />
 					</linearGradient>
 				</defs>
 				<path
-					d={`M${props.sourceX},${props.sourceY} C${props.sourceControlX},${props.sourceY} ${props.targetControlX},${props.targetY} ${props.targetX},${props.targetY}`}
+					d={linkPath(laidOut)}
 					fill="none"
 					stroke={`url(#${CSS.escape(id)})`}
-					strokeWidth={Math.max(1, props.linkWidth)}
+					strokeWidth={Math.max(1, laidOut.width ?? 0)}
 					style={{
 						opacity: dimmed ? HOVER_OPACITY : 1,
-						filter: connected?.links.has(props.index) ? "saturate(1.3) brightness(1.1)" : "none",
+						filter: connected?.links.has(index) ? "saturate(1.3) brightness(1.1)" : "none",
 						transition: "opacity 0.3s ease",
 					}}
 					onMouseEnter={(event) => {
-						setHovered({ kind: "link", index: props.index });
+						setHovered({ kind: "link", index });
 						setTooltip({
 							...pointAt(event),
 							context: t("dashboard.cashflowSankey.flow", {
@@ -412,7 +465,6 @@ export function CashFlowSankey({
 		);
 	};
 
-	laidOut.current = new Map();
 	labelElements.current = new Map();
 
 	return (
@@ -434,28 +486,14 @@ export function CashFlowSankey({
 				</div>
 			)}
 			<div ref={container} role="img" aria-label={label} className="relative min-h-0 flex-1">
-				<ResponsiveContainer
-					width="100%"
-					height={height}
-					onResize={() => setMeasured((count) => count + 1)}
-				>
-					<Sankey
-						data={chartData}
-						nameKey="label"
-						sort={false}
-						nodeWidth={NODE_WIDTH}
-						nodePadding={nodePadding(graph.nodes.length, height)}
-						margin={{
-							top: EXTENT_MARGIN,
-							right: EXTENT_MARGIN,
-							bottom: EXTENT_MARGIN,
-							left: EXTENT_MARGIN,
-						}}
-						node={renderNode}
-						link={renderLink}
-						accessibilityLayer={false}
-					/>
-				</ResponsiveContainer>
+				<svg width={width} height={height} className="block">
+					{layout !== null && (
+						<>
+							<g>{layout.links.map(renderLink)}</g>
+							<g>{layout.nodes.map(renderNode)}</g>
+						</>
+					)}
+				</svg>
 				{tooltip !== null && (
 					<div
 						role="tooltip"

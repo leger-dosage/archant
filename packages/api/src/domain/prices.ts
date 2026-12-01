@@ -33,15 +33,17 @@ export type PriceWindow = { start: IsoDate; requestFrom: IsoDate };
  * the earliest provisional row, or the day after the last one. The request
  * starts seven days earlier, for a price to carry into that first day, and
  * reaches back ten years at most. `null` when there is nothing to fetch: the
- * first day would come after today.
+ * first day would come after `until`, the last day held, or today.
  */
 export function priceWindow({
 	from,
+	until,
 	firstPriceOn,
 	stored,
 	today,
 }: {
 	from: IsoDate;
+	until: IsoDate;
 	firstPriceOn: IsoDate | null;
 	stored: StoredRange | null;
 	today: IsoDate;
@@ -54,7 +56,7 @@ export function priceWindow({
 	const oldest = addMonths(today, -MAX_HISTORY_MONTHS);
 	const start = maxDate(resume, oldest);
 
-	if (start > today) {
+	if (start > today || start > until) {
 		return null;
 	}
 
@@ -65,7 +67,7 @@ export function priceWindow({
 export type FilledPrice = { date: IsoDate; price: Micros; provisional: boolean };
 
 /**
- * Every calendar day from `start` to `today`, as Sure's gap fill: the
+ * Every calendar day from `start` to `until`, as Sure's gap fill: the
  * provider's close, else the last price carried, from the provider's days
  * before `start`, else from the last stored row. Days before any known price
  * are left out, and `firstPriceOn` is then the provider's first day; `null`
@@ -74,12 +76,15 @@ export type FilledPrice = { date: IsoDate; price: Micros; provisional: boolean }
  */
 export function fillPrices({
 	start,
+	until,
 	today,
 	closes,
 	storedBefore,
 	manual,
 }: {
 	start: IsoDate;
+	/** The last day to write: today, or the last day held. */
+	until: IsoDate;
 	today: IsoDate;
 	/** The provider's closes, sorted by date, from the request's first day. */
 	closes: readonly { date: IsoDate; price: Micros }[];
@@ -94,7 +99,7 @@ export function fillPrices({
 	const rows: FilledPrice[] = [];
 	let carried = lookback;
 
-	for (let date = start; date <= today; date = addDays(date, 1)) {
+	for (let date = start; date <= until; date = addDays(date, 1)) {
 		const typed = manual.get(date);
 
 		if (typed !== undefined) {

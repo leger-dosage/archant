@@ -145,6 +145,48 @@ describe("seriesDates", () => {
 	});
 });
 
+const decade = (today: string) =>
+	seriesDates(surePeriodRange("last_10_years", today, null), "1 month");
+
+describe("last_10_years by month", () => {
+	// Sure's `generate_series` from `10.years.ago` by `1 month`, plus today.
+	it("gains the 28th of this month from the 29th on, as Sure's series", () => {
+		const series = decade("2026-11-29");
+
+		expect(series).toHaveLength(122);
+		expect(series.slice(0, 5)).toEqual([
+			"2016-11-29",
+			"2016-12-29",
+			"2017-01-29",
+			"2017-02-28",
+			"2017-03-28",
+		]);
+		expect(series.slice(-2)).toEqual(["2026-11-28", "2026-11-29"]);
+	});
+
+	it("has one point a month and today up to the 28th", () => {
+		expect(decade("2026-11-28")).toHaveLength(121);
+		expect(decade("2026-12-01")).toHaveLength(121);
+		expect(decade("2026-12-01").slice(-2)).toEqual(["2026-11-01", "2026-12-01"]);
+	});
+
+	it("keeps the drifted 28th on a month's last day", () => {
+		expect(decade("2026-11-30").slice(-2)).toEqual(["2026-11-28", "2026-11-30"]);
+		expect(decade("2026-11-30")).toHaveLength(122);
+		expect(decade("2026-12-31").slice(-2)).toEqual(["2026-12-28", "2026-12-31"]);
+		expect(decade("2026-12-31")).toHaveLength(122);
+		expect(decade("2027-02-28")).toHaveLength(121);
+	});
+
+	it("starts on 28 February ten years before a leap day, as Rails' 10.years.ago", () => {
+		const series = decade("2028-02-29");
+
+		expect(series[0]).toBe("2018-02-28");
+		expect(series.slice(-2)).toEqual(["2028-02-28", "2028-02-29"]);
+		expect(series).toHaveLength(122);
+	});
+});
+
 describe("periodInterval", () => {
 	it("steps by day up to a calendar year, by week up to five, by month beyond, as Sure's Period#interval", () => {
 		expect(periodInterval({ from: "2025-09-21", to: "2026-09-21" })).toBe("1 day");

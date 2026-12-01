@@ -18,6 +18,7 @@ import { taggings } from "@archant/data/schema/taggings";
 import type { LockableField } from "@archant/data/schema/transactions";
 import { transactions } from "@archant/data/schema/transactions";
 import { transfers } from "@archant/data/schema/transfers";
+import { EXPENSE_TRANSFER_KINDS } from "@archant/data/transfer-kinds";
 
 import { minDate, today } from "../../domain/dates.ts";
 import { isTooFarAhead, rejectionFor } from "../../domain/statement.ts";
@@ -51,10 +52,12 @@ import {
 	isSplitChild,
 	oneByOne,
 	refuseSplit,
+	refuseTransferredSplit,
 	rejectedOf,
 	transferOf,
+	transferredSplits,
 } from "./shared.ts";
-import { clearOneTime, sidesOf } from "./transfers.ts";
+import { clearOneTime, confirmedSides } from "./transfers.ts";
 
 /** What only `services/ledger/splits.ts` changes on a split's rows (AD-20). */
 const SPLIT_FIELDS: ReadonlySet<LockableField> = new Set(["date", "amount", "excluded"]);
@@ -194,11 +197,13 @@ export async function updateTransaction(
 					.returning({
 						outflowTransactionId: transfers.outflowTransactionId,
 						inflowTransactionId: transfers.inflowTransactionId,
+						status: transfers.status,
 					});
-				// Sure's `Transfer#destroy!` resets both kinds; a flag this very edit sets stands.
+				// Sure's `Transfer#destroy!` resets a confirmed transfer's kinds; a flag
+				// this very edit sets stands.
 				await clearOneTime(
 					tx,
-					deleted.flatMap(sidesOf).filter((id) => id !== entryId || patch.oneTime !== true),
+					confirmedSides(deleted).filter((id) => id !== entryId || patch.oneTime !== true),
 				);
 			}
 
@@ -251,7 +256,9 @@ function changedFrom(current: EditableRow, shown: ShownTransaction): string[] {
  * Deletes a transaction for good, as Sure does, and recomputes its account's
  * balances from its date. The rows past the new end go with it, and so do its
  * keys: as in Sure, a sync or an import still listing the line brings it
- * back. A split parent goes with its children; a child alone throws `TRANSACTION_SPLIT`.
+ * back. A split parent goes with its children; a child alone throws `TRANSACTION_SPLIT`,
+ * and a parent one of whose lines is a side of a confirmed transfer
+ * `SPLIT_PART_TRANSFERRED`.
  * With `shown`, a row whose account, date or amount differs throws
  * `TRANSACTION_CHANGED` first, read in the same transaction as the delete so
  * a sync booking it at another amount cannot slip between them.
@@ -279,6 +286,7 @@ export async function deleteTransaction(
 			const account = await accountWithOpeningDate(tx, current.accountId);
 
 			await refuseSplit(tx, [entryId], isSplitChild);
+			await refuseTransferredSplit(tx, entryId);
 			const lines = await tx.$count(entries, eq(entries.parentEntryId, entryId));
 			await deleteTransactionRows(tx, [entryId]);
 			await recomputeBalances(tx, account, current.date, deps.timeZone);
@@ -288,6 +296,14 @@ export async function deleteTransaction(
 		{ behavior: "immediate" },
 	);
 }
+
+/**
+ * Whether a row takes no category from a bulk edit, as Sure's
+ * `category_editable?`: a side of a confirmed transfer the dashboard does not
+ * count, or the inflow of a loan payment or a contribution, proposed or not,
+ * whose category is its outflow's (`categorySetOnOutflow`).
+ */
+const categoryOwnedElsewhere = sql`(${correlatedTransferSide.uncounted} or exists (select 1 from ${transfers} where ${transfers.inflowTransactionId} = ${entries.id} and ${inArray(transfers.kind, [...EXPENSE_TRANSFER_KINDS])} and ${entries.amount} > 0))`;
 
 /**
  * The rows a bulk action applies to: the given ids, or every transaction the
@@ -328,7 +344,7 @@ async function selectedRows(
 			.select({
 				id: entries.id,
 				...editableColumns,
-				categoryHidden: correlatedTransferSide.uncounted.mapWith(Boolean),
+				categoryHidden: categoryOwnedElsewhere.mapWith(Boolean),
 				parentEntryId: entries.parentEntryId,
 				split: inSplit.mapWith(Boolean),
 				reconciliationStatus: entries.reconciliationStatus,
@@ -559,19 +575,27 @@ export async function bulkUpdateTransactions(
  * `deleteTransaction` does one, and returns
  * how many went. A selected split parent goes with its children, and a
  * selected child is skipped, as Sure's `bulk_deletions_controller`; neither
- * child counts. Recomputes each affected account once, from its earliest
- * deleted date, as `revertImport` does.
+ * child counts. A split one of whose lines is a side of a confirmed transfer
+ * is skipped and counted apart, as Sure's `bc0718059`. Recomputes each
+ * affected account once, from its earliest deleted date, as `revertImport`
+ * does.
  */
 export async function bulkDeleteTransactions(
 	deps: ServiceDeps,
 	selection: BulkSelection,
 	_options: { origin: Origin },
-): Promise<number> {
+): Promise<{ deleted: number; skipped: number }> {
 	return deps.db.transaction(
 		async (tx) => {
-			const rows = (await selectedRows(deps, tx, selection, "edit")).filter(
+			const selected = (await selectedRows(deps, tx, selection, "edit")).filter(
 				(row) => row.parentEntryId === null,
 			);
+			// Sure's bulk deletion skips such a split and says how many.
+			const transferred = await transferredSplits(
+				tx,
+				selected.map((row) => row.id),
+			);
+			const rows = selected.filter((row) => !transferred.has(row.id));
 			const ids = rows.map((row) => row.id);
 			const earliest = new Map<string, IsoDate>();
 
@@ -607,7 +631,7 @@ export async function bulkDeleteTransactions(
 				await recomputeBalances(tx, account, date, deps.timeZone);
 			});
 
-			return rows.length;
+			return { deleted: rows.length, skipped: transferred.size };
 		},
 		{ behavior: "immediate" },
 	);

@@ -18,7 +18,9 @@ import { WEB_URL } from "./settings.ts";
 // up and offers « Définir le budget », not a copy. The suggestions are Sure's
 // household medians over the whole history, which every test writes to, so a
 // test reads them from the API; a category's own medians, of a category no
-// other test uses, are exact. December 2023 is this file's too.
+// other test uses, are exact. Its average ends at the household's latest past
+// month, which every test moves, so it is read from the API too. December
+// 2023 is this file's too.
 
 const heading = (page: Page, month: string) =>
 	page.getByRole("heading", { level: 1, name: `Budget ${ofMonth(month)}` });
@@ -38,6 +40,12 @@ const slices = (page: Page) => donut(page).locator(".recharts-pie-sector path");
 const UNUSED = "var(--inset)";
 
 const budgetBody = z.object({ data: z.object({ bounds: z.object({ from: z.string() }) }) });
+
+const averagesBody = z.object({
+	data: z.object({
+		categories: z.array(z.object({ categoryId: z.string(), average: z.number().nullable() })),
+	}),
+});
 
 const suggestedBody = z.object({
 	data: z.object({
@@ -324,6 +332,7 @@ const card = (page: Page, name: string) =>
 test("a month is spread over its categories, which show their status and open a sheet", async ({
 	page,
 	api,
+	request,
 }) => {
 	const account = await api.openAccount({ openingBalance: "10 000,00", openingDate: "2023-12-01" });
 	const house = await api.createCategory({ name: uniqueName("Maison"), color: "#4ea7fc" });
@@ -483,8 +492,14 @@ test("a month is spread over its categories, which show their status and open a 
 		await expect(sheet).toContainText(`Dépenses de février 2024${euros(75_000)}`);
 		await expect(sheet).toContainText(`Statut${euros(25_000)} restants`);
 		await expect(sheet).toContainText(`Budgété${euros(100_000)}`);
-		// December, its one month with a row of its own.
-		await expect(sheet).toContainText(`Moyenne mensuelle${euros(10_000)}`);
+		// December, its one month with a row of its own. Sure's #5018 average
+		// spreads it up to the household's latest past month, so it is lower.
+		const response = await request.get("/api/budgets/2024-02");
+		const average = averagesBody
+			.parse(await response.json())
+			.data.categories.find((item) => item.categoryId === house.id)?.average;
+		expect(average).toBeLessThan(10_000);
+		await expect(sheet).toContainText(`Moyenne mensuelle${euros(average ?? 0)}`);
 		await expect(sheet).toContainText(`Médiane mensuelle${euros(10_000)}`);
 		const recent = sheet.getByRole("list", { name: "Opérations récentes" });
 		await expect(recent.getByRole("listitem")).toHaveCount(2);
@@ -825,6 +840,12 @@ test("what a category leaves carries into the next month set up, while its switc
 	});
 });
 
+/** `iso`, a date, at UTC midnight, so no time zone shifts its day. */
+const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+const format = (options: Intl.DateTimeFormatOptions) =>
+	new Intl.DateTimeFormat("fr-FR", { ...options, timeZone: "UTC" });
+
 test("a budget starting on the 25th uses its dates for the picker and transactions", async ({
 	page,
 	request,
@@ -835,23 +856,31 @@ test("a budget starting on the 25th uses its dates for the picker and transactio
 	const current = daysAgo(0);
 	const currentMonth =
 		Number(current.slice(8)) < 25 ? shiftMonth(current.slice(0, 7), -1) : current.slice(0, 7);
-	// The shared database keeps this budget. Keep its dates beyond later tests' current period.
-	const year = Number(current.slice(0, 4)) + 1;
-	const month = `${year}-01`;
-	const range = `25 janv. - 24 février ${year}`;
-	const account = await api.openAccount({ openingDate: `${year - 1}-12-01`, openingBalance: "0" });
+	// A budget keeps the dates it was created with, and the shared database keeps
+	// the other tests' budgets: `budget-bill-reservations.spec.ts` saves next
+	// month's from the 1st. Three or four periods ahead, never December so that
+	// the picker lists the next month, no test saves this one, its transactions stay
+	// within the 366 days an entry may be dated ahead, and later tests' current
+	// period is untouched.
+	const ahead = shiftMonth(currentMonth, 3);
+	const month = ahead.endsWith("-12") ? shiftMonth(ahead, 1) : ahead;
+	const next = shiftMonth(month, 1);
+	const from = format({ day: "numeric", month: "short" }).format(utc(`${month}-25`));
+	const to = format({ day: "numeric", month: "long", year: "numeric" }).format(utc(`${next}-24`));
+	const range = `${from} - ${to}`;
+	const account = await api.openAccount({ openingDate: daysAgo(0), openingBalance: "0" });
 	const category = await api.createCategory({ name: uniqueName("Courses après la paie") });
-	const label = "Opération du 24 février";
+	const label = "Opération du dernier jour";
 
 	try {
 		const inside = await api.addTransaction(account.id, {
-			date: `${year}-02-24`,
+			date: `${next}-24`,
 			label,
 			amount: "-37",
 		});
 		const outside = await api.addTransaction(account.id, {
-			date: `${year}-02-25`,
-			label: "Opération du 25 février",
+			date: `${next}-25`,
+			label: "Opération du lendemain",
 			amount: "-40",
 		});
 		await api.categorise([inside, outside], category.id);
@@ -863,7 +892,7 @@ test("a budget starting on the 25th uses its dates for the picker and transactio
 		await expect(page).toHaveURL(`/budgets/${currentMonth}`);
 
 		// Plan uses the household's date, even when the browser's clock is different.
-		await page.clock.setFixedTime(new Date(`${year}-02-03T12:00:00Z`));
+		await page.clock.setFixedTime(new Date(`${next}-03T12:00:00Z`));
 		await page.goto("/plan");
 		await page.getByRole("link", { name: "Voir le budget complet" }).click();
 		await expect(page).toHaveURL(`/budgets/${currentMonth}`);
@@ -874,8 +903,10 @@ test("a budget starting on the 25th uses its dates for the picker and transactio
 			name: `Choisir un mois, ${range}`,
 		});
 		await picker.click();
-		await page.getByRole("link", { name: "février", exact: true }).click();
-		await expect(page).toHaveURL(`/budgets/${year}-02`);
+		await page
+			.getByRole("link", { name: format({ month: "long" }).format(utc(`${next}-01`)), exact: true })
+			.click();
+		await expect(page).toHaveURL(`/budgets/${next}`);
 		await page.getByRole("link", { name: "Mois précédent" }).click();
 		await expect(picker).toBeVisible();
 		await expect(summary(page)).toContainText(`${euros(3_700)} dépensés`);
@@ -892,13 +923,13 @@ test("a budget starting on the 25th uses its dates for the picker and transactio
 		await card(page, category.name).click();
 		const sheet = page.getByRole("dialog", { name: category.name });
 		await expect(sheet.getByText(label)).toBeVisible();
-		await expect(sheet.getByText("Opération du 25 février")).toHaveCount(0);
+		await expect(sheet.getByText("Opération du lendemain")).toHaveCount(0);
 		await sheet.getByRole("link", { name: "Voir toutes les opérations" }).click();
 		await expect(page).toHaveURL(
 			(url) =>
 				url.pathname === "/transactions" &&
-				url.searchParams.get("from") === `${year}-01-25` &&
-				url.searchParams.get("to") === `${year}-02-24`,
+				url.searchParams.get("from") === `${month}-25` &&
+				url.searchParams.get("to") === `${next}-24`,
 		);
 		await expect(page.getByText(label)).toBeVisible();
 	} finally {

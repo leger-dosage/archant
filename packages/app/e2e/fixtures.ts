@@ -124,6 +124,19 @@ export function euros(amount: number): string {
 	return formatMoney({ amount: toMinorUnits(amount), currency: "EUR" });
 }
 
+/**
+ * The « … » menu beside an account page's title, Sure's `accounts/show/_menu`.
+ * Each row of « Comptes » carries a menu of the same name: right after a click
+ * on that row, while the account page's code still loads, a page-wide locator
+ * opened the row's menu, and the page then unmounted it under the next click
+ * (CI run 46581521389). Scoped to the page header, it resolves on the account
+ * page only.
+ */
+export const accountMenu = (page: Page, name: string) =>
+	page
+		.locator('[data-slot="page-header"]')
+		.getByRole("button", { name: `Actions du compte ${name}`, exact: true });
+
 /** `#rrggbb` as the browser computes it. */
 export const rgb = (hex: string) =>
 	`rgb(${[1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16)).join(", ")})`;

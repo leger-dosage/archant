@@ -82,7 +82,15 @@ export type IngestSource =
 			assistantKey?: string | undefined;
 	  }
 	| { importId: string }
-	| { connectionId: string };
+	| {
+			connectionId: string;
+			/**
+			 * Sure's `pending_total`: the size of every pending line in the
+			 * balance's currency when the balance counts pending lines, zero when
+			 * it counts none, `null` when the lines are not all known.
+			 */
+			pendingTotal: MinorUnits | null;
+	  };
 
 /**
  * What an assistant's `create_transaction` sets on the line it records, as
@@ -429,8 +437,8 @@ type Paired = Keyed & { entryId: string };
 /**
  * `absorbed` holds step 3's lines (AD-17): a booked line taking over a pending
  * entry, or a pending line refreshing one. Only a sync has them. `sharing`
- * holds the refs of created lines whose fingerprint another entry already
- * holds; `grouped`, the refs of absorbed lines recognised within their group
+ * holds the refs of created or matched lines whose fingerprint another entry
+ * already holds; `grouped`, the refs of absorbed lines recognised within their group
  * of identical lines, whose fingerprint the entry does not take; `byAmount`,
  * the refs of booked lines that took a pending entry by amount, which keeps
  * its date.
@@ -461,7 +469,8 @@ function previewLine({ ref, line, ...rest }: Keyed & { entryId?: string }): Prev
  * Sorts the accepted lines of a keyed statement into present, matched,
  * possible duplicates, absorbed and created (AD-7, AD-17), each in statement
  * order. A booked line is looked up by its external key, then its
- * fingerprint, as Sure keys a bank line by its reference before its content;
+ * fingerprint, as Sure keys a bank line by its reference before its content,
+ * unless another line of the statement finds that entry by its own reference;
  * a pending line by its external key only, since its fingerprint shifts once
  * an identical line before it is booked. A key hit on a pending entry
  * absorbs the line, whatever its status, unless a booked line of the same
@@ -505,9 +514,33 @@ async function groupLines(
 	const booked = new Set<string>();
 	const claimed = new Set<string>();
 
+	// Entries a line of this statement finds by its reference: another line
+	// whose fingerprint names one is its twin, not a second listing of it.
+	const referenced = new Set(
+		accepted.flatMap(({ keys }) => {
+			const entry = keys.external === null ? undefined : known.get(keys.external);
+
+			return entry === undefined ? [] : [entry.entryId];
+		}),
+	);
+
 	for (const item of accepted) {
 		const byExternal = item.keys.external === null ? undefined : known.get(item.keys.external);
-		const hit = item.line.pending ? byExternal : (byExternal ?? known.get(item.keys.fingerprint));
+		const byFingerprint = known.get(item.keys.fingerprint);
+		// A booked twin an older sync collapsed into this entry comes back
+		// listed first, with the entry's fingerprint: its own reference, which
+		// no entry holds, says it is another operation (Sure's #4566). A
+		// reference alone in the statement is the bank re-issuing it, as before.
+		const twin =
+			byExternal === undefined &&
+			item.keys.external !== null &&
+			byFingerprint !== undefined &&
+			referenced.has(byFingerprint.entryId);
+		const hit = item.line.pending || twin ? byExternal : (byExternal ?? byFingerprint);
+
+		if (twin) {
+			groups.sharing.add(item.ref);
+		}
 
 		if (hit === undefined && item.line.pending) {
 			const triple = tripleOf(item.line);
@@ -597,13 +630,14 @@ async function groupLines(
 		}
 	}
 
+	// An excluded entry is never claimed by amount, as Sure's `where(excluded: false)`:
+	// a stale one the cleanup excluded waits for its own reference (AD-17).
 	const survivors = pendingEntries
-		.filter(({ id }) => !claimed.has(id))
+		.filter(({ id, excluded }) => !claimed.has(id) && !excluded)
 		.map((row): PendingCandidate => ({
 			id: row.id,
 			date: row.date,
 			amount: toMinorUnits(row.amount),
-			createdAt: row.createdAt,
 		}));
 	const unpaired: typeof remaining = [];
 
@@ -952,6 +986,7 @@ export async function ingest(
 						}
 					: null;
 			const connectionId = "connectionId" in source ? source.connectionId : null;
+			const pendingTotal = "pendingTotal" in source ? source.pendingTotal : null;
 			const keyTarget: KeyTarget | null =
 				target !== null
 					? { source: target.source, importId: target.id, connectionId: null }
@@ -1221,13 +1256,20 @@ export async function ingest(
 					...rows
 						.filter(({ ref }) => !grouped.sharing.has(ref))
 						.map(({ id, keys }) => ({ entryId: id, keys })),
-					...grouped.matched.map(({ entryId, keys }) => ({ entryId, keys })),
+					...grouped.matched
+						.filter(({ ref }) => !grouped.sharing.has(ref))
+						.map(({ entryId, keys }) => ({ entryId, keys })),
 				]);
 				await attachKeys(
 					tx,
 					accountId,
 					keyTarget,
-					sharing.map(({ id, keys }) => ({ entryId: id, keys })),
+					[
+						...sharing.map(({ id, keys }) => ({ entryId: id, keys })),
+						...grouped.matched
+							.filter(({ ref }) => grouped.sharing.has(ref))
+							.map(({ entryId, keys }) => ({ entryId, keys })),
+					],
 					{ keepExisting: true },
 				);
 			}
@@ -1322,6 +1364,7 @@ export async function ingest(
 							anchorPlan,
 							{ id: account.openingId, date: openingMovedTo ?? account.openingDate },
 							now,
+							pendingTotal,
 						)
 					: null;
 

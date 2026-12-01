@@ -34,6 +34,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { createDragAutoscroll } from "@/lib/drag-autoscroll";
 import { cn } from "@/lib/utils";
 
 /** What a widget's `Section` reads from the dashboard around it. */
@@ -221,8 +222,9 @@ type DropRule = "nearest" | "midpoint";
 /**
  * Sure's `dashboard_sortable_controller.js` and `reports_sortable_controller.js`:
  * a keyboard grab moves a widget among the shown ones and saves on release;
- * a mouse drag or a touch hold drops it where `drop` says. Widgets that draw
- * nothing are skipped, as Sure never renders them.
+ * a mouse drag or a touch hold drops it where `drop` says, and scrolls the
+ * page while it rests near an edge. Widgets that draw nothing are skipped,
+ * as Sure never renders them.
  */
 export function useDashboardSortable<Key extends string = DashboardSection>(
 	order: readonly Key[],
@@ -236,6 +238,20 @@ export function useDashboardSortable<Key extends string = DashboardSection>(
 	const draggedNow = useRef<Key | null>(null);
 	const elements = useRef(new Map<Key, HTMLElement>());
 	const shown = draft ?? order;
+	// The scroll moves the widgets under a still pointer: the drop is placed again.
+	const placeAgain = useRef<(x: number, y: number) => void>(() => undefined);
+	const [autoscroll] = useState(() => createDragAutoscroll((x, y) => placeAgain.current(x, y)));
+	// A mouse drag follows the pointer anywhere on the page, so holding it over
+	// the header above the widgets still scrolls.
+	const draggedElement = () =>
+		draggedNow.current === null ? undefined : elements.current.get(draggedNow.current);
+	const [followDrag] = useState(() => (event: DragEvent) => {
+		const element = draggedElement();
+
+		if (element !== undefined) {
+			autoscroll.update(element, event.clientX, event.clientY);
+		}
+	});
 
 	const rendered = (key: Key) => (elements.current.get(key)?.getClientRects().length ?? 0) > 0;
 
@@ -249,8 +265,18 @@ export function useDashboardSortable<Key extends string = DashboardSection>(
 	const others = () =>
 		shown.filter((key) => key !== draggedNow.current && elements.current.has(key) && rendered(key));
 
-	/** The widget a drop at the pointer lands before; `null` is last under `midpoint`. */
+	/**
+	 * The widget a drop at the pointer lands before; `null` is last under
+	 * `midpoint`. Nowhere while the pointer is over the dragged widget itself,
+	 * which stays where it is: `nearest` would otherwise pick its neighbour.
+	 */
 	const landing = (x: number, y: number): { before: Key | null } | null => {
+		const own = draggedElement()?.getBoundingClientRect();
+
+		if (own !== undefined && x >= own.left && x <= own.right && y >= own.top && y <= own.bottom) {
+			return null;
+		}
+
 		if (dropRule === "midpoint") {
 			const below = others().find((key) => {
 				const box = elements.current.get(key)!.getBoundingClientRect();
@@ -308,6 +334,41 @@ export function useDashboardSortable<Key extends string = DashboardSection>(
 		setDraft(current);
 	};
 
+	const over = (x: number, y: number) => {
+		setDropTarget(landing(x, y));
+
+		const element = draggedElement();
+
+		if (element !== undefined) {
+			autoscroll.update(element, x, y);
+		}
+	};
+	placeAgain.current = (x, y) => {
+		if (draggedNow.current !== null) {
+			setDropTarget(landing(x, y));
+		}
+	};
+
+	const stopScrolling = () => {
+		autoscroll.stop();
+		document.removeEventListener("dragover", followDrag);
+	};
+
+	const settle = () => {
+		stopScrolling();
+		draggedNow.current = null;
+		setDragged(null);
+		setDropTarget(null);
+	};
+
+	useEffect(
+		() => () => {
+			autoscroll.stop();
+			document.removeEventListener("dragover", followDrag);
+		},
+		[autoscroll, followDrag],
+	);
+
 	const release = () => {
 		if (draft !== null) {
 			onSave(draft);
@@ -343,8 +404,9 @@ export function useDashboardSortable<Key extends string = DashboardSection>(
 			start: (key) => {
 				draggedNow.current = key;
 				setDragged(key);
+				document.addEventListener("dragover", followDrag);
 			},
-			over: (x, y) => setDropTarget(landing(x, y)),
+			over,
 			drop: (x, y) => {
 				const target = landing(x, y);
 				const moving = draggedNow.current;
@@ -356,18 +418,16 @@ export function useDashboardSortable<Key extends string = DashboardSection>(
 						0,
 						moving,
 					);
-					onSave(next);
+
+					// Dropped back into its own place: nothing to save.
+					if (next.some((key, index) => key !== shown[index])) {
+						onSave(next);
+					}
 				}
 
-				draggedNow.current = null;
-				setDragged(null);
-				setDropTarget(null);
+				settle();
 			},
-			end: () => {
-				draggedNow.current = null;
-				setDragged(null);
-				setDropTarget(null);
-			},
+			end: settle,
 			register: (key, element) => {
 				if (element === null) {
 					elements.current.delete(key);
@@ -382,7 +442,8 @@ export function useDashboardSortable<Key extends string = DashboardSection>(
 /**
  * Sure's touch reorder: a hold of `holdDelay`, 800 ms on the dashboard,
  * picks the widget up, a move past 10 px before then is a scroll and cancels
- * it. Listeners of its own, not React's, because a move must be able to stop
+ * it, and a second finger anywhere on the page is a pinch and cancels it too.
+ * Listeners of its own, not React's, because a move must be able to stop
  * the page scrolling, which a passive listener cannot.
  */
 export function useTouchHold(
@@ -416,23 +477,39 @@ export function useTouchHold(
 			timer = undefined;
 			active = false;
 			node.style.userSelect = "";
+			document.removeEventListener("touchstart", onAnyStart, { capture: true });
+		};
+
+		// The second finger of a pinch, on this widget or anywhere else: no reorder.
+		const onAnyStart = (event: TouchEvent) => {
+			if (event.touches.length < 2) {
+				return;
+			}
+
+			if (active) {
+				latest.current.end();
+			}
+
+			reset();
 		};
 
 		const onStart = (event: TouchEvent) => {
 			const touch = event.touches[0];
 
-			if (touch === undefined) {
+			if (touch === undefined || event.touches.length > 1) {
 				return;
 			}
 
 			origin = { x: touch.clientX, y: touch.clientY };
 			last = origin;
 			node.style.userSelect = "none";
-			// A second finger restarts the hold: the first timer would fire after the lift.
+			document.addEventListener("touchstart", onAnyStart, { capture: true, passive: true });
 			clearTimeout(timer);
 			timer = setTimeout(() => {
 				active = true;
 				latest.current.start();
+				// A finger held still near an edge sends no move: scroll from where it rests.
+				latest.current.over(last.x, last.y);
 				navigator.vibrate?.(30);
 			}, holdDelay);
 		};
@@ -448,6 +525,9 @@ export function useTouchHold(
 				if (Math.hypot(touch.clientX - origin.x, touch.clientY - origin.y) > HOLD_SLOP) {
 					reset();
 				}
+
+				// Where the finger rests when the hold picks the widget up.
+				last = { x: touch.clientX, y: touch.clientY };
 
 				return;
 			}

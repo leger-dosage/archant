@@ -14,10 +14,17 @@ import { minorUnitsPerMajor, unsignedQuantity } from "../trades.ts";
 
 export type PurchaseAverage = { quantity: bigint; value: bigint };
 
-/** Sure averages all positive purchases, including closed positions and the entire snapshot day. */
-export function purchaseAverage(
-	purchases: readonly { quantity: Quantity; price: TradePrice }[],
-): PurchaseAverage {
+type Purchase = { quantity: Quantity; price: TradePrice; fee: MinorUnits };
+
+/** A fee in minor units, in the units of a scaled quantity times a scaled price. */
+const scaledFee = (fee: MinorUnits, currency: string) =>
+	(BigInt(fee) * QUANTITY_UNIT * TRADE_PRICE_UNIT) / minorUnitsPerMajor(currency);
+
+/**
+ * Sure averages all positive purchases, including closed positions and the
+ * entire snapshot day, each buy's fee in its cost since `251b7bc2d`.
+ */
+export function purchaseAverage(purchases: readonly Purchase[], currency: string): PurchaseAverage {
 	return purchases.reduce<PurchaseAverage>(
 		(sum, purchase) => {
 			const quantity = scaledQuantity(purchase.quantity);
@@ -25,37 +32,47 @@ export function purchaseAverage(
 				? sum
 				: {
 						quantity: sum.quantity + quantity,
-						value: sum.value + quantity * scaledTradePrice(purchase.price),
+						value:
+							sum.value +
+							quantity * scaledTradePrice(purchase.price) +
+							scaledFee(purchase.fee, currency),
 					};
 		},
 		{ quantity: 0n, value: 0n },
 	);
 }
 
-/** Policy A: snapshot basis first, otherwise the exact historical purchase average without fees. */
+/**
+ * Policy A: snapshot basis first, otherwise the exact historical purchase
+ * average. The sale's fee comes off its proceeds, as Sure's
+ * `Trade#realized_gain_loss` since `251b7bc2d`.
+ */
 export function historicalSaleGain(
 	sale: {
 		quantity: Quantity;
 		price: TradePrice;
+		fee: MinorUnits;
 		costBasis: Micros | null;
 		costBasisLocked: boolean;
-		purchases: readonly { quantity: Quantity; price: TradePrice }[] | PurchaseAverage;
+		purchases: readonly Purchase[] | PurchaseAverage;
 	},
 	currency: string,
 ): MinorUnits | null {
 	const quantity = scaledQuantity(unsignedQuantity(sale.quantity));
 	const proceeds = scaledTradePrice(sale.price);
+	const fee = scaledFee(sale.fee, currency);
 	let difference: bigint;
 	let denominator = QUANTITY_UNIT * TRADE_PRICE_UNIT;
 	if (sale.costBasis !== null && (sale.costBasis > 0 || sale.costBasisLocked)) {
 		const cost = BigInt(sale.costBasis) * (TRADE_PRICE_UNIT / 1_000_000n);
-		difference = quantity * (proceeds - cost);
+		difference = quantity * (proceeds - cost) - fee;
 	} else {
-		const average = "value" in sale.purchases ? sale.purchases : purchaseAverage(sale.purchases);
+		const average =
+			"value" in sale.purchases ? sale.purchases : purchaseAverage(sale.purchases, currency);
 		if (average.quantity === 0n) {
 			return null;
 		}
-		difference = quantity * (proceeds * average.quantity - average.value);
+		difference = (quantity * proceeds - fee) * average.quantity - quantity * average.value;
 		denominator *= average.quantity;
 	}
 	return toMinorUnits(

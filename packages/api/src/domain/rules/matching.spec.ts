@@ -398,13 +398,19 @@ describe("matches on the type", () => {
 
 	it("never sees a transfer in a row outside one, as at ingestion", () => {
 		expect(matching([type("transfer")])).toBe(false);
-		expect(matching([type("transfer")], { transfer: { kind: "internal_move" } })).toBe(true);
+		expect(
+			matching([type("transfer")], { transfer: { kind: "internal_move", status: "confirmed" } }),
+		).toBe(true);
+		// A proposal's side is the standard row it was until confirmed, as Sure's kind.
+		expect(
+			matching([type("transfer")], { transfer: { kind: "internal_move", status: "pending" } }),
+		).toBe(false);
 	});
 
 	it("calls the outflow of a loan payment a transfer, as Sure's `TransactionType` condition, where it was an expense", () => {
 		const loanPayment = {
 			amount: toMinorUnits(-1000),
-			transfer: { kind: "loan_payment" as const },
+			transfer: { kind: "loan_payment" as const, status: "confirmed" as const },
 		};
 
 		expect(matching([type("expense")], loanPayment)).toBe(false);
@@ -632,7 +638,12 @@ describe("planActions", () => {
 	it("expects no counterpart on a row in a transfer, nor in the row's own account", () => {
 		const expectLivret = withActions([{ type: "set_as_transfer_or_payment", accountId: "livret" }]);
 
-		expect(plan([expectLivret], [candidate({ transfer: { kind: "internal_move" } })])).toEqual([]);
+		expect(
+			plan(
+				[expectLivret],
+				[candidate({ transfer: { kind: "internal_move", status: "confirmed" } })],
+			),
+		).toEqual([]);
 		expect(plan([expectLivret], [candidate({ accountId: "livret" })])).toEqual([]);
 	});
 });

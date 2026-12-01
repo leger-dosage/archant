@@ -1,3 +1,5 @@
+import type { BalanceContext } from "../domain/balances/balance-context.ts";
+import type { PendingAmount, PendingCounted } from "../domain/balances/posted-balance.ts";
 import type { IsoDate } from "../domain/dates.ts";
 import type { ParsedStatement } from "../domain/statement.ts";
 
@@ -83,6 +85,7 @@ export type BankBalance = {
 	amount: MinorUnits;
 	currency: CurrencyCode;
 	otherCurrencies: number;
+	pendingCounted: PendingCounted;
 };
 
 /**
@@ -102,6 +105,21 @@ export type BankStatement = Omit<ParsedStatement, "balance"> & {
 	 * importer keeps the pages read; `null` when every page came back.
 	 */
 	cutShort: ProviderFailure | null;
+	/**
+	 * The pending lines the bank lists right now, Sure's
+	 * `pending_rows_by_account`: each one kept once, a settled one left out,
+	 * whatever its date, since the bank's balance counts every one of them.
+	 * Empty when pending lines are not asked for. A line whose amount does
+	 * not read is left out.
+	 */
+	pending: PendingAmount[];
+	/**
+	 * Whether `pending` holds every pending line, as Sure's
+	 * `pending_set_incomplete` does not: false with pending lines off, or
+	 * when the read was cut short, met a repeated key or reached the page
+	 * limit.
+	 */
+	pendingComplete: boolean;
 };
 
 /**
@@ -134,15 +152,18 @@ export type BankConnector = {
 	/**
 	 * The account's current balance (AD-18), Sure's choice: among the
 	 * balances in `currency`, else in the first currency listed, the first
-	 * of its booked then available types, a fresher available one beating a
-	 * period's boundary, else the first balance; `null` when the bank lists
-	 * none. `psu` carries the PSU headers the bank requires, when they can all
-	 * be sent.
+	 * of its booked then available types, available first for a card read
+	 * as available credit, a strictly fresher one beating a closing booked
+	 * balance or a period's boundary, a type listed twice settled by
+	 * `context`, else the first balance; `null` when the bank lists none.
+	 * `psu` carries the PSU headers the bank requires, when they can all be
+	 * sent.
 	 */
 	fetchBalance: (
 		uid: string,
 		currency: CurrencyCode | null,
 		psu?: PsuContext,
+		context?: BalanceContext,
 	) => Promise<BankBalance | null>;
 	/**
 	 * The account's booked and pending lines dated `since` or later, every

@@ -84,14 +84,22 @@ export function useMatchTransfer() {
 	});
 }
 
-/** Confirms a transfer the matcher proposed, as Sure's « Confirmer la correspondance ». */
+/**
+ * Confirms a transfer the matcher proposed, as Sure's « Confirmer la
+ * correspondance »: confirming may create « Contributions aux investissements ».
+ */
 export function useConfirmTransfer() {
 	const invalidate = useInvalidateTransactions();
+	const queryClient = useQueryClient();
 
 	return useMutation({
 		mutationFn: async (id: string) =>
 			(await unwrap(api.transfers[":id"].confirm.$post({ param: { id } }))).data,
-		onSuccess: invalidate,
+		onSuccess: async () =>
+			Promise.all([
+				invalidate(),
+				queryClient.invalidateQueries({ queryKey: queryKeys.categories.all }),
+			]),
 	});
 }
 

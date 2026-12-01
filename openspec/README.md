@@ -22,6 +22,19 @@ Use `pnpm exec openspec list` for current status. For work beyond the archived p
 
 ## Completed changes
 
+- [Keep distinct bank lines apart and name them as Sure](changes/archive/2026-11-29-keep-distinct-bank-lines-apart-and-name-them-as-sure/proposal.md).
+- [Read Mint amounts and guard CSV cells](changes/archive/2026-11-29-read-mint-amounts-and-guard-csv-cells/proposal.md), from Sure `cd7a0e43c` and `402ae5b62`.
+- [Revoke assistants on every password change](changes/archive/2026-11-30-revoke-assistants-on-password-change/proposal.md).
+- [Send a PSU address only when it is public](changes/archive/2026-11-29-send-a-psu-address-only-when-public/proposal.md), from Sure's `a12a125ff`.
+- [Pending transfers follow confirmation](changes/archive/2026-11-30-pending-transfers-follow-confirmation/proposal.md).
+- [Investment figures as Sure now computes them](changes/archive/2026-11-30-investment-figures-as-sure/proposal.md).
+- [Count empty months in category averages](changes/archive/2026-11-30-count-empty-months-in-category-averages/proposal.md).
+- [Follow Sure's reports breakdown](changes/archive/2026-11-30-follow-sure-reports-breakdown/proposal.md).
+- [The bills overview as Sure now shows it](changes/archive/2026-11-30-bills-overview-as-sure-shows-it/proposal.md).
+- [Bill matching and occurrence fixes from Sure](changes/archive/2026-11-30-fix-bill-matching-and-occurrences/proposal.md).
+- [Claim a pending line only when the match is unambiguous](changes/archive/2026-11-29-claim-pending-only-when-unambiguous/proposal.md), Sure's `a748b7927`.
+- [Follow Sure's reorder gestures and Sankey labels](changes/archive/2026-11-30-follow-sure-reorder-gestures-and-sankey-labels/proposal.md).
+
 - Story 36.8: [Sign in through OpenID Connect](changes/archive/2026-11-19-sign-in-through-openid-connect/proposal.md).
 
 - 36.4 [Share each account with chosen members, and personal budgets](changes/archive/2026-11-19-share-each-account-with-chosen-members-and-personal-budgets/proposal.md).

@@ -791,6 +791,7 @@ export async function reportSales(
 			date: entries.date,
 			quantity: trades.quantity,
 			price: trades.price,
+			fee: trades.fee,
 			security: { id: securities.id, name: securities.name, ticker: securities.ticker },
 			snapshotDate: holdings.date,
 			costBasis: holdings.costBasis,
@@ -827,6 +828,7 @@ export async function reportSales(
 				date: entries.date,
 				quantity: trades.quantity,
 				price: trades.price,
+				fee: trades.fee,
 			})
 			.from(entries)
 			.innerJoin(trades, eq(trades.entryId, entries.id))

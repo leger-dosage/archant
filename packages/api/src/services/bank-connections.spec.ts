@@ -1111,7 +1111,7 @@ describe("linkBankAccounts", () => {
 		const connection = await connected();
 		await temp.db
 			.update(bankConnections)
-			.set({ requiredPsuHeaders: ["psu-ip-address"], psuIpAddress: "203.0.113.7" })
+			.set({ requiredPsuHeaders: ["psu-ip-address"], psuIpAddress: "81.2.69.142" })
 			.where(eq(bankConnections.id, connection.id));
 		const { checking } = await bankAccountsOf(connection.id);
 		const requests = mockProvider();
@@ -1124,8 +1124,8 @@ describe("linkBankAccounts", () => {
 
 		const balances = requests.filter(({ path }) => path.endsWith("/balances"));
 		expect(balances).toHaveLength(1);
-		expect(balances[0]?.psuIpAddress).toBe("203.0.113.7");
-		expect(logLines.join("")).not.toContain("203.0.113.7");
+		expect(balances[0]?.psuIpAddress).toBe("81.2.69.142");
+		expect(logLines.join("")).not.toContain("81.2.69.142");
 	});
 
 	it("creates a checking account at the bank balance, opened two years back", async () => {
@@ -2039,7 +2039,7 @@ async function synced() {
 			balance: null,
 			rejected: [],
 		},
-		{ connectionId: linked.connection.id },
+		{ connectionId: linked.connection.id, pendingTotal: toMinorUnits(0) },
 		{ origin: "sync" },
 	);
 

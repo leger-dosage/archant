@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { perSection } from "@archant/data/dashboard-sections";
 
@@ -230,6 +230,158 @@ test("a widget dragged by its grip lands before the one it is dropped on, kept a
 
 	await expect(region(page, "Bilan")).toBeVisible();
 	await expect.poll(async () => bilanFirst(page)).toBe(true);
+});
+
+test("a widget dropped back on its own place stays there and saves nothing", async ({
+	page,
+	api,
+}) => {
+	await api.openAccount({ openingDate: daysAgo(40) });
+	// Two columns, where Sure's nearest-widget rule picked a neighbour.
+	await page.setViewportSize({ width: 1600, height: 1600 });
+	const saves: string[] = [];
+	page.on("request", (request) => {
+		if (request.url().endsWith("/api/dashboard/layout") && request.method() === "PATCH") {
+			saves.push(request.url());
+		}
+	});
+
+	await page.goto("/");
+	await expect(region(page, "Bilan")).toBeVisible();
+	const before = await shownKeys(page);
+	const grip = region(page, "Bilan").getByRole("button", {
+		name: "Glisser pour réorganiser la section",
+	});
+	await grip.hover();
+	const own = widget(page, "Bilan");
+	const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+	const point = await own.evaluate((element) => {
+		const { x, y, width, height } = element.getBoundingClientRect();
+
+		return { clientX: x + width / 2, clientY: y + height / 2 };
+	});
+
+	await grip.dispatchEvent("dragstart", { dataTransfer });
+	await own.dispatchEvent("dragover", { dataTransfer, ...point });
+	await expect(grid(page).locator("[data-section-key] > span.bg-primary")).toHaveCount(0);
+	await own.dispatchEvent("drop", { dataTransfer, ...point });
+	await grip.dispatchEvent("dragend", { dataTransfer });
+	await dataTransfer.dispose();
+
+	await expect(own).toHaveAttribute("aria-grabbed", "false");
+	expect(await shownKeys(page)).toEqual(before);
+	// A save would have left by now: the drop answers at once.
+	await page.waitForTimeout(500);
+	expect(saves).toEqual([]);
+});
+
+/** Dispatches a touch event whose touches all sit on `target`, as Sure's system tests do. */
+const touch = (
+	target: Locator,
+	type: "touchstart" | "touchmove" | "touchend",
+	points: { x: number; y: number }[],
+) =>
+	target.evaluate(
+		(element, { kind, at }) => {
+			const touches = at.map(
+				({ x, y }, identifier) =>
+					new Touch({ identifier, target: element, clientX: x, clientY: y }),
+			);
+			element.dispatchEvent(
+				new TouchEvent(kind, {
+					touches: kind === "touchend" ? [] : touches,
+					changedTouches: touches,
+					bubbles: true,
+					cancelable: true,
+				}),
+			);
+		},
+		{ kind: type, at: points },
+	);
+
+const middleOf = (target: Locator) =>
+	target.evaluate((element) => {
+		const { x, y, width, height } = element.getBoundingClientRect();
+
+		return { x: x + width / 2, y: y + Math.min(height / 2, 40) };
+	});
+
+test.describe("on a phone", () => {
+	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+	test("a second finger anywhere on the page keeps a hold from picking the widget up", async ({
+		page,
+		api,
+	}) => {
+		await api.openAccount({ openingDate: daysAgo(40) });
+		await page.goto("/");
+		const own = widget(page, "Bilan");
+		await own.scrollIntoViewIfNeeded();
+		const point = await middleOf(own);
+
+		await touch(own, "touchstart", [point]);
+		// The second finger of a pinch, outside the widget.
+		await touch(page.locator("body"), "touchstart", [point, { x: point.x + 60, y: point.y + 60 }]);
+		// Past Sure's 800 ms hold.
+		await page.waitForTimeout(1200);
+
+		await expect(own).toHaveAttribute("aria-grabbed", "false");
+		await touch(own, "touchend", [point]);
+	});
+
+	test("a second finger drops a widget already picked up where it was, saving nothing", async ({
+		page,
+		api,
+	}) => {
+		await api.openAccount({ openingDate: daysAgo(40) });
+		const saves: string[] = [];
+		page.on("request", (request) => {
+			if (request.url().endsWith("/api/dashboard/layout") && request.method() === "PATCH") {
+				saves.push(request.url());
+			}
+		});
+		await page.goto("/");
+		const own = grid(page).getByRole("listitem").first();
+		await expect(own).toBeVisible();
+		const before = await shownKeys(page);
+		const point = await middleOf(own);
+
+		await touch(own, "touchstart", [point]);
+		await expect(own).toHaveAttribute("aria-grabbed", "true");
+		await touch(page.locator("body"), "touchstart", [point, { x: point.x + 60, y: point.y + 60 }]);
+
+		await expect(own).toHaveAttribute("aria-grabbed", "false");
+		await touch(own, "touchend", [point]);
+		expect(await shownKeys(page)).toEqual(before);
+		await page.waitForTimeout(500);
+		expect(saves).toEqual([]);
+	});
+
+	test("a widget held near the bottom edge scrolls the page until the finger lifts", async ({
+		page,
+		api,
+	}) => {
+		await api.openAccount({ openingDate: daysAgo(40) });
+		await page.goto("/");
+		// The first widget sits on the first screen, where the hold starts.
+		const own = grid(page).getByRole("listitem").first();
+		await expect(own).toBeVisible();
+		await page.evaluate(() => window.scrollTo(0, 0));
+		const point = await middleOf(own);
+		expect(point.y).toBeLessThan(844);
+
+		await touch(own, "touchstart", [point]);
+		await expect(own).toHaveAttribute("aria-grabbed", "true");
+		const start = await page.evaluate(() => window.scrollY);
+		await touch(own, "touchmove", [{ x: point.x, y: 840 }]);
+
+		await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(start + 100);
+
+		await touch(own, "touchend", [{ x: point.x, y: 840 }]);
+		const lifted = await page.evaluate(() => window.scrollY);
+		await page.waitForTimeout(300);
+		expect(await page.evaluate(() => window.scrollY)).toBe(lifted);
+	});
 });
 
 test("a refused save says so and puts the widget back", async ({ page, api }) => {

@@ -3,8 +3,8 @@ import { INTERNAL_MOVEMENT_LABELS } from "@archant/data/activity-labels";
 import type { CategoryIcon } from "@archant/data/category-presets";
 import type { MinorUnits } from "@archant/data/money";
 import { toMinorUnits } from "@archant/data/money";
-import type { TransferKind } from "@archant/data/transfer-kinds";
-import { EXPENSE_TRANSFER_KINDS } from "@archant/data/transfer-kinds";
+import type { TransferKind, TransferStatus } from "@archant/data/transfer-kinds";
+import { EXPENSE_TRANSFER_KINDS, countedTransfer } from "@archant/data/transfer-kinds";
 
 export const DIRECTIONS = ["income", "expense", "transfer"] as const;
 
@@ -14,28 +14,32 @@ export type Direction = (typeof DIRECTIONS)[number];
 export type CashFlowTransaction = {
 	/** Signed from the account's point of view: negative leaves the account. */
 	amount: MinorUnits;
-	transfer: { kind: TransferKind } | null;
+	/** A proposal, `pending`, counts as no transfer (`countedTransfer`). */
+	transfer: { kind: TransferKind; status: TransferStatus } | null;
 };
 
 const expenseKinds: ReadonlySet<TransferKind> = new Set(EXPENSE_TRANSFER_KINDS);
 
 /** The outflow of a loan payment or an investment contribution: money spent, though a transfer side. */
 function isSpentOutflow(tx: CashFlowTransaction): boolean {
-	return tx.transfer !== null && tx.amount < 0 && expenseKinds.has(tx.transfer.kind);
+	const transfer = countedTransfer(tx.transfer);
+
+	return transfer !== null && tx.amount < 0 && expenseKinds.has(transfer.kind);
 }
 
 /**
  * Income, expense or transfer, as Sure's `Transaction::Search#apply_type_filter`
- * and `Rule::ConditionFilter::TransactionType` read it: every transfer side is
- * a transfer, a loan payment's or an investment contribution's outflow
- * included, and any other row follows its sign, zero being an expense. The
+ * and `Rule::ConditionFilter::TransactionType` read it: every side of a
+ * confirmed transfer is a transfer, a loan payment's or an investment
+ * contribution's outflow included, and any other row, a proposal's sides
+ * among them, follows its sign, zero being an expense. The
  * list's « Sens » filter and the rules' « type » condition share it;
  * `services/ledger/filter.ts` holds its SQL twin, tied by a parity test.
  * Exclusion and account settings leave the direction alone. What a cash-flow
  * report counts is `countsInCashFlow`'s question, not this one.
  */
 export function direction(tx: CashFlowTransaction): Direction {
-	if (tx.transfer !== null) {
+	if (countedTransfer(tx.transfer) !== null) {
 		return "transfer";
 	}
 
@@ -61,7 +65,7 @@ const internalMovements: ReadonlySet<ActivityLabel> = new Set(INTERNAL_MOVEMENT_
  * not an internal movement of an investment account, as Sure's
  * `investment_activity_label_sql` leaves its `INTERNAL_MOVEMENT_LABELS` out,
  * not pending, since its booked version counts once the bank settles it, and not
- * a transfer side unless it is the outflow of a loan payment or an investment
+ * a side of a confirmed transfer unless it is the outflow of a loan payment or an investment
  * contribution, which Sure's `classification_sql` always counts as an
  * expense. Which accounts count is the caller's choice: `services/reports.ts`
  * leaves out every account Sure's `IncomeStatement#eligible_accounts` does.
@@ -74,7 +78,7 @@ export function countsInCashFlow(tx: CountedTransaction): boolean {
 		!tx.oneTime &&
 		!tx.pending &&
 		(tx.investmentActivityLabel === null || !internalMovements.has(tx.investmentActivityLabel)) &&
-		(tx.transfer === null || isSpentOutflow(tx))
+		(countedTransfer(tx.transfer) === null || isSpentOutflow(tx))
 	);
 }
 

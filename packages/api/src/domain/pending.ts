@@ -8,27 +8,29 @@ import { daysBetween } from "./dates.ts";
  * How many days before a booked line its pending entry may be dated, as
  * Sure's `find_pending_transaction` `date_window: 8` (AD-17).
  */
-const PENDING_WINDOW_DAYS = 8;
+export const PENDING_WINDOW_DAYS = 8;
 
 /** A pending entry a booked line may absorb. */
 export type PendingCandidate = {
 	id: string;
 	date: IsoDate;
 	amount: MinorUnits;
-	createdAt: number;
 };
 
 /**
  * Step 3 of the pipeline for booked lines no key recognised (AD-17), as
  * Sure's `find_pending_transaction`: each line, in statement order, takes the
  * unused pending entry of the same amount dated on its day or up to 8 days
- * before, the latest date first, as Sure's `order(date: :desc)`; the oldest
- * created, then the id, only break a tie Sure leaves to the database. A
- * pending entry dated after the line is never taken: the authorisation comes
- * before the booking. A bank books a card payment days after the purchase,
- * often under a new label and without the pending line's reference, so the
- * amount is the only thing that holds. Returns every line with the entry it
- * absorbs, `null` for none, in the order given.
+ * before, only when it is the single one. Amount and date alone cannot tell
+ * two cash withdrawals of 20 apart, and taking the wrong one books one
+ * purchase on another's entry (we-promise/sure#2013, fixed by #4215): with
+ * two candidates the line is left to be created, and the pending entries to
+ * their own booking or the stale cleanup. A pending entry dated after the
+ * line is never taken: the authorisation comes before the booking. A bank
+ * books a card payment days after the purchase, often under a new label and
+ * without the pending line's reference, so the amount is the only thing that
+ * holds. Returns every line with the entry it absorbs, `null` for none, in
+ * the order given.
  */
 export function absorbPending<Line extends { date: IsoDate; amount: MinorUnits }>(
 	lines: readonly Line[],
@@ -37,27 +39,25 @@ export function absorbPending<Line extends { date: IsoDate; amount: MinorUnits }
 	const used = new Set<string>();
 
 	return lines.map((line) => {
-		const [best] = candidates
-			.filter((candidate) => candidate.amount === line.amount && !used.has(candidate.id))
-			.map((candidate) => ({
-				candidate,
-				distance: daysBetween(candidate.date, line.date),
-			}))
-			.filter(({ distance }) => distance >= 0 && distance <= PENDING_WINDOW_DAYS)
-			.toSorted(
-				(a, b) =>
-					a.distance - b.distance ||
-					a.candidate.createdAt - b.candidate.createdAt ||
-					a.candidate.id.localeCompare(b.candidate.id),
-			);
+		const fit = candidates.filter((candidate) => {
+			const distance = daysBetween(candidate.date, line.date);
 
-		if (best === undefined) {
+			return (
+				candidate.amount === line.amount &&
+				!used.has(candidate.id) &&
+				distance >= 0 &&
+				distance <= PENDING_WINDOW_DAYS
+			);
+		});
+		const only = single(fit);
+
+		if (only === undefined) {
 			return { line, survivorId: null };
 		}
 
-		used.add(best.candidate.id);
+		used.add(only.id);
 
-		return { line, survivorId: best.candidate.id };
+		return { line, survivorId: only.id };
 	});
 }
 
@@ -167,6 +167,35 @@ export function labelWords(label: string): string {
 /** `items` when it holds exactly one, as Sure's `size == 1`; else `undefined`. */
 function single<Item>(items: readonly Item[]): Item | undefined {
 	return items.length === 1 ? items[0] : undefined;
+}
+
+/**
+ * The booked entry Sure's `reconcile_pending_duplicates` suggests for a
+ * pending entry no booking of its amount follows, among the bookings dated
+ * up to 3 days after it: the single one whose amount, signs aside as Sure's
+ * `ABS`, lies from the pending amount to a quarter above it, Sure's
+ * `amount_tolerance: 0.25`, and whose first three label words are the
+ * pending entry's. A label without words suggests nothing, as Sure's
+ * `name_words.present?`, or every wordless booking would match it.
+ */
+export function reconcileFuzzily<Booked extends { amount: MinorUnits; label: string }>(
+	pending: { amount: MinorUnits; label: string },
+	booked: readonly Booked[],
+): Booked | undefined {
+	const words = labelWords(pending.label);
+	const size = Math.abs(pending.amount);
+
+	if (words === "") {
+		return undefined;
+	}
+
+	return single(
+		booked.filter(({ amount, label }) => {
+			const bookedSize = Math.abs(amount);
+
+			return bookedSize >= size && bookedSize * 4 <= size * 5 && labelWords(label) === words;
+		}),
+	);
 }
 
 /**

@@ -302,8 +302,13 @@ test("a payment into a credit card is linked on creation as « Paiement », as S
 	const amount = uniqueAmount();
 	const out = `${prefix} prélèvement`;
 	const into = `${prefix} remboursement`;
-	await api.addTransaction(checking.id, { date: daysAgo(3), label: out, amount: `-${amount}` });
+	const outflow = await api.addTransaction(checking.id, {
+		date: daysAgo(3),
+		label: out,
+		amount: `-${amount}`,
+	});
 	await api.addTransaction(card.id, { date: daysAgo(3), label: into, amount });
+	await api.confirmTransfer(outflow);
 
 	await visitOperations(page, prefix);
 
@@ -605,7 +610,9 @@ test("« Sens » lists transfers, a loan payment's outflow among them, expenses 
 	api,
 }) => {
 	const prefix = uniqueName("Sens");
-	const { checking, out, into } = await moveToSavings(api, prefix);
+	const { checking, out, into, outflow } = await moveToSavings(api, prefix);
+	// A proposal is no transfer to « Sens » until confirmed, as Sure's kind.
+	await api.confirmTransfer(outflow);
 	const loan = await api.openAccount({
 		name: uniqueName("Prêt"),
 		kind: "mortgage",
@@ -686,16 +693,23 @@ test("« Sens » lists transfers, a loan payment's outflow among them, expenses 
 	await expect(rowItem(page, earned)).toBeVisible();
 });
 
-test("adding the other side of a move links both rows without a match by hand", async ({
+test("adding the other side of a move links both rows without a match by hand, a transfer once confirmed", async ({
 	page,
 	api,
 }) => {
 	const prefix = uniqueName("Épargne");
-	const { checking, livret, out, into } = await moveToSavings(api, prefix);
+	const { checking, livret, out, into, outflow } = await moveToSavings(api, prefix);
 
 	await visitOperations(page, prefix);
 
+	// Proposed: each row keeps its own category until confirmed, as Sure's `d55eac220`.
 	await expect(rowButton(page, out)).toContainText(`Vers ${livret.name}`);
+	await expect(rowItem(page, out).getByText("Correspondance automatique")).toBeVisible();
+	await expect(rowItem(page, out).getByText("Sans catégorie")).toBeVisible();
+
+	await api.confirmTransfer(outflow);
+	await page.reload();
+
 	await expect(rowItem(page, out).getByText("Virement", { exact: true })).toBeVisible();
 	await expectInflow(page, into, `Depuis ${checking.name}`);
 	await expect(rowItem(page, into).getByText("Virement", { exact: true })).toBeVisible();

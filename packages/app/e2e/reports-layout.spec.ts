@@ -186,6 +186,41 @@ test("a section dragged by its grip below the last one's middle lands last, kept
 	]);
 });
 
+test("a section dropped back on its own place stays there and saves nothing", async ({ page }) => {
+	const saves: string[] = [];
+	page.on("request", (request) => {
+		if (request.url().endsWith("/api/reports/layout") && request.method() === "PATCH") {
+			saves.push(request.url());
+		}
+	});
+
+	await page.goto("/reports");
+	const own = section(page, "Tendances et aperçus");
+	await expect(own).toBeVisible();
+	const before = await order(page);
+	const grip = page
+		.getByRole("region", { name: "Tendances et aperçus", exact: true })
+		.getByRole("button", { name: "Glisser pour réorganiser la section" });
+	await grip.hover();
+	const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+	const point = await own.evaluate((element) => {
+		const { x, y, width } = element.getBoundingClientRect();
+
+		return { clientX: x + width / 2, clientY: y + 20 };
+	});
+
+	await grip.dispatchEvent("dragstart", { dataTransfer });
+	await own.dispatchEvent("dragover", { dataTransfer, ...point });
+	await own.dispatchEvent("drop", { dataTransfer, ...point });
+	await grip.dispatchEvent("dragend", { dataTransfer });
+	await dataTransfer.dispose();
+
+	await expect(own).toHaveAttribute("aria-grabbed", "false");
+	expect(await order(page)).toEqual(before);
+	await page.waitForTimeout(500);
+	expect(saves).toEqual([]);
+});
+
 test("investment sections retain their order and collapse through reload, hiding and print", async ({
 	page,
 	context,

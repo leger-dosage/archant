@@ -99,7 +99,7 @@ test("« Rapports » opens from the navigation, steps a quarter by keyboard, exp
 		`transactions_breakdown_${current.from.replaceAll("-", "")}_to_${current.to.replaceAll("-", "")}.csv`,
 	);
 	const csv = await readFile(await file.path(), "utf8");
-	expect(csv.split("\n")[0]).toMatch(/^Category,[A-Z][a-z]{2} \d{4},.*Total$/u);
+	expect(csv.split("\n")[0]).toMatch(/^"Category","[A-Z][a-z]{2} \d{4}",.*"Total"$/u);
 	expect(csv).toContain(category.name);
 
 	const printed = context.waitForEvent("page");
@@ -234,7 +234,8 @@ test("investment trades, historical gains, cash funding and fixed print metrics 
 	const taxable = (report: typeof expected) =>
 		report.investments.gainsByTaxTreatment.find((group) => group.treatment === "taxable")
 			?.realizedGain ?? 0;
-	expect(taxable(expected) - taxable(baseline)).toBe(19600);
+	// Sure `251b7bc2d`: 600 € less the 5 € fee, against 4 × 101 €, the buy's fee in its cost.
+	expect(taxable(expected) - taxable(baseline)).toBe(19100);
 	expect(expected.investmentFlows.contributions - baseline.investmentFlows.contributions).toBe(
 		5000,
 	);
@@ -265,7 +266,7 @@ test("investment trades, historical gains, cash funding and fixed print metrics 
 		.first()
 		.click();
 	await expect(
-		performance.locator("details").getByText(euros(19600), { exact: true }),
+		performance.locator("details").getByText(euros(19100), { exact: true }),
 	).toBeVisible();
 	await expect(flows.getByRole("group", { name: "Contributions", exact: true })).toContainText(
 		euros(expected.investmentFlows.contributions),

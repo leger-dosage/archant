@@ -56,6 +56,7 @@ import {
 	cashFlowByDay,
 	cashFlowByMonth,
 	oldestEntryDate,
+	investmentContributions,
 	tradeTotals,
 } from "./ledger/queries.ts";
 import { getReportingCurrency } from "./settings.ts";
@@ -115,6 +116,25 @@ export async function reportedAccounts(
 		.map((row) => ({ id: row.id, name: row.name, currency: row.currency }));
 
 	return { currency, counted, leftOut };
+}
+
+/**
+ * The accounts whose period sales the reports' investment card lists, as
+ * Sure's `period_sell_trades`: those holding securities, included in reports
+ * and held in the reporting currency (AD-6), closed ones too. Sure
+ * `5e2ef77bb` reads a closed account's disposal, which `reportedAccounts`
+ * would drop with the account.
+ */
+export async function saleAccounts(deps: ServiceDeps) {
+	const currency = await getReportingCurrency(deps.db);
+	const rows = await deps.db.select().from(accounts).where(accountScope(deps, "finance"));
+
+	return {
+		currency,
+		counted: rows.filter(
+			(row) => holdsSecurities(row.type) && !row.excludedFromReports && row.currency === currency,
+		),
+	};
 }
 
 /**
@@ -404,7 +424,7 @@ const amountOf = (sum: bigint): MinorUnits => toMinorUnits(Number(sum));
  * reports that holds securities, a PEA and every tax-advantaged one among
  * them, the portfolio's value today, cash included, the return of every
  * holding with a cost basis, the five largest securities rolled up across
- * accounts, and the period's trades. Sure converts every currency; until
+ * accounts, and the period's flows and trades. Sure converts every currency; until
  * exchange rates exist, an account in another currency is left out and
  * named (AD-6). `available` is false without any such account, so the
  * interface hides the widget, as Sure's `investment_accounts.any?`.
@@ -426,10 +446,15 @@ export async function readInvestmentFigures(deps: ServiceDeps, range: DateRange)
 	);
 	const asOf = today(deps.timeZone);
 	const accountIds = counted.map((row) => row.id);
-	const [balances, held, totals] = await Promise.all([
+	const [balances, held, totals, flows] = await Promise.all([
 		Promise.all(accountIds.map(async (id) => (await balanceOn(deps, id, asOf))?.amount ?? 0)),
 		Promise.all(accountIds.map(async (id) => (await currentHoldings(deps.db, id, asOf)).holdings)),
 		tradeTotals(deps, { accountIds, ...range }),
+		investmentContributions(deps, {
+			accountIds,
+			scopeAccountIds: [...accountIds, ...leftOut.map((account) => account.id)],
+			...range,
+		}),
 	]);
 	const value = toMinorUnits(Number(balances.reduce((sum, balance) => sum + BigInt(balance), 0n)));
 	const rows = held.flat();
@@ -460,8 +485,8 @@ export async function readInvestmentFigures(deps: ServiceDeps, range: DateRange)
 						returnTrend: holding.return?.trend ?? null,
 					})),
 					activity: {
-						contributions: amountOf(totals.contributions),
-						withdrawals: amountOf(totals.withdrawals),
+						contributions: amountOf(flows.contributions),
+						withdrawals: amountOf(flows.withdrawals),
 						trades: totals.trades,
 					},
 					leftOut,
@@ -769,10 +794,14 @@ export type CashFlowStatistics = {
 
 /**
  * Sure's monthly statistics over every row of `getCashFlowMonths`, so they
- * never depend on the month shown.
+ * never depend on the month shown; `currentMonth` is today's month as
+ * `rows` group it, which bounds a category's average.
  */
-export function statisticsOf(rows: readonly MonthlyCashFlowRow[]): CashFlowStatistics {
-	return { family: familyStats(rows), categories: categoryStats(rows) };
+export function statisticsOf(
+	rows: readonly MonthlyCashFlowRow[],
+	currentMonth: IsoMonth,
+): CashFlowStatistics {
+	return { family: familyStats(rows), categories: categoryStats(rows, currentMonth) };
 }
 
 /**
@@ -781,7 +810,7 @@ export function statisticsOf(rows: readonly MonthlyCashFlowRow[]): CashFlowStati
  * a reserve uses to set its target.
  */
 export async function getCashFlowStatistics(deps: ServiceDeps): Promise<CashFlowStatistics> {
-	return statisticsOf(await getCashFlowMonths(deps));
+	return statisticsOf(await getCashFlowMonths(deps), today(deps.timeZone).slice(0, 7));
 }
 
 /** Sure's `MAX_MONTH_BUCKETS`: the monthly series of a period holds 36 months at most. */
