@@ -27,6 +27,7 @@ import type { EnableBankingDetails, TransactionExtra } from "@archant/data/schem
 import { STANDARD_BALANCE } from "../../domain/balances/balance-context.ts";
 import { addDays } from "../../domain/dates.ts";
 import { providerIsoDate } from "../../domain/provider-date.ts";
+import { isPublicAddress } from "../../lib/network-address.ts";
 import { NOTES_MAX_LENGTH } from "../../schemas/transactions.ts";
 import { BankProviderError, NO_PSU } from "../bank-connector.ts";
 import { signJwt } from "./jwt.ts";
@@ -845,6 +846,9 @@ function withoutTrailingSlashes(url: string): string {
  * server. So `Psu-Ip-Address` goes only to a bank whose required headers,
  * lower-cased, are all `psu-ip-address`, and only with an address stored;
  * any other bank gets none, rather than an incomplete set it would refuse.
+ * The address goes only when it is public, as Sure's `public_psu_ip`: an
+ * instance reached over a LAN or Tailscale stores a private one, which
+ * HypoVereinsbank refused with `FORMAT_ERROR`, failing every read.
  */
 export function psuHeaders({ requiredHeaders, ipAddress }: PsuContext): Record<string, string> {
 	const required = requiredHeaders.map((header) => header.toLowerCase());
@@ -853,7 +857,7 @@ export function psuHeaders({ requiredHeaders, ipAddress }: PsuContext): Record<s
 		required.length === 0 ||
 		!required.every((header) => header === "psu-ip-address") ||
 		ipAddress === null ||
-		ipAddress === ""
+		!isPublicAddress(ipAddress)
 	) {
 		return {};
 	}

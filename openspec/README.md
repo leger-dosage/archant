@@ -22,6 +22,7 @@ Use `pnpm exec openspec list` for current status. For work beyond the archived p
 
 ## Completed changes
 
+- [Send a PSU address only when it is public](changes/archive/2026-11-29-send-a-psu-address-only-when-public/proposal.md), from Sure's `a12a125ff`.
 - [Pending transfers follow confirmation](changes/archive/2026-11-30-pending-transfers-follow-confirmation/proposal.md).
 - [Investment figures as Sure now computes them](changes/archive/2026-11-30-investment-figures-as-sure/proposal.md).
 - [Count empty months in category averages](changes/archive/2026-11-30-count-empty-months-in-category-averages/proposal.md).
