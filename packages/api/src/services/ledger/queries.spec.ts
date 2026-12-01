@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import type { ActivityLabel } from "@archant/data/activity-labels";
@@ -1037,6 +1037,40 @@ describe("investmentContributions", () => {
 		await expect(
 			investmentContributions(deps(), { accountIds: [], scopeAccountIds: [], ...range }),
 		).resolves.toEqual({ contributions: 0n, withdrawals: 0n });
+	});
+
+	it("reads a proposed transfer's sides as standard lines until it is confirmed, as Sure", async () => {
+		const checking = await openChecking();
+		const pea = await openPea();
+		const scope = [pea.id];
+		const range = {
+			accountIds: scope,
+			scopeAccountIds: scope,
+			from: "2026-09-01",
+			to: "2026-09-30",
+		};
+		const outflow = await addStandard(checking.id, { amount: toMinorUnits(-1_500) });
+		const inflow = await addStandard(pea.id, { amount: toMinorUnits(1_500) });
+		await insertTransfer(outflow, inflow, "investment_contribution", temp.db, "pending");
+		const labelledOut = await addStandard(pea.id, { amount: toMinorUnits(-400) });
+		const labelledIn = await addStandard(checking.id, { amount: toMinorUnits(400) });
+		await updateTransaction(deps(), labelledOut, { investmentActivityLabel: "Withdrawal" }, asUser);
+		await insertTransfer(labelledOut, labelledIn, "internal_move", temp.db, "pending");
+
+		await expect(investmentContributions(deps(), range)).resolves.toEqual({
+			contributions: 0n,
+			withdrawals: 400n,
+		});
+
+		await temp.db
+			.update(transfers)
+			.set({ status: "confirmed" })
+			.where(inArray(transfers.outflowTransactionId, [outflow, labelledOut]));
+
+		await expect(investmentContributions(deps(), range)).resolves.toEqual({
+			contributions: 1_500n,
+			withdrawals: 400n,
+		});
 	});
 });
 
