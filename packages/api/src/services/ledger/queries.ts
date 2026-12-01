@@ -14,6 +14,7 @@ import {
 	eq,
 	gte,
 	inArray,
+	isNotNull,
 	isNull,
 	lte,
 	ne,
@@ -43,6 +44,7 @@ import { merchants } from "@archant/data/schema/merchants";
 import { trades } from "@archant/data/schema/trades";
 import { transactions } from "@archant/data/schema/transactions";
 import type { LockedFields, PostedMatchConfidence } from "@archant/data/schema/transactions";
+import { transferFees } from "@archant/data/schema/transfer-fees";
 import { EXPENSE_TRANSFER_KINDS } from "@archant/data/transfer-kinds";
 import type { TransferKind, TransferStatus } from "@archant/data/transfer-kinds";
 
@@ -59,8 +61,6 @@ import {
 	counterpartIdOf,
 	inSequence,
 	notSplitParent,
-	quantityAboveZero,
-	quantityNotAboveZero,
 	quantityNotZero,
 	transferColumns,
 } from "./shared.ts";
@@ -1022,44 +1022,26 @@ export async function oldestEntryDate(deps: ServiceDeps): Promise<IsoDate | null
 	return oldest?.date ?? null;
 }
 
-/** Sure's `InvestmentStatement::Totals` of a period, before its sums become amounts. */
+/** Sure's `InvestmentStatement::Totals#trades_count` of a period. */
 export type TradeTotals = {
-	/** The buys' amounts, fees included, as a size. */
-	contributions: bigint;
-	/** The sales' amounts, as a size. */
-	withdrawals: bigint;
 	/** Every trade row, a dividend's and interest's included. */
 	trades: number;
 };
 
-/** The size of the amounts of the trades `condition` holds for, as text, so no sum rounds through a float. */
-function sizeWhere(condition: SQL) {
-	return sql<string>`cast(coalesce(sum(case when ${condition} then abs(${entries.amount}) else 0 end), 0) as text)`;
-}
-
 /**
- * Sure's `InvestmentStatement::Totals#aggregation_sql` over `accountIds`
- * from `from` to `to`, both inclusive: a buy's amount counts as a
- * contribution, a sale's as a withdrawal, and every trade, an income
- * included, in the count. A cash deposit is a transaction, never a trade,
- * and counts nowhere.
+ * Sure's `trades_count` over `accountIds` from `from` to `to`, both
+ * inclusive: every trade, an income included.
  */
 export async function tradeTotals(
 	deps: ServiceDeps,
 	range: { accountIds: readonly string[]; from: IsoDate; to: IsoDate },
 ): Promise<TradeTotals> {
 	if (range.accountIds.length === 0) {
-		return { contributions: 0n, withdrawals: 0n, trades: 0 };
+		return { trades: 0 };
 	}
 
 	const rows = await deps.db
-		.select({
-			contributions: sizeWhere(quantityAboveZero(trades.quantity)),
-			withdrawals: sizeWhere(
-				sql`(${quantityNotAboveZero(trades.quantity)} and ${quantityNotZero(trades.quantity)})`,
-			),
-			trades: count(),
-		})
+		.select({ trades: count() })
 		.from(trades)
 		.innerJoin(entries, eq(entries.id, trades.entryId))
 		.where(
@@ -1071,13 +1053,104 @@ export async function tradeTotals(
 		);
 
 	// An aggregate without `group by` answers exactly one row.
-	return rows.reduce<TradeTotals>(
-		(totals, row) => ({
-			contributions: totals.contributions + BigInt(row.contributions),
-			withdrawals: totals.withdrawals + BigInt(row.withdrawals),
-			trades: totals.trades + row.trades,
-		}),
-		{ contributions: 0n, withdrawals: 0n, trades: 0 },
+	return { trades: rows.reduce((total, row) => total + row.trades, 0) };
+}
+
+/**
+ * Sure's `Portfolio::FlowClassifier::LABEL_RULES` for the labels that settle
+ * a row's class on their own: income, a fee, or cash turning into a security
+ * or moving inside the account.
+ */
+const NO_FLOW_LABELS: ReadonlySet<ActivityLabel> = new Set([
+	"Dividend",
+	"Interest",
+	"Fee",
+	"Buy",
+	"Sell",
+	"Reinvestment",
+	"Sweep In",
+	"Sweep Out",
+	"Exchange",
+]);
+
+/** The labels Sure's `recorded_flow_sql` reads as a movement in or out. */
+const FLOW_LABELS: readonly ActivityLabel[] = ["Contribution", "Withdrawal", "Transfer"];
+
+/**
+ * Sure's `InvestmentStatement::Totals` contributions and withdrawals since
+ * `50343bcb6`: money that entered or left the investment accounts, never a
+ * trade. Over `accountIds` from `from` to `to`, both inclusive, a row counts
+ * when it records a flow, labelled `Contribution`, `Withdrawal` or
+ * `Transfer`, or a side of a transfer; the classifier's label rules come
+ * first, then a transfer whose other side is in `scopeAccountIds` is
+ * internal, then the sign gives the direction. `scopeAccountIds` holds the
+ * accounts left out of the sums for their currency (AD-6), so a move to
+ * one stays internal. A transfer's fee line is Sure's fee leg. A pending
+ * transfer links its sides as a confirmed one, as everywhere (AD-11).
+ */
+export async function investmentContributions(
+	deps: ServiceDeps,
+	range: {
+		accountIds: readonly string[];
+		scopeAccountIds: readonly string[];
+		from: IsoDate;
+		to: IsoDate;
+	},
+): Promise<{ contributions: bigint; withdrawals: bigint }> {
+	if (range.accountIds.length === 0) {
+		return { contributions: 0n, withdrawals: 0n };
+	}
+
+	// A row is a transfer's inflow while its amount is above zero; one in two
+	// transfers is read through the side its sign allows, as Sure's `sql_joins`.
+	const counterpartId = sql<string | null>`case when ${entries.amount} > 0
+		then coalesce(${asInflow.outflowTransactionId}, ${asOutflow.inflowTransactionId})
+		else coalesce(${asOutflow.inflowTransactionId}, ${asInflow.outflowTransactionId}) end`;
+	const rows = await deps.db
+		.select({
+			amount: entries.amount,
+			label: transactions.investmentActivityLabel,
+			counterpartAccountId: counterpartEntry.accountId,
+		})
+		.from(entries)
+		.innerJoin(transactions, eq(transactions.entryId, entries.id))
+		.leftJoin(asOutflow, eq(asOutflow.outflowTransactionId, entries.id))
+		.leftJoin(asInflow, eq(asInflow.inflowTransactionId, entries.id))
+		.leftJoin(counterpartEntry, eq(counterpartEntry.id, counterpartId))
+		.leftJoin(transferFees, eq(transferFees.transactionId, entries.id))
+		.where(
+			and(
+				inArray(entries.accountId, [...range.accountIds]),
+				gte(entries.date, range.from),
+				lte(entries.date, range.to),
+				eq(transactions.excluded, false),
+				eq(transactions.pending, false),
+				notSplitParent,
+				isNull(transferFees.transactionId),
+				or(
+					inArray(transactions.investmentActivityLabel, [...FLOW_LABELS]),
+					isNotNull(asOutflow.id),
+					isNotNull(asInflow.id),
+				),
+			),
+		);
+	const scope = new Set(range.scopeAccountIds);
+
+	return rows.reduce(
+		(totals, row) => {
+			const internal =
+				(row.label !== null && NO_FLOW_LABELS.has(row.label)) ||
+				(row.counterpartAccountId !== null && scope.has(row.counterpartAccountId));
+
+			if (internal) {
+				return totals;
+			}
+
+			return row.amount > 0
+				? { ...totals, contributions: totals.contributions + BigInt(row.amount) }
+				: { ...totals, withdrawals: totals.withdrawals - BigInt(row.amount) };
+		},
+		{ contributions: 0n, withdrawals: 0n },
 	);
 }
 

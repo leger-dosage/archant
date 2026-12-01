@@ -92,7 +92,7 @@ export async function getReportInvestments(deps: ServiceDeps, range: DateRange) 
 			if (next === undefined || sale.snapshotDate === null || next.date > sale.snapshotDate) {
 				break;
 			}
-			const extra = purchaseAverage([next]);
+			const extra = purchaseAverage([next], sellers.currency);
 			prefix.average.quantity += extra.quantity;
 			prefix.average.value += extra.value;
 			prefix.index += 1;

@@ -571,7 +571,7 @@ describe("report investments", () => {
 		});
 		expect(report.investmentFlows.available).toBe(false);
 	});
-	it("calculates period market return, gross realized gains and distinct labeled funding", async () => {
+	it("calculates period market return, realized gains net of the sale fee and labeled funding", async () => {
 		const { id, trade } = await investmentFixture();
 		await trade("buy", "2026-10-01", "10", "10", 100);
 		await trade("sell", "2026-11-02", "4", "15", 50);
@@ -587,9 +587,10 @@ describe("report investments", () => {
 			available: true,
 			value: 109850,
 			periodReturn: { gain: 4950, percent: "4.954955", trend: "up" },
-			activity: { contributions: 0, withdrawals: 5950 },
+			activity: { contributions: 5000, withdrawals: 0 },
+			// 4 × (15 − 10,10) less the sale's 0,50 € fee, as Sure's `251b7bc2d`.
 			gainsByTaxTreatment: [
-				{ treatment: "taxable", unrealizedGain: 2940, realizedGain: 1960, totalGain: 4900 },
+				{ treatment: "taxable", unrealizedGain: 2940, realizedGain: 1910, totalGain: 4850 },
 			],
 		});
 		expect(report.investmentFlows).toMatchObject({
@@ -675,14 +676,15 @@ async function investmentFixture() {
 }
 
 describe("Sure historical sale basis, policy A", () => {
-	it("uses the purchase average on a full sale, ignoring its purchase and sale fees", async () => {
+	it("uses the purchase average on a full sale, its fee in, and takes the sale's fee off", async () => {
 		const { trade, realized } = await investmentFixture();
 		await trade("buy", "2026-10-01", "10", "10", 1000);
 		await trade("sell", "2026-11-02", "10", "20", 200);
+		// Sure `251b7bc2d`: 200 - 2 of proceeds against 100 + 10 of cost.
 		expect(await realized()).toMatchObject({
-			realizedGain: 10000,
+			realizedGain: 8800,
 			holdings: [],
-			sales: [{ gain: 10000 }],
+			sales: [{ gain: 8800 }],
 		});
 	});
 	it("takes the end-of-day positive snapshot after a later same-day purchase", async () => {

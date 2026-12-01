@@ -4,7 +4,7 @@ import type { StoredRange } from "../domain/prices.ts";
 import type { ErrorCode } from "../lib/errors.ts";
 import type { TypedPriceInput } from "../schemas/prices.ts";
 import type { ServiceDeps } from "./deps.ts";
-import type { PriceDeps } from "./securities.ts";
+import type { HeldSecurity, PriceDeps } from "./securities.ts";
 
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, max, min, ne, sql } from "drizzle-orm";
 
@@ -211,11 +211,13 @@ async function priceSecurity(
 	deps: PriceDeps,
 	provider: PriceProvider,
 	security: Pick<Security, "id" | "ticker" | "mic" | "currency" | "firstPriceOn">,
-	from: IsoDate,
+	held: Pick<HeldSecurity, "from" | "until">,
 	day: IsoDate,
 ): Promise<number> {
+	const until = held.until === null || held.until > day ? day : held.until;
 	const window = priceWindow({
-		from,
+		from: held.from,
+		until,
 		firstPriceOn: security.firstPriceOn,
 		stored: await storedRange(deps, security.id),
 		today: day,
@@ -229,7 +231,7 @@ async function priceSecurity(
 		ticker: security.ticker,
 		mic: security.mic,
 		from: window.requestFrom,
-		to: day,
+		to: until,
 	});
 
 	// A listing priced in another currency is another listing.
@@ -255,6 +257,7 @@ async function priceSecurity(
 		);
 	const { rows, firstPriceOn } = fillPrices({
 		start: window.start,
+		until,
 		today: day,
 		closes: prices,
 		storedBefore: before?.price ?? null,
@@ -360,7 +363,7 @@ async function run(
 
 	try {
 		const held = await heldSecurities(deps);
-		const fromOf = new Map(held.map(({ securityId, from }) => [securityId, from]));
+		const windowOf = new Map(held.map((security) => [security.securityId, security]));
 		const rows = await deps.db
 			.select({
 				id: securities.id,
@@ -372,7 +375,7 @@ async function run(
 			.from(securities)
 			.where(
 				and(
-					inArray(securities.id, [...fromOf.keys()]),
+					inArray(securities.id, [...windowOf.keys()]),
 					eq(securities.provider, provider.id),
 					isNotNull(securities.ticker),
 					withOffline ? undefined : eq(securities.offline, false),
@@ -396,7 +399,7 @@ async function run(
 			}
 
 			try {
-				written += await priceSecurity(deps, provider, security, fromOf.get(security.id)!, day);
+				written += await priceSecurity(deps, provider, security, windowOf.get(security.id)!, day);
 				fetched += 1;
 			} catch (error) {
 				const failure = codeOf(error);
