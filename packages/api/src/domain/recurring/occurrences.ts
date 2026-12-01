@@ -16,10 +16,10 @@ const NOTIFY_DAYS = 3;
 const GRACE_DAYS = 3;
 
 /** Sure's `amount_tolerance_pct` of 7.5, per mille: a single payment this close to the expected amount is the bill. */
-export const AMOUNT_TOLERANCE = 75;
+const AMOUNT_TOLERANCE = 75;
 
 /** Sure's `MAX_LEARNED_TOLERANCE_PCT` of 25, per mille: a manual attach never teaches a wider band. */
-export const MAX_LEARNED_TOLERANCE = 250;
+const MAX_LEARNED_TOLERANCE = 250;
 
 /** Sure's `CLOSE_EPSILON`: payments within one minor unit of the expected amount pay it. */
 const CLOSE_EPSILON = 1;
@@ -110,19 +110,38 @@ export function occurrenceState(
 }
 
 /**
- * Sure's `Allocator#close_worthy?`: a single confirmed payment within 7.5 %
- * of the expected amount is the bill; otherwise the confirmed payments must
- * sum to it, within one minor unit. `confirmed` are the amounts of the
- * occurrence's confirmed payments.
+ * Sure's `effective_amount_tolerance_pct`, per mille: 7.5 %, widened by what
+ * a manual attach taught, never past 25 %. Matching, the default amount of a
+ * payment and closing on a single payment all read this one band, so they
+ * never disagree on whether a payment is the bill.
  */
-export function isCloseWorthy(expected: MinorUnits, confirmed: readonly MinorUnits[]): boolean {
+export function effectiveTolerance(learned: number | null): number {
+	return Math.min(Math.max(AMOUNT_TOLERANCE, learned ?? 0), MAX_LEARNED_TOLERANCE);
+}
+
+/** Whether `paid` sits within `tolerance` per mille of a positive `expected`, either side. */
+export function withinBand(paid: MinorUnits, expected: MinorUnits, tolerance: number): boolean {
+	return expected > 0 && Math.abs(paid - expected) * 1000 <= tolerance * expected;
+}
+
+/**
+ * Sure's `Allocator#close_worthy?`: a single confirmed payment within the
+ * series' `effectiveTolerance` of the expected amount is the bill; otherwise
+ * the confirmed payments must sum to it, within one minor unit. `confirmed`
+ * are the amounts of the occurrence's confirmed payments.
+ */
+export function isCloseWorthy(
+	expected: MinorUnits,
+	confirmed: readonly MinorUnits[],
+	tolerance: number,
+): boolean {
 	if (expected <= 0 || confirmed.length === 0) {
 		return false;
 	}
 
 	const [only] = confirmed;
 
-	if (confirmed.length === 1 && Math.abs(only! - expected) * 1000 <= AMOUNT_TOLERANCE * expected) {
+	if (confirmed.length === 1 && withinBand(only!, expected, tolerance)) {
 		return true;
 	}
 
@@ -136,7 +155,8 @@ export function remainingOf(expected: MinorUnits, confirmed: readonly MinorUnits
 
 /**
  * Sure's `learn_from_manual_attach!` tolerance: the deviation of a payment
- * attached by hand, per mille and rounded half up, when it is the
+ * attached by hand, per mille and rounded up, so the payment that taught it
+ * stays inside its own band, when it is the
  * occurrence's only confirmed payment and closes it, strays past 7.5 % and
  * past what was learned, and stays within 25 %; `null` teaches nothing.
  */
@@ -155,7 +175,7 @@ export function learnedTolerance(
 	return scaled > AMOUNT_TOLERANCE * expected &&
 		scaled > (current ?? 0) * expected &&
 		scaled <= MAX_LEARNED_TOLERANCE * expected
-		? roundHalfUp(scaled, expected)
+		? Math.ceil(scaled / expected)
 		: null;
 }
 

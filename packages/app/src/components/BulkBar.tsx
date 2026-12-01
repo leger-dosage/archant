@@ -53,9 +53,15 @@ export function BulkBar({ selection, target, total, filters }: BulkBarProps) {
 	// silently skip them. The hook shows the failure toast.
 	const deleteAll = async () => {
 		try {
-			const { deleted } = await remove.mutateAsync(body);
+			const { deleted, skipped } = await remove.mutateAsync(body);
 			selection.clear();
-			toast.success(t("operations.bulk.deleted", { count: deleted }));
+			if (deleted > 0) {
+				toast.success(t("operations.bulk.deleted", { count: deleted }));
+			}
+			// Sure's bulk deletion says how many splits a transfer kept.
+			if (skipped > 0) {
+				toast.warning(t("operations.bulk.partTransferred", { count: skipped }));
+			}
 		} catch {
 			// Shown by the hook; the selection stays for another try.
 		}

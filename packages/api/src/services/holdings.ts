@@ -52,7 +52,10 @@ export type PositionData = {
 	gain: MinorUnits | null;
 	/** Percent of the book value. */
 	gainPercent: string | null;
-	/** Percent of `total`; `null` when the total is not above zero. */
+	/**
+	 * Percent of the largest of `total`, the positions' total and its own
+	 * value; `null` when none is above zero.
+	 */
 	weight: string | null;
 };
 
@@ -81,16 +84,18 @@ export async function listPositions(deps: ServiceDeps, accountId: string): Promi
 	await requireAccount(deps, accountId, "read");
 	const account = await getAccount(deps, accountId);
 	const held = await currentHoldings(deps.db, accountId, today(deps.timeZone));
-	const total = toMinorUnits(
-		held.holdings.reduce((sum, holding) => sum + holding.amount, Number(held.cash)),
-	);
+	const holdingsTotal = held.holdings.reduce((sum, holding) => sum + holding.amount, 0);
+	const total = toMinorUnits(holdingsTotal + Number(held.cash));
 
 	return {
 		accountId,
 		currency: account.currency,
 		date: held.date,
 		positions: held.holdings.map((holding) => {
-			const figures = positionFigures(holding, total, account.currency);
+			// Sure's `Holding#weight` since `9b5b97679`: never over less than the
+			// holdings, so cash below zero cannot push a weight past 100 %.
+			const denominator = toMinorUnits(Math.max(total, holdingsTotal, holding.amount));
+			const figures = positionFigures(holding, denominator, account.currency);
 
 			return {
 				security: holding.security,
@@ -124,8 +129,10 @@ export type HoldingsFilter = {
 /** A security's last held row on an account, with the account and its balance today. */
 type AccountHolding = Omit<LastHeldHolding, "accountId"> & {
 	account: { id: string; name: string; currency: string };
-	/** The account's balance today, Sure's `account.balance`, which `weight` divides by. */
+	/** The account's balance today, Sure's `account.balance`. */
 	balance: MinorUnits;
+	/** The value of what the account holds today, Sure's `Account#current_holdings_total`. */
+	holdingsTotal: MinorUnits;
 };
 
 export type HoldingsAcrossAccounts = {
@@ -178,19 +185,27 @@ export async function listHoldings(
 		filter.tickers === undefined
 			? undefined
 			: new Set(filter.tickers.map((ticker) => ticker.trim().toUpperCase()));
-	// Each account with its balance today, Sure's `account.balance`.
+	// Each account with its balance and its holdings' value today, which
+	// Sure's `Holding#weight` divides by the larger of.
 	const byId = new Map(
 		await Promise.all(
-			rows.map(
-				async (account) =>
-					[
-						account.id,
-						{
-							account,
-							balance: (await balanceOn(deps, account.id, day))?.amount ?? toMinorUnits(0),
-						},
-					] as const,
-			),
+			rows.map(async (account) => {
+				const [balance, current] = await Promise.all([
+					balanceOn(deps, account.id, day),
+					currentHoldings(deps.db, account.id, day),
+				]);
+
+				return [
+					account.id,
+					{
+						account,
+						balance: balance?.amount ?? toMinorUnits(0),
+						holdingsTotal: toMinorUnits(
+							current.holdings.reduce((sum, holding) => sum + holding.amount, 0),
+						),
+					},
+				] as const;
+			}),
 		),
 	);
 	const held = (

@@ -80,6 +80,11 @@ export const transactions = sqliteTable(
 		// Kept out of future reports (AD-9), never out of the account's balance:
 		// the money did move.
 		excluded: integer("excluded", { mode: "boolean" }).notNull().default(false),
+		// Excluded by a sync's stale-pending cleanup, Sure's
+		// `auto_excluded_stale_pending`: some banks keep the reference when they
+		// book the line, and that booking counts it again. Any other write of
+		// `excluded` clears it, so a user's or a rule's choice is never undone.
+		staleExcluded: integer("stale_excluded", { mode: "boolean" }).notNull().default(false),
 		// Sure's `one_time` kind: a rare purchase or windfall kept out of cash
 		// flow and its medians (AD-9), still in the balance and the list's
 		// totals. Only the owner sets it; a transfer written or undone clears

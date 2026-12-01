@@ -131,6 +131,12 @@ export const ERROR_STATUSES = {
 	 */
 	NOT_SPLITTABLE: 409,
 	/**
+	 * An unsplit, an edit of the lines or a deletion of a split one of whose
+	 * lines is a side of a confirmed transfer, as Sure's
+	 * `SplitPartTransferredError`: the transfer goes first. Nothing is written.
+	 */
+	SPLIT_PART_TRANSFERRED: 409,
+	/**
 	 * A change to the date, the amount or the exclusion of a split's parent or
 	 * child, a child deleted alone, or a merge into either: the split is edited
 	 * as a whole (AD-20). Also an edit that moves a converted trade's date or
@@ -210,6 +216,12 @@ export const ERROR_STATUSES = {
 	 * Sure's `over_allocated`. Nothing is written.
 	 */
 	PAYMENT_EXCEEDS_TRANSACTION: 409,
+	/**
+	 * A transaction attached to an occurrence while the other side of its
+	 * split, its parent or one of its lines, already pays a bill: both are the
+	 * same money, as Sure's `split_counterpart_allocated`. Nothing is written.
+	 */
+	SPLIT_COUNTERPART_ALLOCATED: 409,
 	/** A sync of this bank connection is running; its lease frees itself after ten minutes. */
 	SYNC_IN_PROGRESS: 409,
 	/** This bank connection's consent has ended: nothing is read until it is renewed. */

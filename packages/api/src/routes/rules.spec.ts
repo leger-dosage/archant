@@ -1172,6 +1172,13 @@ describe("rules", () => {
 		});
 		await typed(livret.id, { ...expense, label: "VIR RECU", amount: "613,17" });
 		await expect(pairedAccounts(outflow)).resolves.toHaveLength(1);
+		// Only a confirmed transfer is « Virement » to a rule, as Sure's kind since `d55eac220`.
+		const row = await request("PATCH", `/api/transactions/${outflow}`, {});
+		const confirmed = await request(
+			"POST",
+			`/api/transfers/${linkedBody.parse(row.body).data.transfer.id}/confirm`,
+		);
+		expect(confirmed.status).toBe(200);
 		const rule = await createRule({
 			conditions: [
 				ruleLeaf("transaction_name", "like", "cassiopee"),

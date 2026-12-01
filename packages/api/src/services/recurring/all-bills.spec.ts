@@ -43,12 +43,16 @@ async function priceChange(
 	});
 }
 
-/** Ends a series and drops its occurrences, as a dismissed suggestion has none. */
-async function endWithoutOccurrences(seriesId: string) {
-	await temp.db
+/** Ends a series as removing a detected one does, keeping its occurrences. */
+const end = (seriesId: string) =>
+	temp.db
 		.update(recurringTransactions)
 		.set({ status: "ended" })
 		.where(eq(recurringTransactions.id, seriesId));
+
+/** Ends a series and drops its occurrences, as a dismissed suggestion has none. */
+async function endWithoutOccurrences(seriesId: string) {
+	await end(seriesId);
 	await temp.db
 		.delete(recurringOccurrences)
 		.where(eq(recurringOccurrences.recurringTransactionId, seriesId));
@@ -74,7 +78,7 @@ describe("allBills", () => {
 		vi.setSystemTime(new Date("2026-10-06T10:00:00Z"));
 	});
 
-	it("lists every series but the suggestions, active, then ended, then paused, each by next date", async () => {
+	it("lists the current series, active then paused, each by next date, ended ones under their filter", async () => {
 		const accountId = await account();
 		await addRows(accountId, ["2026-07-10", "2026-08-10", "2026-09-10"], "LOYER", -80_000);
 		await runRecurring(deps(), { backfill: true });
@@ -95,14 +99,16 @@ describe("allBills", () => {
 		);
 		await endWithoutOccurrences(old.id);
 
-		const { bills, subscriptions } = await allBills(deps(), query());
+		const { bills, subscriptions, endedHidden } = await allBills(deps(), query());
 
 		// The rent detection found is a suggestion, so not listed.
 		await expect(stored()).resolves.toEqual(
 			expect.arrayContaining([expect.objectContaining({ label: "LOYER", status: "suggested" })]),
 		);
-		// Sure orders its status strings: `active`, `ended`, `inactive`.
-		expect(names(bills)).toEqual(["Internet", "Eau", "Ancien", "Gaz"]);
+		// Sure's #4581: an ended series is no current bill. Sure orders its
+		// status strings: `active`, then `inactive`.
+		expect(names(bills)).toEqual(["Internet", "Eau", "Gaz"]);
+		expect(endedHidden).toBe(false);
 		expect(subscriptions).toBeNull();
 		expect(bills[1]).toMatchObject({
 			amount: -9000,
@@ -115,7 +121,32 @@ describe("allBills", () => {
 				remaining: 9000,
 			},
 		});
-		expect(bills[2]).toMatchObject({ status: "ended", currentOccurrence: null });
+		await expect(allBills(deps(), query({ status: "ended" }))).resolves.toMatchObject({
+			bills: [{ name: "Ancien", status: "ended", currentOccurrence: null }],
+		});
+	});
+
+	it("says the default list hides ended series only when nothing else lists and nothing filters it", async () => {
+		const accountId = await account();
+		const old = await declareBill(deps(), bill(accountId, { name: "Ancien" }));
+		await endWithoutOccurrences(old.id);
+
+		await expect(allBills(deps(), query())).resolves.toMatchObject({
+			bills: [],
+			endedHidden: true,
+		});
+
+		const narrowed = await Promise.all(
+			[{ q: "Ancien" }, { type: "bill" as const }, { status: "paid" as const }].map((filter) =>
+				allBills(deps(), query(filter)),
+			),
+		);
+
+		expect(narrowed.map(({ bills, endedHidden }) => ({ bills, endedHidden }))).toEqual([
+			{ bills: [], endedHidden: false },
+			{ bills: [], endedHidden: false },
+			{ bills: [], endedHidden: false },
+		]);
 	});
 
 	it("files each bill under its current occurrence's payment state, or paused or ended", async () => {
@@ -148,13 +179,22 @@ describe("allBills", () => {
 			bill(accountId, { name: "Ancien", firstDueOn: "2026-10-01" }),
 		);
 		await endWithoutOccurrences(ended.id);
+		// Dismissed once paid: its paid occurrence stays, but it is no current bill.
+		const dismissed = await declareBill(
+			deps(),
+			bill(accountId, { name: "Abandon", firstDueOn: "2026-10-03" }),
+		);
+		await markPaid(deps(), (await firstOf(dismissed.id)).id, "2026-10-03");
+		await end(dismissed.id);
 
 		await expect(filtered("overdue")).resolves.toEqual(["Électricité"]);
 		await expect(filtered("due")).resolves.toEqual(["Internet"]);
 		await expect(filtered("partial")).resolves.toEqual(["Eau"]);
 		await expect(filtered("paid")).resolves.toEqual(["Assurance"]);
 		await expect(filtered("paused")).resolves.toEqual(["Assurance"]);
-		await expect(filtered("ended")).resolves.toEqual(["Ancien"]);
+		await expect(
+			filtered("ended").then((rows) => rows.toSorted((a, b) => (a ?? "").localeCompare(b ?? ""))),
+		).resolves.toEqual(["Abandon", "Ancien"]);
 	});
 
 	it("files a paused bill under neither overdue nor due, reading it paused, and overdue again once resumed", async () => {
@@ -311,11 +351,15 @@ describe("allBills", () => {
 		const paused = await subscribe(accountId, "Disney", "8,99");
 		await setRecurringStatus(deps(), paused.id, "inactive");
 		const hosting = await subscribe(dollars, "Hébergement", "5,00");
-		// Any series' change counts, a year back at most.
+		// Sure's #4581: only a subscription that has not ended, a year back at most.
 		const water = await declareBill(deps(), bill(accountId, { name: "Eau" }));
+		const dropped = await subscribe(accountId, "Canal", "20,00");
+		await end(dropped.id);
 		await priceChange(netflix.id, "2026-09-15", 1349, 1599);
-		await priceChange(water.id, "2026-03-10", 3000, 2500);
-		await priceChange(water.id, "2025-09-10", 2000, 3000);
+		await priceChange(paused.id, "2026-03-10", 899, 799);
+		await priceChange(netflix.id, "2025-09-10", 1199, 1349);
+		await priceChange(water.id, "2026-08-10", 3000, 2500);
+		await priceChange(dropped.id, "2026-09-01", 1800, 2000);
 
 		const { bills, subscriptions } = await allBills(deps(), query({ type: "subscription" }));
 
@@ -337,7 +381,7 @@ describe("allBills", () => {
 					currency: "EUR",
 					percent: 185,
 				},
-				expect.objectContaining({ name: "Eau", percent: -167 }),
+				expect.objectContaining({ name: "Disney", percent: -111 }),
 			],
 		});
 

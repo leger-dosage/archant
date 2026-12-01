@@ -143,7 +143,7 @@ it("does not claim a pending bank entry and claims its booked identity once", as
 			deps(),
 			account.id,
 			{ transactions: [{ ...bankLine, pending }], balance: null, rejected: [] },
-			{ connectionId: bank.connectionId },
+			{ connectionId: bank.connectionId, pendingTotal: toMinorUnits(0) },
 			{ origin: "sync" },
 		);
 
@@ -356,7 +356,7 @@ it("keeps a bank claim with its bank key through a merge and later sync", async 
 				balance: null,
 				rejected: [],
 			},
-			{ connectionId: bank.connectionId },
+			{ connectionId: bank.connectionId, pendingTotal: toMinorUnits(0) },
 			{ origin: "sync" },
 		);
 

@@ -136,18 +136,30 @@ describe("rowSubject", () => {
 
 	it("draws a transfer side that shows no category as the transfer arrows", () => {
 		expect(
-			rowSubject({ amount: outflow, transfer: { kind: "internal_move" } }, food, "Banque"),
+			rowSubject(
+				{ amount: outflow, transfer: { kind: "internal_move", status: "confirmed" } },
+				food,
+				"Banque",
+			),
 		).toEqual({ kind: "transfer" });
 		// The inflow of a loan payment is not spent: no category.
 		expect(
-			rowSubject({ amount: toMinorUnits(5000), transfer: { kind: "loan_payment" } }, null, null),
+			rowSubject(
+				{ amount: toMinorUnits(5000), transfer: { kind: "loan_payment", status: "confirmed" } },
+				null,
+				null,
+			),
 		).toEqual({ kind: "transfer" });
 	});
 
 	it("draws a spent loan payment with its category, as its pill", () => {
-		expect(rowSubject({ amount: outflow, transfer: { kind: "loan_payment" } }, food, null)).toEqual(
-			{ kind: "category", ...food },
-		);
+		expect(
+			rowSubject(
+				{ amount: outflow, transfer: { kind: "loan_payment", status: "confirmed" } },
+				food,
+				null,
+			),
+		).toEqual({ kind: "category", ...food });
 	});
 
 	it("draws a category before a merchant", () => {

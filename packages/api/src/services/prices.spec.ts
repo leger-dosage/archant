@@ -6,15 +6,18 @@ import { HttpResponse } from "msw";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toMicros } from "@archant/data/micros";
+import { toMinorUnits } from "@archant/data/money";
 import { securities, securityPrices } from "@archant/data/schema/securities";
 import { settings } from "@archant/data/schema/settings";
 
 import { createLogger } from "../lib/logger.ts";
+import { quantity, tradePrice } from "../testing/decimals.ts";
 import { deleteSecurities, holdSecurity, insertSecurity } from "../testing/prices.ts";
 import { createTempDatabase } from "../testing/temp-database.ts";
 import { TEST_YAHOO_URL, chartBody, mockYahoo, yahooFixtures } from "../testing/yahoo.ts";
 import { balanceOn } from "./ledger/balances.ts";
 import * as ledgerHoldings from "./ledger/holdings.ts";
+import { recordTrade } from "./ledger/trades.ts";
 import {
 	priceStatus,
 	setPricesEnabled,
@@ -284,13 +287,39 @@ describe("heldSecurities", () => {
 		await newSecurity({ ticker: "OR.PA" }, { held: false });
 
 		await expect(heldSecurities(deps())).resolves.toEqual([
-			{ securityId: early, from: "2026-09-14" },
-			{ securityId: late, from: "2026-09-16" },
+			{ securityId: early, from: "2026-09-14", until: null },
+			{ securityId: late, from: "2026-09-16", until: null },
 		]);
 	});
 });
 
 describe("updatePrices", () => {
+	it("stops a sold security's request and rows at its last trade, as Sure's `947ea9721`", async () => {
+		const requests = mockYahoo();
+		const id = await newSecurity({}, { held: false });
+		const accountId = await holdSecurity(temp.db, id, "2026-09-14");
+		await recordTrade(
+			{ db: temp.db, timeZone: "Europe/Paris" },
+			accountId,
+			{
+				side: "sell",
+				security: { source: "known", id },
+				date: "2026-09-16",
+				quantity: quantity("1"),
+				price: tradePrice("1"),
+				fee: toMinorUnits(0),
+			},
+			{ origin: "user" },
+		);
+		await enable();
+
+		await updatePrices(deps());
+
+		expect(requests).toHaveLength(1);
+		expect(requests[0]?.params["period2"]).toBe(epoch("2026-09-16", "23:59:59"));
+		expect((await pricesOf(id)).at(-1)?.date).toBe("2026-09-16");
+	});
+
 	it("fetches a new security from the day it is held, a row a day, the last seven provisional", async () => {
 		const requests = mockYahoo();
 		const id = await newSecurity();

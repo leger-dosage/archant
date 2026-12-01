@@ -82,7 +82,15 @@ export type IngestSource =
 			assistantKey?: string | undefined;
 	  }
 	| { importId: string }
-	| { connectionId: string };
+	| {
+			connectionId: string;
+			/**
+			 * Sure's `pending_total`: the size of every pending line in the
+			 * balance's currency when the balance counts pending lines, zero when
+			 * it counts none, `null` when the lines are not all known.
+			 */
+			pendingTotal: MinorUnits | null;
+	  };
 
 /**
  * What an assistant's `create_transaction` sets on the line it records, as
@@ -622,13 +630,14 @@ async function groupLines(
 		}
 	}
 
+	// An excluded entry is never claimed by amount, as Sure's `where(excluded: false)`:
+	// a stale one the cleanup excluded waits for its own reference (AD-17).
 	const survivors = pendingEntries
-		.filter(({ id }) => !claimed.has(id))
+		.filter(({ id, excluded }) => !claimed.has(id) && !excluded)
 		.map((row): PendingCandidate => ({
 			id: row.id,
 			date: row.date,
 			amount: toMinorUnits(row.amount),
-			createdAt: row.createdAt,
 		}));
 	const unpaired: typeof remaining = [];
 
@@ -977,6 +986,7 @@ export async function ingest(
 						}
 					: null;
 			const connectionId = "connectionId" in source ? source.connectionId : null;
+			const pendingTotal = "pendingTotal" in source ? source.pendingTotal : null;
 			const keyTarget: KeyTarget | null =
 				target !== null
 					? { source: target.source, importId: target.id, connectionId: null }
@@ -1354,6 +1364,7 @@ export async function ingest(
 							anchorPlan,
 							{ id: account.openingId, date: openingMovedTo ?? account.openingDate },
 							now,
+							pendingTotal,
 						)
 					: null;
 

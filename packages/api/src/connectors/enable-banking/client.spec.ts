@@ -1,3 +1,4 @@
+import type { BalanceContext } from "../../domain/balances/balance-context.ts";
 import type * as jwt from "./jwt.ts";
 
 import { jwtVerify } from "jose";
@@ -5,7 +6,10 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import { toMinorUnits } from "@archant/data/money";
+
 import { server } from "../../../vitest.setup.ts";
+import { STANDARD_BALANCE } from "../../domain/balances/balance-context.ts";
 import { addDays } from "../../domain/dates.ts";
 import {
 	TEST_APPLICATION_ID,
@@ -24,7 +28,7 @@ import {
 	mockProvider,
 	transactionsPage,
 } from "../../testing/enable-banking.ts";
-import { BankProviderError } from "../bank-connector.ts";
+import { BankProviderError, NO_PSU } from "../bank-connector.ts";
 import { createBankConnector } from "../registry.ts";
 import {
 	MAX_PAGES,
@@ -702,44 +706,62 @@ const balance = (
 	...extra,
 });
 
-/** The balance chosen among `items`, for an account in `currency`. */
-async function chosen(items: Record<string, unknown>[], currency: "EUR" | "USD" | null = "EUR") {
+/** Sure's #3188: a second closing booked balance that counts the arranged overdraft. */
+const twice = (extra: Record<string, unknown>[] = [{}, {}]) => [
+	balance("CLBD", "1500.00", extra[0]),
+	balance("CLBD", "500.00", extra[1]),
+];
+
+/** The balance chosen among `items`, for an account in `currency` read in `context`. */
+async function chosen(
+	items: Record<string, unknown>[],
+	currency: "EUR" | "USD" | null = "EUR",
+	context: Partial<BalanceContext> = {},
+) {
 	balances(...items);
 
-	return connector.fetchBalance(FIXTURE_CARD_UID, currency);
+	return connector.fetchBalance(FIXTURE_CARD_UID, currency, NO_PSU, {
+		...STANDARD_BALANCE,
+		...context,
+	});
 }
 
 describe("psuHeaders", () => {
 	it.each([
 		[
-			"an IP-only bank with an address",
+			"an IP-only bank with a public address",
 			["psu-ip-address"],
-			"203.0.113.7",
-			{ "Psu-Ip-Address": "203.0.113.7" },
+			"8.8.8.8",
+			{ "Psu-Ip-Address": "8.8.8.8" },
 		],
 		[
 			"header names in any case",
 			["Psu-Ip-Address", "PSU-IP-ADDRESS"],
-			"2001:db8::1",
-			{ "Psu-Ip-Address": "2001:db8::1" },
+			"2001:4860:4860::8888",
+			{ "Psu-Ip-Address": "2001:4860:4860::8888" },
 		],
-		["a bank that requires none", [], "203.0.113.7", {}],
+		["a bank that requires none", [], "8.8.8.8", {}],
 		[
 			"a bank that requires another header too",
 			["psu-ip-address", "psu-user-agent"],
-			"203.0.113.7",
+			"8.8.8.8",
 			{},
 		],
-		["a bank that requires another header alone", ["psu-user-agent"], "203.0.113.7", {}],
+		["a bank that requires another header alone", ["psu-user-agent"], "8.8.8.8", {}],
 		["no address stored", ["psu-ip-address"], null, {}],
 		["an empty address", ["psu-ip-address"], "", {}],
+		["a private address", ["psu-ip-address"], "192.168.1.10", {}],
+		["a Tailscale address", ["psu-ip-address"], "100.101.102.103", {}],
+		["a Tailscale IPv6 address", ["psu-ip-address"], "fd7a:115c:a1e0::1", {}],
+		["a documentation address", ["psu-ip-address"], "203.0.113.7", {}],
+		["an unreadable address", ["psu-ip-address"], "unknown", {}],
 	] as const)("%s", (_name, requiredHeaders, ipAddress, expected) => {
 		expect(psuHeaders({ requiredHeaders, ipAddress })).toEqual(expected);
 	});
 });
 
 describe("PSU headers on data calls", () => {
-	const ipOnly = { requiredHeaders: ["psu-ip-address"], ipAddress: "203.0.113.7" };
+	const ipOnly = { requiredHeaders: ["psu-ip-address"], ipAddress: "81.2.69.142" };
 
 	it("sends the address on balances and every transactions page for an IP-only bank", async () => {
 		const requests = mockProvider();
@@ -748,9 +770,9 @@ describe("PSU headers on data calls", () => {
 		await connector.fetchStatement(FIXTURE_CHECKING_UID, SINCE, TODAY, [], true, ipOnly);
 
 		expect(requests.map(({ path, psuIpAddress }) => ({ path, psuIpAddress }))).toEqual([
-			{ path: `/accounts/${FIXTURE_CHECKING_UID}/balances`, psuIpAddress: "203.0.113.7" },
-			{ path: `/accounts/${FIXTURE_CHECKING_UID}/transactions`, psuIpAddress: "203.0.113.7" },
-			{ path: `/accounts/${FIXTURE_CHECKING_UID}/transactions`, psuIpAddress: "203.0.113.7" },
+			{ path: `/accounts/${FIXTURE_CHECKING_UID}/balances`, psuIpAddress: "81.2.69.142" },
+			{ path: `/accounts/${FIXTURE_CHECKING_UID}/transactions`, psuIpAddress: "81.2.69.142" },
+			{ path: `/accounts/${FIXTURE_CHECKING_UID}/transactions`, psuIpAddress: "81.2.69.142" },
 		]);
 	});
 
@@ -758,7 +780,7 @@ describe("PSU headers on data calls", () => {
 		const requests = mockProvider();
 		const more = {
 			requiredHeaders: ["psu-ip-address", "psu-user-agent"],
-			ipAddress: "203.0.113.7",
+			ipAddress: "81.2.69.142",
 		};
 
 		await connector.fetchBalance(FIXTURE_CHECKING_UID, "EUR", more);
@@ -802,6 +824,7 @@ describe("fetchBalance", () => {
 			amount: 123456,
 			currency: "EUR",
 			otherCurrencies: 0,
+			pendingCounted: null,
 		});
 		expect(requests).toEqual([
 			expect.objectContaining({
@@ -815,7 +838,7 @@ describe("fetchBalance", () => {
 		// The day it describes stays out: the ledger dates the balance today.
 		await expect(
 			chosen([balance("ITBD", "1.00"), balance("CLBD", "2.00", { reference_date: "2026-09-23" })]),
-		).resolves.toEqual({ amount: 200, currency: "EUR", otherCurrencies: 0 });
+		).resolves.toEqual({ amount: 200, currency: "EUR", otherCurrencies: 0, pendingCounted: null });
 		await expect(chosen([balance("CLBD", "2.00"), balance("ITBD", "1.00")])).resolves.toMatchObject(
 			{ amount: 200 },
 		);
@@ -847,13 +870,138 @@ describe("fetchBalance", () => {
 		).resolves.toMatchObject({ amount: 400 });
 	});
 
-	it("takes the last balance listed of a type, and an ISO code before its long name", async () => {
+	it("takes the first balance listed of a type, and an ISO code before its long name", async () => {
 		await expect(chosen([balance("CLBD", "1.00"), balance("clbd", "2.00")])).resolves.toMatchObject(
-			{ amount: 200 },
+			{ amount: 100 },
 		);
 		await expect(
 			chosen([balance("CLBD", "1.00"), balance("closingBooked", "2.00")]),
 		).resolves.toMatchObject({ amount: 100 });
+		await expect(
+			chosen([balance("CLBD", "x"), balance("CLBD", "2.00"), balance("CLBD", "3.00")]),
+		).resolves.toMatchObject({ amount: 200 });
+	});
+
+	describe("a type listed twice at different amounts", () => {
+		const depository = { depository: true, creditLimit: toMinorUnits(100000) };
+
+		it("takes the lower one when their gap is a checking account's overdraft", async () => {
+			await expect(chosen(twice(), "EUR", depository)).resolves.toMatchObject({ amount: 50000 });
+			await expect(
+				chosen([balance("CLBD", "1500.00"), balance("CLBD", "499.99")], "EUR", depository),
+			).resolves.toMatchObject({ amount: 49999 });
+			// No 0.01 in yen: the gap must be the limit exactly.
+			const yen = [
+				balance("CLBD", "15001", { last_committed_transaction: "ref-2" }, "JPY"),
+				balance("CLBD", "5000", { last_committed_transaction: "ref-1" }, "JPY"),
+			];
+			const bookings = [
+				{ reference: "ref-1", date: "2026-10-09" },
+				{ reference: "ref-2", date: "2026-10-10" },
+			];
+
+			await expect(
+				chosen(yen, null, { depository: true, creditLimit: toMinorUnits(10000), bookings }),
+			).resolves.toMatchObject({ amount: 15001 });
+			await expect(
+				chosen(yen, null, { depository: true, creditLimit: toMinorUnits(10001), bookings }),
+			).resolves.toMatchObject({ amount: 5000 });
+		});
+
+		it("takes the one naming the latest booking", async () => {
+			const named = twice([
+				{ last_committed_transaction: "ref-2" },
+				{ last_committed_transaction: "ref-1" },
+			]);
+			const bookings = [
+				{ reference: "ref-1", date: "2026-10-09" },
+				{ reference: "ref-2", date: "2026-10-10" },
+			];
+
+			await expect(chosen(named, "EUR", { bookings })).resolves.toMatchObject({ amount: 150000 });
+			await expect(
+				chosen(named, "EUR", { ...depository, creditLimit: null, bookings }),
+			).resolves.toMatchObject({ amount: 150000 });
+		});
+
+		it.each([
+			["unknown", [{ reference: "ref-2", date: "2026-10-10" }]],
+			[
+				"dated twice",
+				[
+					{ reference: "ref-1", date: "2026-10-09" },
+					{ reference: "ref-2", date: "2026-10-10" },
+					{ reference: "ref-2", date: "2026-10-08" },
+				],
+			],
+			[
+				"on the same day as the other",
+				[
+					{ reference: "ref-1", date: "2026-10-10" },
+					{ reference: "ref-2", date: "2026-10-10" },
+				],
+			],
+		])("abstains on a booking %s", async (_, bookings) => {
+			const named = twice([
+				{ last_committed_transaction: "ref-2" },
+				{ last_committed_transaction: "ref-1" },
+			]);
+
+			await expect(chosen(named, "EUR", { bookings })).resolves.toMatchObject({ amount: 150000 });
+			await expect(chosen(named, "EUR", { depository: true, bookings })).resolves.toMatchObject({
+				amount: 50000,
+			});
+		});
+
+		it("abstains when both name the same booking", async () => {
+			await expect(
+				chosen(
+					twice([{ last_committed_transaction: "ref-1" }, { last_committed_transaction: "ref-1" }]),
+					"EUR",
+					{ bookings: [{ reference: "ref-1", date: "2026-10-09" }] },
+				),
+			).resolves.toMatchObject({ amount: 150000 });
+		});
+
+		it("falls back to the lowest on a checking account, else the first listed", async () => {
+			await expect(chosen(twice(), "EUR", { depository: true })).resolves.toMatchObject({
+				amount: 50000,
+			});
+			await expect(
+				chosen(twice(), "EUR", { depository: true, creditLimit: toMinorUnits(20000) }),
+			).resolves.toMatchObject({ amount: 50000 });
+			await expect(
+				chosen(
+					[
+						balance("CLBD", "1500.00"),
+						balance("CLBD", "500.00", { credit_debit_indicator: "DBIT" }),
+					],
+					"EUR",
+					{ depository: true, creditLimit: toMinorUnits(0) },
+				),
+			).resolves.toMatchObject({ amount: -50000 });
+			await expect(chosen(twice())).resolves.toMatchObject({ amount: 150000 });
+			await expect(
+				chosen(twice(), "EUR", { creditLimit: toMinorUnits(100000) }),
+			).resolves.toMatchObject({
+				amount: 150000,
+			});
+		});
+
+		it("settles the fresher type's balances of its day the same way", async () => {
+			await expect(
+				chosen(
+					[
+						balance("CLBD", "1.00", { reference_date: "2026-10-09" }),
+						balance("ITBD", "9.00", { reference_date: "2026-10-10" }),
+						balance("ITBD", "1500.00", { reference_date: "2026-10-11" }),
+						balance("ITBD", "500.00", { reference_date: "2026-10-11" }),
+					],
+					"EUR",
+					{ depository: true },
+				),
+			).resolves.toMatchObject({ amount: 50000 });
+		});
 	});
 
 	it("reads an opening booked balance alone", async () => {
@@ -867,7 +1015,12 @@ describe("fetchBalance", () => {
 				balance("ITAV", "2.00", { reference_date: "2026-10-11" }),
 				balance("XPCD", "3.00", { reference_date: "2026-10-12" }),
 			]),
-		).resolves.toEqual({ amount: 300, currency: "EUR", otherCurrencies: 0 });
+		).resolves.toEqual({
+			amount: 300,
+			currency: "EUR",
+			otherCurrencies: 0,
+			pendingCounted: "expected",
+		});
 		await expect(
 			chosen([
 				balance("previouslyClosedBooked", "1.00", { reference_date: "2026-10-10" }),
@@ -920,6 +1073,179 @@ describe("fetchBalance", () => {
 		).resolves.toMatchObject({ amount: 100 });
 	});
 
+	it("replaces a stale closing booked balance with interim ones dated by their last change", async () => {
+		// Commerzbank DE: the closing balance of the last closed business day,
+		// next to available and expected balances that count today's lines.
+		await expect(
+			chosen([
+				balance("CLBD", "1.00", { reference_date: "2026-10-09" }),
+				balance("ITAV", "2.00", { last_change_date_time: "2026-10-11T18:32:22" }),
+				balance("XPCD", "3.00", { last_change_date_time: "2026-10-11T18:32:22" }),
+			]),
+		).resolves.toEqual({
+			amount: 300,
+			currency: "EUR",
+			otherCurrencies: 0,
+			pendingCounted: "expected",
+		});
+		await expect(
+			chosen([
+				balance("closing_booked", "1.00", { reference_date: "2026-10-09" }),
+				balance("interimAvailable", "2.00", { reference_date: "2026-10-10" }),
+			]),
+		).resolves.toMatchObject({ amount: 200, pendingCounted: "available" });
+	});
+
+	it("keeps a closing booked balance against a same-day, undated or older one, or without its own date", async () => {
+		await expect(
+			chosen([
+				balance("CLBD", "1.00", { reference_date: "2026-10-11" }),
+				balance("ITAV", "2.00", { last_change_date_time: "2026-10-11T18:32:22" }),
+				balance("XPCD", "3.00", { reference_date: "2026-10-10" }),
+				balance("ITBD", "4.00"),
+			]),
+		).resolves.toMatchObject({ amount: 100, pendingCounted: null });
+		await expect(
+			chosen([
+				balance("CLBD", "1.00", { last_change_date_time: "2026-10-09T08:00:00" }),
+				balance("ITAV", "2.00", { reference_date: "2026-10-11" }),
+			]),
+		).resolves.toMatchObject({ amount: 100 });
+	});
+
+	it("settles a same-day tie by type: interim booked, then expected, then available", async () => {
+		await expect(
+			chosen([
+				balance("CLBD", "1.00", { reference_date: "2026-10-09" }),
+				balance("ITAV", "2.00", { reference_date: "2026-10-11" }),
+				balance("XPCD", "3.00", { reference_date: "2026-10-11" }),
+				balance("ITBD", "4.00", { reference_date: "2026-10-11" }),
+			]),
+		).resolves.toMatchObject({ amount: 400, pendingCounted: null });
+		await expect(
+			chosen([
+				balance("OPBD", "1.00", { reference_date: "2026-10-09" }),
+				balance("CLAV", "2.00", { reference_date: "2026-10-11" }),
+				balance("XPCD", "3.00", { reference_date: "2026-10-11" }),
+				balance("ITAV", "4.00", { reference_date: "2026-10-11" }),
+			]),
+		).resolves.toMatchObject({ amount: 300 });
+		await expect(
+			chosen([
+				balance("CLBD", "1.00", { reference_date: "2026-10-09" }),
+				balance("XPCD", "2.00", { reference_date: "2026-10-11" }),
+				balance("XPCD", "3.00", { reference_date: "2026-10-11" }),
+			]),
+		).resolves.toMatchObject({ amount: 200 });
+	});
+
+	it("lets a newer opening or closed balance replace a closing one, never an opening one", async () => {
+		await expect(
+			chosen([
+				balance("CLBD", "1.00", { reference_date: "2026-10-09" }),
+				balance("OPBD", "2.00", { reference_date: "2026-10-10" }),
+			]),
+		).resolves.toMatchObject({ amount: 200 });
+		await expect(
+			chosen([
+				balance("CLBD", "1.00", { reference_date: "2026-10-09" }),
+				balance("previouslyClosedBooked", "2.00", { reference_date: "2026-10-10" }),
+				balance("ITAV", "3.00", { reference_date: "2026-10-10" }),
+			]),
+		).resolves.toMatchObject({ amount: 200 });
+		await expect(
+			chosen([
+				balance("OPBD", "1.00", { reference_date: "2026-10-09" }),
+				balance("PRCD", "2.00", { reference_date: "2026-10-10" }),
+			]),
+		).resolves.toMatchObject({ amount: 100 });
+	});
+
+	it("checks the freshness against the newest balance of the boundary's type", async () => {
+		await expect(
+			chosen([
+				balance("CLBD", "1.00", { reference_date: "2026-10-11" }),
+				balance("CLBD", "2.00", { reference_date: "2026-10-09" }),
+				balance("ITAV", "3.00", { reference_date: "2026-10-10" }),
+			]),
+		).resolves.toMatchObject({ amount: 100 });
+		await expect(
+			chosen([
+				balance("CLBD", "1.00"),
+				balance("CLBD", "2.00", { reference_date: "2026-10-09" }),
+				balance("ITAV", "3.00", { reference_date: "2026-10-10" }),
+			]),
+		).resolves.toMatchObject({ amount: 300 });
+	});
+
+	it("never replaces a card's booked balance with an available one when the card is read as debt", async () => {
+		const stale = balance("CLBD", "1.00", { reference_date: "2026-10-09" });
+
+		await expect(
+			chosen([stale, balance("ITAV", "2.00", { reference_date: "2026-10-11" })], "EUR", {
+				reading: "card_debt",
+			}),
+		).resolves.toMatchObject({ amount: 100 });
+		await expect(
+			chosen(
+				[
+					stale,
+					balance("closingAvailable", "2.00", { reference_date: "2026-10-11" }),
+					balance("XPCD", "3.00", { reference_date: "2026-10-10" }),
+				],
+				"EUR",
+				{ reading: "card_debt" },
+			),
+		).resolves.toMatchObject({ amount: 300 });
+		await expect(
+			chosen([balance("ITBD", "1.00"), balance("ITAV", "2.00")], "EUR", { reading: "card_debt" }),
+		).resolves.toMatchObject({ amount: 100 });
+	});
+
+	it("takes a card's available balance first when it is read as available credit", async () => {
+		// mBank PL: the limit as the interim booked balance, the credit left as the available one.
+		await expect(
+			chosen([balance("ITBD", "5000.00"), balance("ITAV", "1200.00")], "EUR", {
+				reading: "card_available_credit",
+			}),
+		).resolves.toMatchObject({ amount: 120000, pendingCounted: "available" });
+		await expect(
+			chosen([balance("interimAvailable", "1.00"), balance("closing_available", "2.00")], "EUR", {
+				reading: "card_available_credit",
+			}),
+		).resolves.toMatchObject({ amount: 200, pendingCounted: null });
+		await expect(
+			chosen([balance("XPCD", "1.00"), balance("OPBD", "2.00")], "EUR", {
+				reading: "card_available_credit",
+			}),
+		).resolves.toMatchObject({ amount: 200 });
+		await expect(
+			chosen(
+				[
+					balance("CLBD", "1.00", { reference_date: "2026-10-09" }),
+					balance("FWAV", "2.00", { reference_date: "2026-10-11" }),
+				],
+				"EUR",
+				{ reading: "card_available_credit" },
+			),
+		).resolves.toMatchObject({ amount: 100 });
+	});
+
+	it("says which pending lines the balance chosen already counts", async () => {
+		await expect(chosen([balance("ITAV", "1.00")])).resolves.toMatchObject({
+			pendingCounted: "available",
+		});
+		await expect(chosen([balance("expected", "1.00")])).resolves.toMatchObject({
+			pendingCounted: "expected",
+		});
+		await expect(chosen([balance("CLAV", "1.00")])).resolves.toMatchObject({
+			pendingCounted: null,
+		});
+		await expect(chosen([balance("INFO", "1.00")])).resolves.toMatchObject({
+			pendingCounted: null,
+		});
+	});
+
 	it("falls back to the first balance listed when no type ranks", async () => {
 		await expect(chosen([balance("INFO", "5.00"), balance("OTHR", "6.00")])).resolves.toMatchObject(
 			{ amount: 500 },
@@ -937,7 +1263,7 @@ describe("fetchBalance", () => {
 				balance("CLBD", "50.00"),
 				balance("ITBD", "0.00", {}, "GBP"),
 			]),
-		).resolves.toEqual({ amount: 5000, currency: "EUR", otherCurrencies: 1 });
+		).resolves.toEqual({ amount: 5000, currency: "EUR", otherCurrencies: 1, pendingCounted: null });
 	});
 
 	it("keeps the first currency listed when the account's is not among them", async () => {
@@ -1336,6 +1662,35 @@ describe("fetchStatement", () => {
 		]);
 	});
 
+	it("lists every pending line the balance may count, whatever its date, a settled one left out", async () => {
+		const pendingLine = (reference: string, extra: Record<string, unknown> = {}) =>
+			line({ entry_reference: reference, status: "PDNG", booking_date: null, ...extra });
+		const lines = [
+			line({ entry_reference: "booked" }),
+			pendingLine("old", { transaction_date: "2026-01-02" }),
+			pendingLine("refund", {
+				credit_debit_indicator: "CRDT",
+				transaction_amount: { amount: "5.00", currency: "EUR" },
+			}),
+			pendingLine("booked"),
+			pendingLine("dollars", { transaction_amount: { amount: "3.00", currency: "USD" } }),
+			pendingLine("unreadable", { transaction_amount: { amount: "x", currency: "EUR" } }),
+		];
+
+		pages({ transactions: lines, continuation_key: null });
+		const statement = await connector.fetchStatement(FIXTURE_CHECKING_UID, SINCE, TODAY, [], true);
+		pages({ transactions: lines, continuation_key: null });
+		const off = await connector.fetchStatement(FIXTURE_CHECKING_UID, SINCE, TODAY, [], false);
+
+		expect(statement.pending).toEqual([
+			{ amount: -1000, currency: "EUR" },
+			{ amount: 500, currency: "EUR" },
+			{ amount: -300, currency: "USD" },
+		]);
+		expect(off.pending).toEqual([]);
+		expect(off.pendingComplete).toBe(false);
+	});
+
 	it("reads every page from the window start, and never the balance", async () => {
 		const requests = mockProvider();
 
@@ -1394,7 +1749,7 @@ describe("fetchStatement", () => {
 			},
 		]);
 		expect(statement.rejected).toEqual([]);
-		expect(statement).toMatchObject({ from: SINCE, cutShort: null });
+		expect(statement).toMatchObject({ from: SINCE, cutShort: null, pendingComplete: true });
 		expect(statement).not.toHaveProperty("balance");
 		expect(requests.map(({ path, search }) => `${path}${search}`)).toEqual([
 			`/accounts/${FIXTURE_CHECKING_UID}/transactions?date_from=2026-06-26`,
@@ -1464,6 +1819,7 @@ describe("fetchStatement", () => {
 		const statement = await connector.fetchStatement(FIXTURE_CHECKING_UID, SINCE, TODAY, [], true);
 
 		expect(statement.transactions).toHaveLength(2);
+		expect(statement.pendingComplete).toBe(false);
 		expect(requests.filter(({ path }) => path.endsWith("/transactions"))).toHaveLength(2);
 	});
 
@@ -1479,6 +1835,7 @@ describe("fetchStatement", () => {
 		const statement = await connector.fetchStatement(FIXTURE_CHECKING_UID, SINCE, TODAY, [], true);
 
 		expect(statement.transactions).toHaveLength(MAX_PAGES);
+		expect(statement.pendingComplete).toBe(false);
 		expect(requests.filter(({ path }) => path.endsWith("/transactions"))).toHaveLength(MAX_PAGES);
 	});
 
@@ -1537,6 +1894,7 @@ describe("fetchStatement", () => {
 			]);
 			expect(statement.from).toBe(SINCE);
 			expect(statement.cutShort).toEqual({ status, providerCode: "WRONG_REQUEST_PARAMETERS" });
+			expect(statement.pendingComplete).toBe(false);
 			expect(requests).toHaveLength(2);
 		},
 	);

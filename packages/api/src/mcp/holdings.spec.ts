@@ -264,7 +264,7 @@ describe("get_holdings", () => {
 		]);
 	});
 
-	it("writes weight as Sure's Holding#weight: two decimals as text, 1 on a zero balance, 0 on a zero amount", async () => {
+	it("writes weight as Sure's Holding#weight: two decimals as text, over the larger of the balance and the holdings, 0 on a zero amount", async () => {
 		const third = await single("750,00");
 		await buy(third.account.id, fund("Un tiers"), "1", "250");
 		const whole = await single("150,00");
@@ -286,9 +286,9 @@ describe("get_holdings", () => {
 			),
 		);
 
-		// The last: -0.00001 rounds to zero, and `BigDecimal` keeps its sign.
 		// A free share is held at a zero amount: Sure's early `0`, a JSON number.
-		expect(weights).toEqual([["33.33"], ["100.0"], [1], ["-25.0"], ["12.5"], ["-0.0"], [0]]);
+		// Since Sure's `9b5b97679`, cash below zero never pushes a weight past 100 %.
+		expect(weights).toEqual([["33.33"], ["100.0"], ["100.0"], ["100.0"], ["12.5"], ["100.0"], [0]]);
 	});
 
 	it("gives the average cost with each buy's fee, formatted rounded half up to the cent", async () => {

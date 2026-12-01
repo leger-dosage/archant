@@ -460,6 +460,8 @@ export const LEFT_OUT = {
 		postedMatchId: POSTED_MATCH_LEFT_OUT,
 		postedMatchConfidence: POSTED_MATCH_LEFT_OUT,
 		postedMatchDismissed: POSTED_MATCH_LEFT_OUT,
+		staleExcluded:
+			"The mark of a pending line a sync excluded as stale, which Sure keeps in `extra`, a column its exporter never writes; the exclusion itself leaves.",
 		extra:
 			"What the bank sent beside a line, Sure's `extra`, which its exporter never writes; the next sync brings it back for the lines it reads.",
 	},
