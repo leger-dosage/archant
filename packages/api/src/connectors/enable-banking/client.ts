@@ -1,3 +1,9 @@
+import type {
+	BalanceContext,
+	BalanceReading,
+	Booking,
+} from "../../domain/balances/balance-context.ts";
+import type { PendingAmount, PendingCounted } from "../../domain/balances/posted-balance.ts";
 import type { IsoDate } from "../../domain/dates.ts";
 import type { NormalizedTransaction, RejectionCode } from "../../domain/statement.ts";
 import type {
@@ -14,12 +20,14 @@ import type { KeyObject } from "node:crypto";
 import type { z } from "zod";
 
 import type { Locale } from "@archant/data/locales";
-import type { CurrencyCode } from "@archant/data/money";
+import type { CurrencyCode, MinorUnits } from "@archant/data/money";
 import { parseAmount, toMinorUnits } from "@archant/data/money";
 import type { EnableBankingDetails, TransactionExtra } from "@archant/data/schema/transactions";
 
+import { STANDARD_BALANCE } from "../../domain/balances/balance-context.ts";
 import { addDays } from "../../domain/dates.ts";
 import { providerIsoDate } from "../../domain/provider-date.ts";
+import { isPublicAddress } from "../../lib/network-address.ts";
 import { NOTES_MAX_LENGTH } from "../../schemas/transactions.ts";
 import { BankProviderError, NO_PSU } from "../bank-connector.ts";
 import { signJwt } from "./jwt.ts";
@@ -132,12 +140,14 @@ function normalizedType(type: string): string {
 	return type.replaceAll(/[_-]/gu, "").toLowerCase();
 }
 
+const normalizedTypes = (types: readonly string[]) => types.map((type) => normalizedType(type));
+
 /**
  * AD-18, Sure's `BALANCE_TYPE_PRIORITY`: booked ledger balances before
  * available ones, which some banks inflate with an arranged overdraft. Each
  * type under its ISO code and Enable Banking's long name.
  */
-const BALANCE_PRIORITY = [
+const BALANCE_PRIORITY = normalizedTypes([
 	"CLBD",
 	"closingBooked",
 	"ITBD",
@@ -152,25 +162,73 @@ const BALANCE_PRIORITY = [
 	"closingAvailable",
 	"ITAV",
 	"interimAvailable",
-].map((type) => normalizedType(type));
+]);
+
+const AVAILABLE_TYPES = normalizedTypes(["CLAV", "closingAvailable", "ITAV", "interimAvailable"]);
 
 /**
- * Sure's `PERIOD_BOUNDARY_TYPES`: a period's opening or the previous one's
- * closing, up to a day old, so a strictly newer `FRESHNESS_TYPES` balance wins.
+ * Sure's `AVAILABLE_CREDIT_BALANCE_TYPE_PRIORITY`: a card read as available
+ * credit takes its available balance first, since some cards report the
+ * limit as their booked one (mBank PL: ITBD is the limit, ITAV the credit
+ * left). The expected balance keeps its place: it is a projected booked one.
+ */
+const AVAILABLE_CREDIT_PRIORITY = [...new Set([...AVAILABLE_TYPES, ...BALANCE_PRIORITY])];
+
+/**
+ * Sure's `PERIOD_BOUNDARY_TYPES`: a closing booked balance, a period's
+ * opening or the previous one's closing, which a balance dated strictly
+ * later replaces. Commerzbank DE keeps its closing booked balance at the last
+ * closed business day while its available ones already count the day's lines.
  */
 const PERIOD_BOUNDARY_TYPES = new Set(
-	["OPBD", "openingBooked", "PRCD", "previouslyClosedBooked"].map((type) => normalizedType(type)),
+	normalizedTypes([
+		"CLBD",
+		"closingBooked",
+		"OPBD",
+		"openingBooked",
+		"PRCD",
+		"previouslyClosedBooked",
+	]),
 );
 
 /**
- * Sure's `FRESHNESS_BALANCE_TYPES`: a forward-looking or informational
- * balance never beats a booked one on its date alone.
+ * Sure's `FRESHNESS_BALANCE_TYPES`, in the order that settles a same-day tie:
+ * a forward-looking or informational balance never beats a booked one on its
+ * date alone.
  */
-const FRESHNESS_TYPES = new Set(
-	["XPCD", "expected", "CLAV", "closingAvailable", "ITAV", "interimAvailable"].map((type) =>
-		normalizedType(type),
-	),
-);
+const FRESHNESS_TYPES = normalizedTypes([
+	"ITBD",
+	"interimBooked",
+	"XPCD",
+	"expected",
+	"CLAV",
+	"closingAvailable",
+	"ITAV",
+	"interimAvailable",
+]);
+
+const CLOSING_BOOKED_TYPES = new Set(normalizedTypes(["CLBD", "closingBooked"]));
+
+/** Sure's `CLOSING_BOOKED_FRESHNESS_TYPES`: a newer opening or closed balance replaces a stale closing one too. */
+const CLOSING_BOOKED_FRESHNESS_TYPES = [
+	...new Set([
+		...normalizedTypes([
+			"ITBD",
+			"interimBooked",
+			"OPBD",
+			"openingBooked",
+			"PRCD",
+			"previouslyClosedBooked",
+		]),
+		...FRESHNESS_TYPES,
+	]),
+];
+
+/** Sure's `AVAILABLE_BALANCE_TYPES`: an interim available balance already deducts pending money out. */
+const PENDING_OUT_TYPES = new Set(normalizedTypes(["ITAV", "interimAvailable"]));
+
+/** Sure's `EXPECTED_BALANCE_TYPES`: an expected balance counts pending lines both ways. */
+const PENDING_BOTH_TYPES = new Set(normalizedTypes(["XPCD", "expected"]));
 
 /** A card's limit in minor units of the currency it names, `null` when the amount does not read. */
 function creditLimitOf(
@@ -353,6 +411,28 @@ function isPending(raw: unknown): boolean {
 }
 
 /**
+ * A pending line's amount, signed as `toTransaction` signs it, whatever its
+ * date; `null` for a booked line or an amount that does not read.
+ */
+function pendingAmountOf(raw: unknown): PendingAmount | null {
+	const parsed = transactionSchema.safeParse(raw);
+	const money =
+		parsed.success && parsed.data.status === "PDNG" ? parsed.data.transaction_amount : null;
+	const magnitude = money === null ? null : parseAmount(money.amount, money.currency);
+
+	if (!parsed.success || money === null || magnitude === null) {
+		return null;
+	}
+
+	return {
+		amount: toMinorUnits(
+			parsed.data.credit_debit_indicator === "CRDT" ? Math.abs(magnitude) : -Math.abs(magnitude),
+		),
+		currency: money.currency,
+	};
+}
+
+/**
  * Sure's `EnableBankingEntry::Processor#extra`: the exchange rate and the
  * merchant category code the bank sent, and `pending` for a line it has not
  * booked, under `enable_banking`; `null` when none. Never logged.
@@ -449,6 +529,14 @@ const referenceDate = (balance: RawBalance) =>
 	balance.reference_date === null ? null : providerIsoDate(balance.reference_date);
 
 /**
+ * Sure's `balance_freshness_date`: some banks (Commerzbank DE) date an
+ * interim balance only by `last_change_date_time`.
+ */
+const freshnessDate = (balance: RawBalance) =>
+	referenceDate(balance) ??
+	(balance.last_change_date_time === null ? null : providerIsoDate(balance.last_change_date_time));
+
+/**
  * Sure's `split_balances_by_currency`: a multi-currency wallet lists one
  * balance per currency under the same type, so only those in the account's
  * currency are kept, else those in the first currency listed.
@@ -475,53 +563,224 @@ function splitByCurrency(
 }
 
 /**
- * Sure's `fresher_balance`: the `FRESHNESS_TYPES` balance with the latest
- * `reference_date` strictly after the period boundary's. A date missing or
- * unreadable on either side skips the check.
+ * Sure's `fresher_balance`: among the types that may replace the boundary's,
+ * the balance with the latest date strictly after its `reference_date`, the
+ * type listed first on the same day, the first one listed of that type. A
+ * candidate without `reference_date` is dated by `last_change_date_time`; a
+ * boundary without one, or a date that does not read, skips the check. On a
+ * card read as debt, an available balance is the credit left, so it never
+ * replaces a booked one.
  */
-function fresherThan(boundary: RawBalance, balances: readonly RawBalance[]): RawBalance | null {
+function fresherThan(
+	boundary: RawBalance,
+	balances: readonly RawBalance[],
+	reading: BalanceReading,
+): RawBalance | null {
 	const since = referenceDate(boundary);
 
 	if (since === null) {
 		return null;
 	}
 
-	let fresher: { balance: RawBalance; date: IsoDate } | null = null;
+	const candidates = (
+		CLOSING_BOOKED_TYPES.has(normalizedType(boundary.balance_type))
+			? CLOSING_BOOKED_FRESHNESS_TYPES
+			: FRESHNESS_TYPES
+	).filter((type) => reading !== "card_debt" || !AVAILABLE_TYPES.includes(type));
+	let fresher: { balance: RawBalance; date: IsoDate; rank: number } | null = null;
 
 	for (const balance of balances) {
-		const date = referenceDate(balance);
+		const rank = candidates.indexOf(normalizedType(balance.balance_type));
+		const date = freshnessDate(balance);
 
 		if (
-			FRESHNESS_TYPES.has(normalizedType(balance.balance_type)) &&
+			rank !== -1 &&
 			date !== null &&
 			date > since &&
-			(fresher === null || date > fresher.date)
+			(fresher === null || date > fresher.date || (date === fresher.date && rank < fresher.rank))
 		) {
-			fresher = { balance, date };
+			fresher = { balance, date, rank };
 		}
 	}
 
 	return fresher?.balance ?? null;
 }
 
-/**
- * Sure's `select_current_balance`: the first type of `BALANCE_PRIORITY` the
- * bank sent, the last one listed of that type, else the first balance.
- */
-function selectBalance(balances: readonly RawBalance[]): RawBalance | null {
-	const byType = new Map(
-		balances.map((balance) => [normalizedType(balance.balance_type), balance]),
-	);
+/** A balance signed as the bank prints it, `null` when its amount does not read. */
+function signedAmount(balance: RawBalance): MinorUnits | null {
+	const parsed = parseAmount(balance.balance_amount.amount, balance.balance_amount.currency);
 
-	for (const type of BALANCE_PRIORITY) {
-		const balance = byType.get(type);
-
-		if (balance !== undefined) {
-			return (PERIOD_BOUNDARY_TYPES.has(type) ? fresherThan(balance, balances) : null) ?? balance;
-		}
+	if (parsed === null) {
+		return null;
 	}
 
-	return balances[0] ?? null;
+	return balance.credit_debit_indicator === "DBIT" ? toMinorUnits(-Math.abs(parsed)) : parsed;
+}
+
+/** The first of `balances` with the lowest amount, Sure's `min_by`. */
+const lowest = (balances: readonly { balance: RawBalance; amount: MinorUnits }[]) =>
+	balances.reduce((kept, candidate) => (candidate.amount < kept.amount ? candidate : kept));
+
+/**
+ * Sure's `balance_by_credit_limit`: an arranged overdraft counted into one
+ * balance raises it by the limit, so a gap within 0.01 of the limit marks the
+ * lower one as the real one.
+ */
+function byCreditLimit(
+	balances: readonly { balance: RawBalance; amount: MinorUnits }[],
+	limit: MinorUnits | null,
+): RawBalance | undefined {
+	const [first] = balances;
+
+	if (limit === null || limit <= 0 || first === undefined) {
+		return undefined;
+	}
+
+	const amounts = balances.map(({ amount }) => amount);
+	const tolerance = parseAmount("0.01", first.balance.balance_amount.currency) ?? 0;
+	const gap = Math.max(...amounts) - Math.min(...amounts);
+
+	return Math.abs(gap - limit) <= tolerance ? lowest(balances).balance : undefined;
+}
+
+/**
+ * Sure's `balance_by_last_committed_transaction`: when each balance names a
+ * different booking among those just read, each on a single date, the one
+ * naming the latest booking, if no other names that day.
+ */
+function byLastCommitted(
+	balances: readonly RawBalance[],
+	bookings: readonly Booking[],
+): RawBalance | undefined {
+	const references = balances.map((balance) => balance.last_committed_transaction);
+
+	if (
+		references.some((reference) => reference === null) ||
+		new Set(references).size !== references.length
+	) {
+		return undefined;
+	}
+
+	const dates = references.map(
+		(reference) =>
+			new Set(
+				bookings.filter((booking) => booking.reference === reference).map(({ date }) => date),
+			),
+	);
+
+	// A reference reused on two dates says nothing about which booking is newer.
+	const days = dates.flatMap((set) => (set.size === 1 ? [...set] : []));
+
+	if (days.length !== balances.length) {
+		return undefined;
+	}
+
+	const latest = days.reduce((kept, day) => (day > kept ? day : kept));
+	const newest = balances.filter((_, index) => days[index] === latest);
+
+	return newest.length === 1 ? newest[0] : undefined;
+}
+
+/**
+ * Sure's `resolve_same_type_balances`: a type the bank lists twice at
+ * different amounts, as a current account whose second closing booked
+ * balance counts the arranged overdraft, goes to the lower one when their
+ * gap is the overdraft, else to the latest booking each names, else, on a
+ * checking or savings account, to the lowest, an overdraft only ever raising
+ * it, else to the first listed. Sure's next stage, the previous verified
+ * anchor less the bookings since, is not taken: Archant keeps no record of
+ * how an anchor was chosen.
+ */
+function resolveSameType(
+	candidates: readonly RawBalance[],
+	context: BalanceContext,
+): RawBalance | undefined {
+	const usable = candidates.flatMap((balance) => {
+		const amount = signedAmount(balance);
+
+		return amount === null ? [] : [{ balance, amount }];
+	});
+	const [first] = usable;
+
+	if (first === undefined) {
+		return candidates[0];
+	}
+
+	if (new Set(usable.map(({ amount }) => amount)).size === 1) {
+		return first.balance;
+	}
+
+	const settled =
+		(context.depository ? byCreditLimit(usable, context.creditLimit) : undefined) ??
+		byLastCommitted(
+			usable.map(({ balance }) => balance),
+			context.bookings,
+		);
+
+	if (settled !== undefined) {
+		return settled;
+	}
+
+	return context.depository ? lowest(usable).balance : first.balance;
+}
+
+/**
+ * Sure's `select_current_balance`: the first type of the reading's priority
+ * the bank sent, settled by `resolveSameType` when listed more than once,
+ * else the first balance. A period boundary first yields to a balance
+ * fresher than the newest of its type, settled the same way among those of
+ * its type and day.
+ */
+function selectBalance(
+	balances: readonly RawBalance[],
+	context: BalanceContext,
+): RawBalance | undefined {
+	const priority =
+		context.reading === "card_available_credit" ? AVAILABLE_CREDIT_PRIORITY : BALANCE_PRIORITY;
+	const ofType = (type: string) =>
+		balances.filter((balance) => normalizedType(balance.balance_type) === type);
+
+	for (const type of priority) {
+		const candidates = ofType(type);
+		const [first] = candidates;
+
+		if (first === undefined) {
+			continue;
+		}
+
+		if (PERIOD_BOUNDARY_TYPES.has(type)) {
+			const newest = candidates.reduce((kept, balance) =>
+				(referenceDate(balance) ?? "") > (referenceDate(kept) ?? "") ? balance : kept,
+			);
+			const fresher = fresherThan(newest, balances, context.reading);
+
+			if (fresher !== null) {
+				const day = freshnessDate(fresher);
+
+				return resolveSameType(
+					ofType(normalizedType(fresher.balance_type)).filter(
+						(balance) => freshnessDate(balance) === day,
+					),
+					context,
+				);
+			}
+		}
+
+		return resolveSameType(candidates, context);
+	}
+
+	return balances[0];
+}
+
+/** The pending lines a balance of `type` already counts. */
+function pendingCountedBy(type: string): PendingCounted {
+	const normalized = normalizedType(type);
+
+	if (PENDING_OUT_TYPES.has(normalized)) {
+		return "available";
+	}
+
+	return PENDING_BOTH_TYPES.has(normalized) ? "expected" : null;
 }
 
 /**
@@ -544,25 +803,26 @@ const fundedCount = (skipped: readonly RawBalance[]) =>
 function chooseBalance(
 	balances: readonly RawBalance[],
 	accountCurrency: CurrencyCode | null,
+	context: BalanceContext,
 ): BankBalance | null {
 	const { kept, skipped } = splitByCurrency(balances, accountCurrency);
-	const chosen = selectBalance(kept);
+	const chosen = selectBalance(kept, context);
 
-	if (chosen === null) {
+	if (chosen === undefined) {
 		return null;
 	}
 
-	const { amount, currency } = chosen.balance_amount;
-	const parsed = parseAmount(amount, currency);
+	const amount = signedAmount(chosen);
 
-	if (parsed === null) {
+	if (amount === null) {
 		throw failed(200);
 	}
 
 	return {
-		amount: chosen.credit_debit_indicator === "DBIT" ? toMinorUnits(-Math.abs(parsed)) : parsed,
-		currency,
+		amount,
+		currency: chosen.balance_amount.currency,
 		otherCurrencies: fundedCount(skipped),
+		pendingCounted: pendingCountedBy(chosen.balance_type),
 	};
 }
 
@@ -586,6 +846,9 @@ function withoutTrailingSlashes(url: string): string {
  * server. So `Psu-Ip-Address` goes only to a bank whose required headers,
  * lower-cased, are all `psu-ip-address`, and only with an address stored;
  * any other bank gets none, rather than an incomplete set it would refuse.
+ * The address goes only when it is public, as Sure's `public_psu_ip`: an
+ * instance reached over a LAN or Tailscale stores a private one, which
+ * HypoVereinsbank refused with `FORMAT_ERROR`, failing every read.
  */
 export function psuHeaders({ requiredHeaders, ipAddress }: PsuContext): Record<string, string> {
 	const required = requiredHeaders.map((header) => header.toLowerCase());
@@ -594,7 +857,7 @@ export function psuHeaders({ requiredHeaders, ipAddress }: PsuContext): Record<s
 		required.length === 0 ||
 		!required.every((header) => header === "psu-ip-address") ||
 		ipAddress === null ||
-		ipAddress === ""
+		!isPublicAddress(ipAddress)
 	) {
 		return {};
 	}
@@ -672,6 +935,7 @@ export function createEnableBankingConnector(config: EnableBankingConfig): BankC
 		uid: string,
 		currency: CurrencyCode | null,
 		psu: PsuContext = NO_PSU,
+		context: BalanceContext = STANDARD_BALANCE,
 	): Promise<BankBalance | null> {
 		const { balances } = await call(
 			config,
@@ -683,7 +947,7 @@ export function createEnableBankingConnector(config: EnableBankingConfig): BankC
 			balancesResponseSchema,
 		);
 
-		return chooseBalance(balances, currency);
+		return chooseBalance(balances, currency, context);
 	}
 
 	/**
@@ -746,7 +1010,9 @@ export function createEnableBankingConnector(config: EnableBankingConfig): BankC
 	 * asked from `since` and retried on its own; `from` is the latest start a
 	 * page was accepted from. After the first page, a 400 or 422 that is no
 	 * refused period ends the read with the pages read, as Trade Republic
-	 * rejects its own key; `cutShort` names it. Anything else throws.
+	 * rejects its own key; `cutShort` names it. `pagesLeft` says a repeated
+	 * key or the page limit stopped the read with a key still to follow.
+	 * Anything else throws.
 	 */
 	async function fetchLines(
 		uid: string,
@@ -754,14 +1020,19 @@ export function createEnableBankingConnector(config: EnableBankingConfig): BankC
 		today: IsoDate,
 		includePending: boolean,
 		psu: PsuContext,
-	): Promise<{ lines: unknown[]; from: IsoDate; cutShort: ProviderFailure | null }> {
+	): Promise<{
+		lines: unknown[];
+		from: IsoDate;
+		cutShort: ProviderFailure | null;
+		pagesLeft: boolean;
+	}> {
 		const seen = new Set<string>();
 		const lines: unknown[] = [];
 		const fromPage = async (
 			continuationKey: string | null,
 			page: number,
 			from: IsoDate,
-		): Promise<{ from: IsoDate; cutShort: ProviderFailure | null }> => {
+		): Promise<{ from: IsoDate; cutShort: ProviderFailure | null; pagesLeft: boolean }> => {
 			let answer: Awaited<ReturnType<typeof fetchPage>>;
 
 			try {
@@ -776,7 +1047,7 @@ export function createEnableBankingConnector(config: EnableBankingConfig): BankC
 					throw error;
 				}
 
-				return { from, cutShort: error.failure };
+				return { from, cutShort: error.failure, pagesLeft: false };
 			}
 
 			lines.push(...answer.page.transactions);
@@ -784,7 +1055,7 @@ export function createEnableBankingConnector(config: EnableBankingConfig): BankC
 			const latest = answer.from > from ? answer.from : from;
 
 			if (next === null || seen.has(next) || page + 1 >= MAX_PAGES) {
-				return { from: latest, cutShort: null };
+				return { from: latest, cutShort: null, pagesLeft: next !== null };
 			}
 
 			seen.add(next);
@@ -940,10 +1211,23 @@ export function createEnableBankingConnector(config: EnableBankingConfig): BankC
 			psu = NO_PSU,
 			locale = "fr",
 		): Promise<BankStatement> {
-			const { lines, from, cutShort } = await fetchLines(uid, since, today, includePending, psu);
+			const { lines, from, cutShort, pagesLeft } = await fetchLines(
+				uid,
+				since,
+				today,
+				includePending,
+				psu,
+			);
 			const unique = withoutRepeats(lines);
 			const unsettled = withoutSettledPending(lines);
-			const statement: BankStatement = { transactions: [], rejected: [], from, cutShort };
+			const statement: BankStatement = {
+				transactions: [],
+				rejected: [],
+				from,
+				cutShort,
+				pending: [],
+				pendingComplete: includePending && cutShort === null && !pagesLeft,
+			};
 
 			for (const [position, raw] of lines.entries()) {
 				// A bank may ignore `transaction_status=BOOK`: Sure drops its pending lines all the same.
@@ -952,6 +1236,11 @@ export function createEnableBankingConnector(config: EnableBankingConfig): BankC
 				// From the start asked for, as Sure's `filter_transactions_by_date`:
 				// a later page retried from a later start keeps the earlier pages' lines.
 				const mapped = kept ? toTransaction(raw, since, knownMerchants, locale) : null;
+				const pending = kept && includePending ? pendingAmountOf(raw) : null;
+
+				if (pending !== null) {
+					statement.pending.push(pending);
+				}
 
 				if (typeof mapped === "string") {
 					statement.rejected.push({ ref: String(position), reason: mapped });

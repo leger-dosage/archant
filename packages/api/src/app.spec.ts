@@ -152,7 +152,7 @@ describe("serving the interface", () => {
 	);
 
 	it.each(["/", "/accounts", "/api/health"])(
-		"sends security headers on %s, so no other site can frame it and no injected text runs script",
+		"sends security headers on %s, so no other site can frame it, no injected text runs script and no page reaches a device",
 		async (path) => {
 			const response = await serving().request(path);
 
@@ -160,6 +160,9 @@ describe("serving the interface", () => {
 			expect(response.headers.get("x-content-type-options")).toBe("nosniff");
 			expect(response.headers.get("content-security-policy")).toBe(
 				"default-src 'self'; script-src 'self' 'sha256-rAeCpAn2Kteerk13PeCDOI8kvlaCDjXxkwzZgMe0DQU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://enablebanking.com https://api.enablebanking.com; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; frame-ancestors 'none'",
+			);
+			expect(response.headers.get("permissions-policy")).toBe(
+				"camera=(), microphone=(), geolocation=(), usb=(), payment=(), fullscreen=()",
 			);
 		},
 	);

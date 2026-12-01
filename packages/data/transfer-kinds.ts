@@ -40,7 +40,8 @@ export function takesCategory(kind: TransferKind): boolean {
  * contribution, whose category belongs to its outflow, as Sure's
  * `7e1d93613`: the interface shows the outflow's, disabled, and the API
  * refuses one, since a category picked here would look saved but count in
- * no budget.
+ * no budget. A proposal's included: Sure's `category_set_on_transfer_outflow?`
+ * reads the transfer, never its status.
  */
 export function categorySetOnOutflow(
 	amount: MinorUnits,
@@ -51,9 +52,21 @@ export function categorySetOnOutflow(
 
 /**
  * Sure's `Transfer#status`: the matcher proposes a transfer `pending`, the
- * owner confirms it or pairs two lines by hand, `confirmed`. Both count the
- * same everywhere; only the list reads it, to offer the proposal.
+ * owner confirms it or pairs two lines by hand, `confirmed`.
  */
 export const TRANSFER_STATUSES = ["pending", "confirmed"] as const;
 
 export type TransferStatus = (typeof TRANSFER_STATUSES)[number];
+
+/**
+ * The transfer a row counts as, `null` for a proposal: Sure's
+ * `Transaction#transfer?` since `d55eac220`, where only a confirmed transfer
+ * gives its two lines transfer kinds. Until the owner confirms it, a pending
+ * transfer leaves both lines the standard transactions they were, in every
+ * total, filter and category; only the list reads it, to offer the proposal.
+ */
+export function countedTransfer<Transfer extends { status: TransferStatus }>(
+	transfer: Transfer | null,
+): Transfer | null {
+	return transfer?.status === "confirmed" ? transfer : null;
+}

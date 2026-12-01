@@ -21,7 +21,7 @@ import { revalueHoldings } from "./ledger/holdings.ts";
 import { ingest } from "./ledger/ingest.ts";
 import { findTransaction } from "./ledger/queries.ts";
 import { recordTrade } from "./ledger/trades.ts";
-import { matchTransfer } from "./ledger/transfers.ts";
+import { confirmTransfer, matchTransfer } from "./ledger/transfers.ts";
 import {
 	getBalanceSheet,
 	getCashFlowStatistics,
@@ -303,9 +303,12 @@ describe("getDashboardCashFlow", () => {
 		await spend(pea, "2026-09-17", -1_500);
 		const outflow = await spend(checking, "2026-09-18", -20_000);
 		const inflow = await spend(pea, "2026-09-18", 20_000);
-		// The matcher may have proposed the pair already.
-		if ((await findTransaction(deps(), outflow))?.transfer === null) {
+		// The matcher may have proposed the pair already; only a confirmed one sets the category.
+		const proposed = (await findTransaction(deps(), outflow))?.transfer ?? null;
+		if (proposed === null) {
 			await matchTransfer(deps(), outflow, inflow, { origin: "user" });
+		} else {
+			await confirmTransfer(deps(), proposed.id, { origin: "user" });
 		}
 
 		const contributions = (await findTransaction(deps(), outflow))?.categoryId ?? null;
@@ -680,7 +683,7 @@ describe("getInvestmentSummary", () => {
 		});
 	});
 
-	it("totals the period's buys, fee included, its sales and every trade row, a dividend's too, and neither a cash deposit nor a trade before it", async () => {
+	it("counts a labelled deposit as a contribution, never a buy, a sale or an unlabelled deposit, and every trade row of the period, a dividend's too", async () => {
 		const peaId = await investmentAccount({ openingBalance: toMinorUnits(500_000) });
 		const lvmh = await insertSecurity(temp.db, {}, { held: false });
 		await buy(peaId, lvmh, "2026-08-20", "1", "50");
@@ -706,12 +709,20 @@ describe("getInvestmentSummary", () => {
 			date: "2026-09-15",
 			amount: toMinorUnits(1_200),
 		});
-		await spend(peaId, "2026-09-16", 200_000);
+		const deposit = await spend(peaId, "2026-09-16", 200_000);
+		await updateTransaction(
+			deps(),
+			deposit,
+			{ investmentActivityLabel: "Contribution" },
+			{ origin: "user" },
+		);
+		await spend(peaId, "2026-09-17", 30_000);
 
 		const summary = await summaryOf();
 
+		// Sure's `50343bcb6`: a buy turns cash into a security, money already in.
 		expect(summary).toMatchObject({
-			activity: { contributions: 100_500, withdrawals: 40_000, trades: 3 },
+			activity: { contributions: 200_000, withdrawals: 0, trades: 3 },
 		});
 	});
 
@@ -755,7 +766,7 @@ describe("getInvestmentSummary", () => {
 					returnTrend: "flat",
 				},
 			],
-			activity: { contributions: 560_000, withdrawals: 0, trades: 3 },
+			activity: { contributions: 0, withdrawals: 0, trades: 3 },
 		});
 	});
 

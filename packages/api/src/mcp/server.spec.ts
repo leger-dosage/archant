@@ -1942,7 +1942,8 @@ describe("reading accounts, recurring series and one transaction", () => {
 			category: null,
 			merchant: null,
 			tags: [tag.name],
-			is_transfer: true,
+			// A proposal is no transfer until confirmed, as Sure's `Transaction#transfer?`.
+			is_transfer: false,
 			account_id: checking.id,
 			excluded: false,
 			source: { kind: "manual" },

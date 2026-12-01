@@ -320,7 +320,10 @@ function Totals({ bills }: { bills: BillsData }) {
 				cells={[
 					{ label: t("bills.totals.remaining"), value: money(bills.totals.remaining) },
 					{ label: t("bills.totals.overdue"), value: money(bills.totals.overdue) },
-					{ label: t("bills.totals.dueSoon"), value: money(bills.totals.dueSoon) },
+					{
+						label: t("bills.totals.dueSoon", { date: dayAndMonth(bills.dueSoonUntil) }),
+						value: money(bills.totals.dueSoon),
+					},
 					{ label: t("bills.totals.paid"), value: money(bills.totals.paid) },
 				]}
 			/>
@@ -512,7 +515,11 @@ function OverviewPage() {
 		() => (accounts.data ?? []).filter((account) => account.active),
 		[accounts.data],
 	);
-	const suggestions = (recurring.data ?? []).filter((item) => item.status === "suggested");
+	// Sure's #3675: a detected income is no possible bill; « Réglages ›
+	// Transactions récurrentes » offers it apart.
+	const suggestions = (recurring.data ?? []).filter(
+		(item) => item.status === "suggested" && item.billType !== "income",
+	);
 	const data = bills.data;
 	const listed =
 		data !== undefined &&

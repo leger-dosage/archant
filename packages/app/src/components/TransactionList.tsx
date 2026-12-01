@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { categorySetOnOutflow } from "@archant/data/transfer-kinds";
+import { categorySetOnOutflow, countedTransfer } from "@archant/data/transfer-kinds";
 
 import { CategoryCombobox } from "@/components/CategoryCombobox";
 import { CategoryPill, TransferPill } from "@/components/CategoryPill";
@@ -416,13 +416,15 @@ function RowLine({
 		item.merchantId === null ? undefined : context.merchantNames.get(item.merchantId);
 	// A transfer side names the other account where a purchase names its
 	// merchant. A spent outflow shows its category, so its kind joins the
-	// caption, as Sure's « Loan payment • A → B ».
+	// caption, as Sure's « Loan payment • A → B ». A proposal has no kind yet,
+	// as Sure's until confirmed: its caption names the proposed account alone.
+	const counted = countedTransfer(item.transfer);
 	const subtitle =
 		caption === null
 			? merchantName
-			: (categoryShown || outflowCategory !== null) && item.transfer !== null
+			: (categoryShown || outflowCategory !== null) && counted !== null
 				? t("transactions.transfer.spentCaption", {
-						kind: t(`transactions.transfer.kinds.${item.transfer.kind}`),
+						kind: t(`transactions.transfer.kinds.${counted.kind}`),
 						caption: t(caption.key, { account: caption.account }),
 					})
 				: t(caption.key, { account: caption.account });

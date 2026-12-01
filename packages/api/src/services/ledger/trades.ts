@@ -7,7 +7,7 @@ import { and, asc, count, desc, eq, isNull, lte, sql } from "drizzle-orm";
 
 import { holdsSecurities, supportsTrades } from "@archant/data/account-types";
 import type { Quantity, TradePrice } from "@archant/data/decimals";
-import { formatQuantity, formatTradePrice } from "@archant/data/decimals";
+import { formatQuantity, formatTradePrice, scaledQuantity } from "@archant/data/decimals";
 import type { IncomeKind } from "@archant/data/income-kinds";
 import type { MinorUnits } from "@archant/data/money";
 import { toMinorUnits } from "@archant/data/money";
@@ -863,21 +863,50 @@ export async function listTrades(
 }
 
 /**
- * Every traded security and the date of its first trade, on any account,
+ * Every traded security, from the date of its first trade on any account,
  * oldest first: a sold one too, since the past is valued from its prices, as
  * Sure's `MarketDataImporter` asks for prices from an account's first trade.
- * A dividend or interest asks for none.
+ * `until` is `null` while an account holds a quantity of it, short included,
+ * else the last day a trade moved it: Sure's `Security::Price::ImportWindows`
+ * since `947ea9721` stops asking for prices once a position closed. Holdings
+ * are rewritten with every trade, so the trades alone say it is open. A
+ * dividend or interest asks for none.
  */
 export async function tradedSecurities(
 	db: Pick<ServiceDeps["db"], "select">,
-): Promise<{ securityId: string; from: IsoDate }[]> {
-	const first = sql<IsoDate>`min(${entries.date})`;
-
-	return db
-		.select({ securityId: tradedSecurityId, from: first })
+): Promise<{ securityId: string; from: IsoDate; until: IsoDate | null }[]> {
+	const rows = await db
+		.select({
+			accountId: entries.accountId,
+			securityId: tradedSecurityId,
+			date: entries.date,
+			quantity: trades.quantity,
+		})
 		.from(trades)
 		.innerJoin(entries, eq(entries.id, trades.entryId))
-		.where(movesQuantity)
-		.groupBy(trades.securityId)
-		.orderBy(asc(first), asc(trades.securityId));
+		.where(movesQuantity);
+	const bySecurity = new Map<string, { from: IsoDate; last: IsoDate; held: Map<string, bigint> }>();
+
+	for (const row of rows) {
+		const security = bySecurity.get(row.securityId) ?? {
+			from: row.date,
+			last: row.date,
+			held: new Map<string, bigint>(),
+		};
+		security.from = row.date < security.from ? row.date : security.from;
+		security.last = row.date > security.last ? row.date : security.last;
+		security.held.set(
+			row.accountId,
+			(security.held.get(row.accountId) ?? 0n) + scaledQuantity(row.quantity),
+		);
+		bySecurity.set(row.securityId, security);
+	}
+
+	return [...bySecurity.entries()]
+		.map(([securityId, { from, last, held }]) => ({
+			securityId,
+			from,
+			until: [...held.values()].some((quantity) => quantity !== 0n) ? null : last,
+		}))
+		.toSorted((a, b) => a.from.localeCompare(b.from) || a.securityId.localeCompare(b.securityId));
 }

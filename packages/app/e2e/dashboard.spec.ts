@@ -786,15 +786,17 @@ test("« Sorties » and « Entrées / sorties d'argent » count only the month's
 		amount: "-13,00",
 	});
 	await api.excludeTransaction(excluded);
-	// Linked as an internal move on creation: same amount, opposite signs, a day apart.
-	await api.addTransaction(checking.id, {
+	// Proposed as an internal move on creation, same amount, opposite signs, a
+	// day apart, then confirmed: a proposal counts as its two lines (Sure's `d55eac220`).
+	const move = await api.addTransaction(checking.id, {
 		date: "2024-03-10",
 		label: "VIR LIVRET",
 		amount: "-517,00",
 	});
 	await api.addTransaction(livret.id, { date: "2024-03-11", label: "VIR", amount: "517,00" });
-	// Linked as « Paiement » on creation, the inflow being on a card.
-	await api.addTransaction(checking.id, {
+	await api.confirmTransfer(move);
+	// Proposed as « Paiement » on creation, the inflow being on a card, then confirmed.
+	const payment = await api.addTransaction(checking.id, {
 		date: "2024-03-14",
 		label: "PRLV CARTE",
 		amount: "-233,00",
@@ -804,6 +806,7 @@ test("« Sorties » and « Entrées / sorties d'argent » count only the month's
 		label: "PAIEMENT",
 		amount: "233,00",
 	});
+	await api.confirmTransfer(payment);
 	await api.addTransaction(excludedAccount.id, {
 		date: "2024-03-12",
 		label: "Ailleurs",
@@ -1496,7 +1499,7 @@ const investmentSummaryBody = z.object({
 	}),
 });
 
-test("« Investissements » shows a PEA's month of trades as Sure's activity, and its holding's value, weight and return", async ({
+test("« Investissements » shows a PEA's month of deposits and trades as Sure's activity, and its holding's value, weight and return", async ({
 	page,
 	api,
 	request,
@@ -1529,13 +1532,23 @@ test("« Investissements » shows a PEA's month of trades as Sure's activity, an
 		date: "2019-05-25",
 		amount: "12,00",
 	});
+	const deposit = await api.addTransaction(pea.id, {
+		date: "2019-05-05",
+		label: "Versement",
+		amount: "5 000,00",
+	});
+	const labelled = await request.patch(`/api/transactions/${deposit}`, {
+		data: { investmentActivityLabel: "Contribution" },
+	});
+	expect(labelled.ok(), await labelled.text()).toBe(true);
 
 	await page.goto(dashboardOf("2019-05"));
 
 	const widget = investments(page);
 	const activity = widget.getByRole("group", { name: "Activité Période personnalisée" });
-	await expect(activity.getByRole("group", { name: "Apports" })).toContainText(euros(100_000_000));
-	await expect(activity.getByRole("group", { name: "Retraits" })).toContainText(euros(50_000_000));
+	// Sure `50343bcb6`: the labelled deposit, never the buy or the sale.
+	await expect(activity.getByRole("group", { name: "Apports" })).toContainText(euros(500_000));
+	await expect(activity.getByRole("group", { name: "Retraits" })).toContainText(euros(0));
 	await expect(activity.getByRole("group", { name: "Transactions boursières" })).toContainText("3");
 
 	// Six shares at the sale's price, bought at 100 000 €: +25 %.

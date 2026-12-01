@@ -29,9 +29,10 @@ import {
 	recurringOccurrences,
 } from "@archant/data/schema/recurring-occurrences";
 import type { RecurringStatus } from "@archant/data/schema/recurring-transactions";
+import { recurringTransactions } from "@archant/data/schema/recurring-transactions";
 import { settings } from "@archant/data/schema/settings";
 
-import { addMonths, daysBetween, maxDate, today } from "../../domain/dates.ts";
+import { addDays, addMonths, daysBetween, maxDate, today } from "../../domain/dates.ts";
 import { onceDateOf } from "../../domain/recurring/frequency.ts";
 import { entryWindow, matchPayments, rejectionKey } from "../../domain/recurring/matcher.ts";
 import {
@@ -40,7 +41,12 @@ import {
 	horizonOf,
 	occurrenceState,
 } from "../../domain/recurring/occurrences.ts";
-import { cycleFor, occurrencesBetween } from "../../domain/recurring/schedule.ts";
+import {
+	cycleFor,
+	halfCycleDays,
+	occurrencesBetween,
+	stoodInFor,
+} from "../../domain/recurring/schedule.ts";
 import { AppError } from "../../lib/errors.ts";
 import { accountIdFilter } from "../account-access.ts";
 import { matchableTransactions } from "../ledger/recurring.ts";
@@ -77,11 +83,45 @@ async function insertOccurrences(
 }
 
 /**
+ * Sure's `upsert_window` dates: those of `series` from `from` through
+ * `through`, but for each one an occurrence already there `stoodInFor`.
+ */
+async function datesToGenerate(
+	tx: Writer,
+	series: LoadedSeries,
+	from: IsoDate,
+	through: IsoDate,
+): Promise<IsoDate[]> {
+	const reach = halfCycleDays(series.schedule);
+	// Wider than the window, so a kept row near its edge takes its nearest date, not one inside.
+	const start = addDays(from, -reach);
+	const end = addDays(through, reach);
+	const rows = await tx
+		.select({
+			originalDueOn: recurringOccurrences.originalDueOn,
+			dueOn: recurringOccurrences.dueOn,
+		})
+		.from(recurringOccurrences)
+		.where(
+			and(
+				eq(recurringOccurrences.recurringTransactionId, series.id),
+				gte(recurringOccurrences.dueOn, start),
+				lte(recurringOccurrences.dueOn, end),
+			),
+		);
+	const stoodIn = stoodInFor(series.schedule, rows, start, end);
+
+	return occurrencesBetween(series.schedule, from, through).filter((date) => !stoodIn.has(date));
+}
+
+/**
  * Sure's `OccurrenceGenerator#generate!` for every active series, or those of
  * `ids`: one occurrence per due date from the start of the current cycle, so
  * a recent unpaid one exists, never before a manual series' anchor, through
- * `horizonOf`. Idempotent: an occurrence already there is left as it is. A
- * series that is not active gets none.
+ * `horizonOf`, but for a date an occurrence kept from an earlier schedule
+ * already stands for, so a moved due day adds no second occurrence to a paid
+ * or overdue cycle. Idempotent: an occurrence already there is left as it
+ * is. A series that is not active gets none.
  */
 export async function generateOccurrences(
 	tx: Writer,
@@ -112,7 +152,7 @@ export async function generateOccurrences(
 		await insertOccurrences(
 			tx,
 			series,
-			occurrencesBetween(series.schedule, from, horizonOf(series.schedule, series, day)),
+			await datesToGenerate(tx, series, from, horizonOf(series.schedule, series, day)),
 			now,
 		);
 	});
@@ -257,12 +297,22 @@ export async function matchOccurrences(
 			entryId: recurringMatchRejections.entryId,
 		})
 		.from(recurringMatchRejections);
-	const confirmed = await tx
-		.selectDistinct({ entryId: sql<string>`${recurringAllocations.entryId}` })
+	const allocated = await tx
+		.selectDistinct({
+			entryId: sql<string>`${recurringAllocations.entryId}`,
+			state: recurringAllocations.state,
+			seriesStatus: recurringTransactions.status,
+		})
 		.from(recurringAllocations)
-		.where(
-			and(eq(recurringAllocations.state, "confirmed"), isNotNull(recurringAllocations.entryId)),
-		);
+		.innerJoin(
+			recurringOccurrences,
+			eq(recurringOccurrences.id, recurringAllocations.recurringOccurrenceId),
+		)
+		.innerJoin(
+			recurringTransactions,
+			eq(recurringTransactions.id, recurringOccurrences.recurringTransactionId),
+		)
+		.where(isNotNull(recurringAllocations.entryId));
 	const decisions = matchPayments(
 		series,
 		occurrences,
@@ -270,7 +320,13 @@ export async function matchOccurrences(
 		{
 			today: day,
 			rejected: new Set(rejected.map((row) => rejectionKey(row.seriesId, row.entryId))),
-			confirmedEntryIds: new Set(confirmed.map((row) => row.entryId)),
+			confirmedEntryIds: new Set(
+				allocated.filter((row) => row.state === "confirmed").map((row) => row.entryId),
+			),
+			// Sure's `active_allocations`: an ended series' payments hold no split's other side.
+			allocatedEntryIds: new Set(
+				allocated.filter((row) => row.seriesStatus !== "ended").map((row) => row.entryId),
+			),
 		},
 		{ backfill },
 	);
@@ -301,11 +357,11 @@ export async function backfillOccurrences(
 		(series) => series.status === "active",
 	);
 
-	await oneByOne(active, (series) =>
+	await oneByOne(active, async (series) =>
 		insertOccurrences(
 			tx,
 			series,
-			occurrencesBetween(series.schedule, addMonths(day, -BACKFILL_MONTHS), day),
+			await datesToGenerate(tx, series, addMonths(day, -BACKFILL_MONTHS), day),
 			now,
 		),
 	);

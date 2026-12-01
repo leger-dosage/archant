@@ -142,18 +142,10 @@ describe("getReportsPage", () => {
 		await saveBudget(deps(), "2026-11", { budgetedSpending: "200", expectedIncome: "0" });
 		await saveCategoryBudget(deps(), "2026-11", categoryId, { budgetedSpending: "200" });
 		const brokerage = await account({ name: "Trading", type: "investment", subtype: "brokerage" });
-		const security = await insertSecurity(temp.db, {}, { held: false });
 		await recordTrade(
 			deps(),
 			brokerage,
-			{
-				side: "buy",
-				security: { source: "known", id: security },
-				date: "2026-11-05",
-				quantity: qty("1"),
-				price: tradePrice("40"),
-				fee: toMinorUnits(0),
-			},
+			{ side: "interest", security: null, date: "2026-11-05", amount: toMinorUnits(4_000) },
 			{ origin: "user" },
 		);
 		const a = await createTag(deps(), { name: "House" });
@@ -182,7 +174,7 @@ describe("getReportsPage", () => {
 		});
 		expect(report.summary.budgetPercent).toBe(unfiltered.summary.budgetPercent);
 		expect(report.trends).toMatchObject([{ expenses: 10000 }]);
-		expect(unfiltered.breakdown.expense).toContainEqual(
+		expect(unfiltered.breakdown.income).toContainEqual(
 			expect.objectContaining({ kind: "other_investments" }),
 		);
 		expect(report.biggestExpenses.map(({ id }) => id)).toEqual([overlap, single]);
@@ -372,18 +364,10 @@ describe("getReportsPage", () => {
 		await book(checking, "2026-11-04", -1_000, { categoryId: groceries, pending: true });
 		await book(checking, "2026-11-04", -500);
 		await book(checking, "2026-11-05", 9_000);
-		const security = await insertSecurity(temp.db, {}, { held: false });
 		await recordTrade(
 			deps(),
 			brokerage,
-			{
-				side: "buy",
-				security: { source: "known", id: security },
-				date: "2026-11-05",
-				quantity: qty("1"),
-				price: tradePrice("40"),
-				fee: toMinorUnits(0),
-			},
+			{ side: "interest", security: null, date: "2026-11-05", amount: toMinorUnits(4_000) },
 			{ origin: "user" },
 		);
 
@@ -405,6 +389,10 @@ describe("getReportsPage", () => {
 					}),
 				],
 			}),
+			expect.objectContaining({ kind: "uncategorized", total: 500, count: 1 }),
+		]);
+		expect(breakdown.income).toEqual([
+			expect.objectContaining({ kind: "uncategorized", total: 9_000, count: 1, subcategories: [] }),
 			expect.objectContaining({
 				kind: "other_investments",
 				name: null,
@@ -412,13 +400,56 @@ describe("getReportsPage", () => {
 				count: 1,
 				hasTransactions: false,
 			}),
-			expect.objectContaining({ kind: "uncategorized", total: 500, count: 1 }),
-		]);
-		expect(breakdown.income).toEqual([
-			expect.objectContaining({ kind: "uncategorized", total: 9_000, count: 1, subcategories: [] }),
 		]);
 		// The summary counts neither the pending row nor the trade (AD-9).
 		expect(summary.expenses).toBe(5_500);
+	});
+
+	it("leaves zero amounts and unit-moving trades out of the breakdown, as Sure", async () => {
+		const checking = await account();
+		const brokerage = await account({ name: "CTO", type: "investment", subtype: "brokerage" });
+		const authorisations = await category("Autorisations");
+		await book(checking, "2026-11-02", 0, { categoryId: authorisations });
+		await book(checking, "2026-11-03", 2_000);
+		const security = await insertSecurity(temp.db, {}, { held: false });
+		const trade = (input: Parameters<typeof recordTrade>[2]) =>
+			recordTrade(deps(), brokerage, input, { origin: "user" });
+		await trade({
+			side: "buy",
+			security: { source: "known", id: security },
+			date: "2026-11-02",
+			quantity: qty("10"),
+			price: tradePrice("40"),
+			fee: toMinorUnits(0),
+		});
+		await trade({
+			side: "sell",
+			security: { source: "known", id: security },
+			date: "2026-11-03",
+			quantity: qty("2"),
+			price: tradePrice("50"),
+			fee: toMinorUnits(0),
+		});
+		await trade({
+			side: "dividend",
+			security: { source: "known", id: security },
+			date: "2026-11-04",
+			amount: toMinorUnits(700),
+		});
+		await trade({
+			side: "interest",
+			security: null,
+			date: "2026-11-05",
+			amount: toMinorUnits(300),
+		});
+
+		const { breakdown } = await page();
+
+		expect(breakdown.income).toEqual([
+			expect.objectContaining({ kind: "uncategorized", total: 2_000, count: 1 }),
+			expect.objectContaining({ kind: "other_investments", total: 1_000, count: 2 }),
+		]);
+		expect(breakdown.expense).toEqual([]);
 	});
 
 	it("gives today's net worth, the period's change and the type groups with a balance", async () => {
@@ -473,6 +504,7 @@ describe("getReportsCsv", () => {
 		await book(checking, "2026-11-03", -400, { categoryId: groceries, pending: true });
 		await book(checking, "2026-11-04", -300);
 		await book(checking, "2026-10-20", 50_000, { categoryId: formula });
+		await book(checking, "2026-11-05", 0, { categoryId: await category("Authorisations") });
 
 		const { fileName, body } = await getReportsCsv(
 			deps(),
@@ -539,7 +571,7 @@ describe("report investments", () => {
 		});
 		expect(report.investmentFlows.available).toBe(false);
 	});
-	it("calculates period market return, gross realized gains and distinct labeled funding", async () => {
+	it("calculates period market return, realized gains net of the sale fee and labeled funding", async () => {
 		const { id, trade } = await investmentFixture();
 		await trade("buy", "2026-10-01", "10", "10", 100);
 		await trade("sell", "2026-11-02", "4", "15", 50);
@@ -555,9 +587,10 @@ describe("report investments", () => {
 			available: true,
 			value: 109850,
 			periodReturn: { gain: 4950, percent: "4.954955", trend: "up" },
-			activity: { contributions: 0, withdrawals: 5950 },
+			activity: { contributions: 5000, withdrawals: 0 },
+			// 4 × (15 − 10,10) less the sale's 0,50 € fee, as Sure's `251b7bc2d`.
 			gainsByTaxTreatment: [
-				{ treatment: "taxable", unrealizedGain: 2940, realizedGain: 1960, totalGain: 4900 },
+				{ treatment: "taxable", unrealizedGain: 2940, realizedGain: 1910, totalGain: 4850 },
 			],
 		});
 		expect(report.investmentFlows).toMatchObject({
@@ -566,6 +599,42 @@ describe("report investments", () => {
 			withdrawals: 0,
 			netFlow: 5000,
 		});
+	});
+	it("lists a closed brokerage's sale and shows the card for it, as Sure", async () => {
+		const { id, trade } = await investmentFixture();
+		await trade("buy", "2026-10-01", "10", "10");
+		await trade("sell", "2026-11-02", "4", "15");
+		await temp.db.update(accounts).set({ active: false }).where(eq(accounts.id, id));
+		const funding = await book(await account(), "2026-11-03", -3000);
+		await updateTransaction(
+			deps(),
+			funding,
+			{ investmentActivityLabel: "Contribution" },
+			{ origin: "user" },
+		);
+
+		const report = await page();
+
+		expect(report.investments).toMatchObject({
+			available: true,
+			value: 0,
+			holdings: [],
+			accounts: [],
+			gainsByTaxTreatment: [
+				{
+					treatment: "taxable",
+					realizedGain: 2000,
+					holdings: [],
+					sales: [expect.objectContaining({ accountId: id, gain: 2000 })],
+				},
+			],
+		});
+		// Sure's flows read the household's labelled rows and follow the card's flag.
+		expect(report.investmentFlows).toMatchObject({ available: true, contributions: 3000 });
+
+		await temp.db.update(accounts).set({ excludedFromReports: true }).where(eq(accounts.id, id));
+
+		expect((await page()).investments).toEqual({ available: false });
 	});
 });
 
@@ -607,14 +676,15 @@ async function investmentFixture() {
 }
 
 describe("Sure historical sale basis, policy A", () => {
-	it("uses the purchase average on a full sale, ignoring its purchase and sale fees", async () => {
+	it("uses the purchase average on a full sale, its fee in, and takes the sale's fee off", async () => {
 		const { trade, realized } = await investmentFixture();
 		await trade("buy", "2026-10-01", "10", "10", 1000);
 		await trade("sell", "2026-11-02", "10", "20", 200);
+		// Sure `251b7bc2d`: 200 - 2 of proceeds against 100 + 10 of cost.
 		expect(await realized()).toMatchObject({
-			realizedGain: 10000,
+			realizedGain: 8800,
 			holdings: [],
-			sales: [{ gain: 10000 }],
+			sales: [{ gain: 8800 }],
 		});
 	});
 	it("takes the end-of-day positive snapshot after a later same-day purchase", async () => {

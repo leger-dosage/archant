@@ -1087,12 +1087,13 @@ async function* allNdjson(deps: ServiceDeps, readers: Readers, counts: Counts) {
 				.filter((row) => row.date >= from)
 				.map((row) => {
 					// A flagged row exports `one_time` whatever its transfer, as Sure's
-					// kind column then holds `one_time`.
+					// kind column then holds `one_time`. A proposal's sides keep
+					// `standard`, as Sure's until `Transfer#confirm!` (`d55eac220`).
 					const kind = row.transaction.oneTime
 						? "one_time"
-						: row.outflowOf !== null && accepted.has(row.outflowOf.id)
+						: row.outflowOf?.status === "confirmed" && accepted.has(row.outflowOf.id)
 							? SURE_OUTFLOW_KINDS[row.outflowOf.kind]
-							: row.inflowOf !== null && accepted.has(row.inflowOf.id)
+							: row.inflowOf?.status === "confirmed" && accepted.has(row.inflowOf.id)
 								? "funds_movement"
 								: "standard";
 

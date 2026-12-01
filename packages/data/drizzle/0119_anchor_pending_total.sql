@@ -1,0 +1,1 @@
+ALTER TABLE `bank_accounts` ADD `anchor_pending_total` integer;

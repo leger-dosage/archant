@@ -6,6 +6,8 @@ import { APIError, createAuthEndpoint } from "better-auth/api";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
+import { revokeAssistantGrants } from "./assistant-revocation.ts";
+
 const RESET_PREFIX = "reset-password:";
 // Better Auth also tries the unhashed identifier for older rows.
 const HASHED_RESET_PREFIX = "archant-email-reset:";
@@ -114,8 +116,9 @@ async function beforeResetTokenConsumption(verification: Verification, ctx: Auth
 	}
 
 	// This runs inside Better Auth's password reset transaction. Sibling links,
-	// trusted devices and in-progress second factor challenges must expire with
-	// the password, even when two reset links are submitted at the same time.
+	// trusted devices, in-progress second factor challenges and assistants must
+	// expire with the password, even when two reset links are submitted at the
+	// same time.
 	const adapter = await getCurrentAdapter(context.adapter);
 	const related = [HASHED_RESET_PREFIX, "trust-device-", "2fa-"].map((prefix): Where => ({
 		field: "identifier",
@@ -123,6 +126,7 @@ async function beforeResetTokenConsumption(verification: Verification, ctx: Auth
 		value: prefix,
 		connector: "OR",
 	}));
+	await revokeAssistantGrants(context, verification.value);
 	await adapter.deleteMany({
 		model: "verification",
 		where: [

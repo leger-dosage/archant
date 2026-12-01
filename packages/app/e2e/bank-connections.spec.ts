@@ -23,7 +23,7 @@ import {
 	SLOW_LINE,
 	UNREADABLE_BANK,
 } from "./fake-enable-banking.ts";
-import { daysAgo, euros, expect, test, typed, uniqueName } from "./fixtures.ts";
+import { accountMenu, daysAgo, euros, expect, test, typed, uniqueName } from "./fixtures.ts";
 import {
 	BANK_APPLICATION_ID,
 	BANK_KEY_FILE,
@@ -903,9 +903,7 @@ test("a linked card's toggle saves and reads back, beside the credit its bank's 
 
 	await page.goto(`/accounts/${cardId}`);
 	const openEdit = async () => {
-		await page
-			.getByRole("button", { name: `Actions du compte ${FAKE_ACCOUNTS.card.name}` })
-			.click();
+		await accountMenu(page, FAKE_ACCOUNTS.card.name).click();
 		await page.getByRole("menuitem", { name: "Modifier" }).click();
 		const dialog = page.getByRole("dialog", { name: "Modifier le compte" });
 		await expect(dialog).toBeVisible();
@@ -966,9 +964,7 @@ test("a linked account's menu offers unlinking but no deletion, and its page lea
 
 	await page.goto(`/accounts/${accountId}`);
 	// The bank's name is the institution's placeholder, the field itself empty.
-	await page
-		.getByRole("button", { name: `Actions du compte ${FAKE_ACCOUNTS.checking.name}` })
-		.click();
+	await accountMenu(page, FAKE_ACCOUNTS.checking.name).click();
 	await page.getByRole("menu").getByRole("menuitem", { name: "Modifier" }).click();
 	const edit = page.getByRole("dialog", { name: "Modifier le compte" });
 	await edit.getByText("Détails supplémentaires").click();
@@ -979,9 +975,7 @@ test("a linked account's menu offers unlinking but no deletion, and its page lea
 	await expect(edit.getByLabel("Nom de l'institution")).toHaveValue("");
 	await edit.getByRole("button", { name: "Annuler" }).click();
 	await expect(edit).toBeHidden();
-	await page
-		.getByRole("button", { name: `Actions du compte ${FAKE_ACCOUNTS.checking.name}` })
-		.click();
+	await accountMenu(page, FAKE_ACCOUNTS.checking.name).click();
 	const menu = page.getByRole("menu");
 	await expect(menu.getByRole("menuitem")).toHaveText([
 		"Modifier",
@@ -1005,9 +999,7 @@ test("a linked account's menu offers unlinking but no deletion, and its page lea
 	await toTransactions(page);
 	await columnAccount(page, accountId).click();
 	await expect(page).toHaveURL(new RegExp(`/accounts/${accountId}$`, "u"));
-	await page
-		.getByRole("button", { name: `Actions du compte ${FAKE_ACCOUNTS.checking.name}` })
-		.click();
+	await accountMenu(page, FAKE_ACCOUNTS.checking.name).click();
 	const unlinked = page.getByRole("menu");
 	await expect(unlinked.getByRole("menuitem", { name: "Supprimer le compte" })).toBeVisible();
 	await expect(unlinked.getByRole("menuitem", { name: /^Déconnecter Banque Démo/u })).toHaveCount(

@@ -286,6 +286,9 @@ describe("GET /api/transactions/:id/attachments/:attachmentId", () => {
 		expect(response.headers.get("content-security-policy")).toBe(
 			"default-src 'self'; script-src 'self' 'sha256-rAeCpAn2Kteerk13PeCDOI8kvlaCDjXxkwzZgMe0DQU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://enablebanking.com https://api.enablebanking.com; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; frame-ancestors 'none'; sandbox",
 		);
+		expect(response.headers.get("permissions-policy")).toBe(
+			"camera=(), microphone=(), geolocation=(), usb=(), payment=(), fullscreen=()",
+		);
 		expect(new Uint8Array(await response.arrayBuffer())).toEqual(PDF);
 	});
 
