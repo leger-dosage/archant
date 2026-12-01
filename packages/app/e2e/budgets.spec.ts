@@ -840,6 +840,12 @@ test("what a category leaves carries into the next month set up, while its switc
 	});
 });
 
+/** `iso`, a date, at UTC midnight, so no time zone shifts its day. */
+const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+const format = (options: Intl.DateTimeFormatOptions) =>
+	new Intl.DateTimeFormat("fr-FR", { ...options, timeZone: "UTC" });
+
 test("a budget starting on the 25th uses its dates for the picker and transactions", async ({
 	page,
 	request,
@@ -850,23 +856,31 @@ test("a budget starting on the 25th uses its dates for the picker and transactio
 	const current = daysAgo(0);
 	const currentMonth =
 		Number(current.slice(8)) < 25 ? shiftMonth(current.slice(0, 7), -1) : current.slice(0, 7);
-	// The shared database keeps this budget. Keep its dates beyond later tests' current period.
-	const year = Number(current.slice(0, 4)) + 1;
-	const month = `${year}-01`;
-	const range = `25 janv. - 24 février ${year}`;
-	const account = await api.openAccount({ openingDate: `${year - 1}-12-01`, openingBalance: "0" });
+	// A budget keeps the dates it was created with, and the shared database keeps
+	// the other tests' budgets: `budget-bill-reservations.spec.ts` saves next
+	// month's from the 1st. Three or four periods ahead, never December so that
+	// the picker lists the next month, no test saves this one, its transactions stay
+	// within the 366 days an entry may be dated ahead, and later tests' current
+	// period is untouched.
+	const ahead = shiftMonth(currentMonth, 3);
+	const month = ahead.endsWith("-12") ? shiftMonth(ahead, 1) : ahead;
+	const next = shiftMonth(month, 1);
+	const from = format({ day: "numeric", month: "short" }).format(utc(`${month}-25`));
+	const to = format({ day: "numeric", month: "long", year: "numeric" }).format(utc(`${next}-24`));
+	const range = `${from} - ${to}`;
+	const account = await api.openAccount({ openingDate: daysAgo(0), openingBalance: "0" });
 	const category = await api.createCategory({ name: uniqueName("Courses après la paie") });
-	const label = "Opération du 24 février";
+	const label = "Opération du dernier jour";
 
 	try {
 		const inside = await api.addTransaction(account.id, {
-			date: `${year}-02-24`,
+			date: `${next}-24`,
 			label,
 			amount: "-37",
 		});
 		const outside = await api.addTransaction(account.id, {
-			date: `${year}-02-25`,
-			label: "Opération du 25 février",
+			date: `${next}-25`,
+			label: "Opération du lendemain",
 			amount: "-40",
 		});
 		await api.categorise([inside, outside], category.id);
@@ -878,7 +892,7 @@ test("a budget starting on the 25th uses its dates for the picker and transactio
 		await expect(page).toHaveURL(`/budgets/${currentMonth}`);
 
 		// Plan uses the household's date, even when the browser's clock is different.
-		await page.clock.setFixedTime(new Date(`${year}-02-03T12:00:00Z`));
+		await page.clock.setFixedTime(new Date(`${next}-03T12:00:00Z`));
 		await page.goto("/plan");
 		await page.getByRole("link", { name: "Voir le budget complet" }).click();
 		await expect(page).toHaveURL(`/budgets/${currentMonth}`);
@@ -889,8 +903,10 @@ test("a budget starting on the 25th uses its dates for the picker and transactio
 			name: `Choisir un mois, ${range}`,
 		});
 		await picker.click();
-		await page.getByRole("link", { name: "février", exact: true }).click();
-		await expect(page).toHaveURL(`/budgets/${year}-02`);
+		await page
+			.getByRole("link", { name: format({ month: "long" }).format(utc(`${next}-01`)), exact: true })
+			.click();
+		await expect(page).toHaveURL(`/budgets/${next}`);
 		await page.getByRole("link", { name: "Mois précédent" }).click();
 		await expect(picker).toBeVisible();
 		await expect(summary(page)).toContainText(`${euros(3_700)} dépensés`);
@@ -907,13 +923,13 @@ test("a budget starting on the 25th uses its dates for the picker and transactio
 		await card(page, category.name).click();
 		const sheet = page.getByRole("dialog", { name: category.name });
 		await expect(sheet.getByText(label)).toBeVisible();
-		await expect(sheet.getByText("Opération du 25 février")).toHaveCount(0);
+		await expect(sheet.getByText("Opération du lendemain")).toHaveCount(0);
 		await sheet.getByRole("link", { name: "Voir toutes les opérations" }).click();
 		await expect(page).toHaveURL(
 			(url) =>
 				url.pathname === "/transactions" &&
-				url.searchParams.get("from") === `${year}-01-25` &&
-				url.searchParams.get("to") === `${year}-02-24`,
+				url.searchParams.get("from") === `${month}-25` &&
+				url.searchParams.get("to") === `${next}-24`,
 		);
 		await expect(page.getByText(label)).toBeVisible();
 	} finally {
