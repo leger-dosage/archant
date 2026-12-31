@@ -38,7 +38,12 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Temporary files in memory, test databases among them: a commit to a
+      # file waits for an fsync, and the runner's disk can stall. In CI run
+      # 50021460498 three tests that fsync 20 to 83 times ran past Vitest's 5 s.
       - run: pnpm ${{ matrix.command }}
+        env:
+          TMPDIR: /dev/shm
       # Keep the required job name while checking the OpenSpec documents.
       - if: matrix.command == 'lint:format'
         run: pnpm lint:spec
