@@ -113,6 +113,8 @@ Vitest for unit and integration tests, Playwright for end-to-end. Coverage is ex
 
 No test reaches the network. An unmocked request fails the test that sent it, naming the URL.
 
+CI runs `pnpm test` with `TMPDIR=/dev/shm`, so test databases live in memory: on the runner's disk, a test that commits a few dozen times can wait seconds on `fsync` and exceed Vitest's 5 s timeout.
+
 In `@archant/api`, `pnpm test` runs two Vitest projects in turn: `unit`, with coverage, then `volume`, which is `packages/api/src/services/history-volume.spec.ts` alone. It seeds 100,000 transactions over ten years and times NFR10 and asserts the query plans; it runs apart and without coverage because beside the other files and instrumented it times the machine's load, not the code. `pnpm --filter @archant/api exec vitest run --project volume` runs it alone.
 
 End-to-end tests live in `packages/app/e2e/`. They need Chromium once per machine: `pnpm --filter @archant/app exec playwright install chromium`. `pnpm test:e2e` builds the interface, then starts one server on port 8788 that serves it beside the API, as the container does, against a fresh SQLite file the server migrates itself. It runs beside the dev servers without touching `local.db`. That server trusts loopback as a reverse proxy, so the `clientAddress` fixture can give each test its own `x-forwarded-for`, and with it its own sign-in rate-limit bucket. Tests create their own accounts through the API, then drive the interface by role and accessible name.
