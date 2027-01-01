@@ -21,12 +21,6 @@ updates:
       # any other version fails the install until the patch is rewritten for
       # it. Bumping ofx-js is a manual change, patch included.
       - dependency-name: ofx-js
-      # Since 1.10.0, a click made while a dialog closes dismisses the dialog
-      # that click opens: a bill clicked right after Escape opened, then closed
-      # at once. Later releases are proposed again, and `bills.spec.ts` checks
-      # them.
-      - dependency-name: radix-ui
-        versions: ["1.10.0", "1.10.1"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:

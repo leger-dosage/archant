@@ -9,7 +9,7 @@ Forty-odd packages are behind, and `pnpm audit` reports 60 advisories on `main`,
 - Every package moves to its latest release within its current major, `hono`, `nodemailer`, `i18next`, `react-i18next`, `@types/node` and the fonts included, which #390 leaves out. The lockfile's transitive packages are refreshed too, which is what clears most advisories.
 - `@better-auth/core` and `@better-auth/passkey` take the caret AGENTS.md requires.
 - The code the newer linters refuse is fixed, never silenced.
-- `radix-ui` stops at 1.9.1, and Dependabot skips 1.10.0 and 1.10.1. Since 1.10.0, a click made while a dialog closes dismisses the dialog that click opens: a bill clicked again right after Escape opens and closes at once.
+- `radix-ui` stops at 1.9.1, and Dependabot skips 1.10.0 and 1.10.1. Both fail two sheet tests: a bill clicked again right after Escape opens and closes at once. Corrected after the merge: the defect dates from 1.6.0, not 1.10.0, and 1.9.1 has it too ([radix-ui/primitives#4494](https://github.com/radix-ui/primitives/issues/4494)). 1.10.0 only stops hiding the page from role locators while a dialog closes, so the tests no longer wait for the end of its animation. The change `reopen-a-sheet-while-it-closes` works around the defect and lifts the hold.
 - Two tests of `packages/app/e2e/dashboard-layout.spec.ts` wait for every widget before they read the layout. They raced with the widgets that load last, on `main` too.
 - `docs/tech-stack.md` states the installed versions.
 
