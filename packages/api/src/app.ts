@@ -346,7 +346,7 @@ function cacheControl(value: string): MiddlewareHandler {
  * revalidated: an `index.html` cached across an upgrade would ask for assets
  * the new build no longer has.
  */
-function serveInterface(app: Hono<SessionEnv>, root: string) {
+function serveInterface(app: Pick<Hono<SessionEnv>, "get">, root: string) {
 	app.get(
 		"/assets/*",
 		cacheControl("public, max-age=31536000, immutable"),

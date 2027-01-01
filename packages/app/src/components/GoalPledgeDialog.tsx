@@ -72,9 +72,11 @@ export function GoalPledgeDialog({ goal }: { goal: GoalData }) {
 			await create.mutateAsync({ amount, accountId: selected.accountId });
 			setOpen(false);
 		} catch (error) {
-			if (
-				!(error instanceof ApiError && error.code === "VALIDATION_ERROR" && error.fields.length > 0)
-			) {
+			if (!(
+				error instanceof ApiError &&
+				error.code === "VALIDATION_ERROR" &&
+				error.fields.length > 0
+			)) {
 				showErrorToast(errorCodeOf(error));
 			}
 		}
