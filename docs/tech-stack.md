@@ -57,7 +57,7 @@ It is younger than the rest of the stack, announced as beta in February 2026 eve
 | `i18next` / `react-i18next`                                     | 26.7.x / 17.1.x       | French strings from `locales/fr.json`                      |
 | `tailwindcss` / `@tailwindcss/vite`                             | 4.3.x                 | Styling and the DESIGN.md tokens                           |
 | `shadcn` (CLI, and its `tailwind.css`)                          | 4.24.x                | Copies components into `src/components/ui/`                |
-| `radix-ui`                                                      | 1.9.x                 | Primitives behind the shadcn components                    |
+| `radix-ui`                                                      | 1.10.x                | Primitives behind the shadcn components                    |
 | `class-variance-authority` / `cn` / `tw-animate-css`            | 0.7.x / 0.5.x / 1.5.x | shadcn component variants, class merging, animations       |
 | `cmdk`                                                          | 1.1.x                 | Searchable pickers, through `ui/command.tsx`               |
 | `qrcode.react`                                                  | 4.2.x                 | The QR code that sets up two-factor sign-in                |

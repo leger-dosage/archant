@@ -7,6 +7,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { usePressEndsExit } from "@/hooks/usePressEndsExit";
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
 	return <SheetPrimitive.Root data-slot="sheet" {...props} />;
@@ -46,15 +47,17 @@ function SheetContent({
 	side = "right",
 	showCloseButton = true,
 	...props
-}: React.ComponentProps<typeof SheetPrimitive.Content> & {
+}: React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content> & {
 	side?: "top" | "right" | "bottom" | "left";
 	showCloseButton?: boolean;
 }) {
 	const { t } = useTranslation();
+	const { portalKey, contentRef } = usePressEndsExit();
 	return (
-		<SheetPortal>
+		<SheetPortal key={portalKey}>
 			<SheetOverlay />
 			<SheetPrimitive.Content
+				ref={contentRef}
 				data-slot="sheet-content"
 				data-side={side}
 				className={cn(

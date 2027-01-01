@@ -22,6 +22,7 @@ Use `pnpm exec openspec list` for current status. For work beyond the archived p
 
 ## Completed changes
 
+- [Reopen a sheet while it closes](changes/archive/2027-01-01-reopen-a-sheet-while-it-closes/proposal.md).
 - [Update outdated dependencies](changes/archive/2027-01-01-update-outdated-dependencies/proposal.md).
 - [Keep distinct bank lines apart and name them as Sure](changes/archive/2026-11-29-keep-distinct-bank-lines-apart-and-name-them-as-sure/proposal.md).
 - [Read Mint amounts and guard CSV cells](changes/archive/2026-11-29-read-mint-amounts-and-guard-csv-cells/proposal.md), from Sure `cd7a0e43c` and `402ae5b62`.

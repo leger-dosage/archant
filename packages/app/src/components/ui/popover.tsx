@@ -2,6 +2,8 @@ import { cn } from "cn";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import * as React from "react";
 
+import { usePressEndsExit } from "@/hooks/usePressEndsExit";
+
 function Popover({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
 	return <PopoverPrimitive.Root data-slot="popover" {...props} />;
 }
@@ -15,10 +17,13 @@ function PopoverContent({
 	align = "center",
 	sideOffset = 4,
 	...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+}: React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>) {
+	const { portalKey, contentRef } = usePressEndsExit();
+
 	return (
-		<PopoverPrimitive.Portal>
+		<PopoverPrimitive.Portal key={portalKey}>
 			<PopoverPrimitive.Content
+				ref={contentRef}
 				data-slot="popover-content"
 				align={align}
 				sideOffset={sideOffset}
