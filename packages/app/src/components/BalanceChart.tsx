@@ -37,7 +37,7 @@ import { comparisonText, isShortHistory } from "@/lib/periods";
  * What the chart draws: an account's balance history or the household's net
  * worth, both one point per day of a period with its change.
  */
-export type ChartHistory = Pick<
+type ChartHistory = Pick<
 	BalanceHistoryData,
 	"period" | "periodFrom" | "from" | "to" | "currency" | "points" | "change"
 >;

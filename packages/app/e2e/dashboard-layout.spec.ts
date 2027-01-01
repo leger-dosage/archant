@@ -17,6 +17,12 @@ const widget = (page: Page, title: string) =>
 const region = (page: Page, title: string) =>
 	page.getByRole("region", { name: title, exact: true });
 
+/**
+ * Some widgets, such as « Sorties », join the page once their own
+ * request answers: keys read before then miss them, and differ from a later read.
+ */
+const everyWidgetLoaded = async (page: Page) => page.waitForLoadState("networkidle");
+
 /** The shown widgets' keys, in the order the page lays them out. */
 const shownKeys = (page: Page) =>
 	grid(page)
@@ -248,6 +254,7 @@ test("a widget dropped back on its own place stays there and saves nothing", asy
 
 	await page.goto("/");
 	await expect(region(page, "Bilan")).toBeVisible();
+	await everyWidgetLoaded(page);
 	const before = await shownKeys(page);
 	const grip = region(page, "Bilan").getByRole("button", {
 		name: "Glisser pour réorganiser la section",
@@ -343,6 +350,7 @@ test.describe("on a phone", () => {
 		await page.goto("/");
 		const own = grid(page).getByRole("listitem").first();
 		await expect(own).toBeVisible();
+		await everyWidgetLoaded(page);
 		const before = await shownKeys(page);
 		const point = await middleOf(own);
 

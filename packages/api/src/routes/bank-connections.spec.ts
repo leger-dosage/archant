@@ -35,7 +35,8 @@ import {
 
 useSignedInApp();
 
-const fieldsOf = async (response: Response) => errorBody.parse(await response.json()).error;
+const fieldsOf = async (response: Pick<Response, "json">) =>
+	errorBody.parse(await response.json()).error;
 
 async function connectedApp() {
 	const requests = mockProvider();
