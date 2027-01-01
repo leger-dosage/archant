@@ -139,13 +139,17 @@ Archant SHALL show outstanding qualifying bill payments on the corresponding bud
 
 ### Requirement: Category spending statistics
 
-Archant SHALL show on each envelope's sheet its category's median and average monthly spending, as Sure's `median_monthly_expense` and `avg_monthly_expense`, from the category's own counted rows over the whole history, grouped by the period of the budget shown. The median SHALL take the periods holding a line. The average SHALL count every period from the category's first one with a line to its end period, at most twelve, a period without a line counting as zero, as Sure's `IncomeStatement::CategoryStats` since #5018.
+Archant SHALL show on each envelope's sheet its category's median and average monthly spending, as Sure's `median_monthly_expense` and `avg_monthly_expense`, from the category's own counted rows over the whole history, grouped by the period of the budget shown. The median SHALL take the periods holding a line.
 
 #### Scenario: Count a month without spending as zero
 
 - **GIVEN** a category spent 300 € once, in the first of four past months that each hold a counted row of the household
 - **WHEN** a member opens its envelope's sheet
 - **THEN** « Moyenne » reads 75 € and « Médiane » 300 €.
+
+### Requirement: Periods counted in the average category spending
+
+The average SHALL count every period from the category's first one with a line to its end period, at most twelve, a period without a line counting as zero, as Sure's `IncomeStatement::CategoryStats` since #5018.
 
 #### Scenario: Start at the category's own first month
 
