@@ -82,13 +82,17 @@ Archant SHALL accept the supported Sure create_goal inputs and match active depo
 
 ### Requirement: Sure's `get_income_statement` monthly insights
 
-Archant SHALL compute `get_income_statement`'s `insights.median_monthly_income`, `median_monthly_expenses` and `avg_monthly_expenses` over the calendar months of the requested period, from the same counted rows as the period's totals, as Sure's `31269e676`. A side SHALL count a month that holds at least one of its lines, a 0,00 expense included, and leave out the others. The median of an even count of months SHALL be the mean of the middle two. A side without a month SHALL give 0. `net_income` and `savings_rate` SHALL stay the period's, and an answer with `account_ids` SHALL carry no insights.
+Archant SHALL compute `get_income_statement`'s `insights.median_monthly_income`, `median_monthly_expenses` and `avg_monthly_expenses` over the calendar months of the requested period, from the same counted rows as the period's totals, as Sure's `31269e676`. The median of an even count of months SHALL be the mean of the middle two. `net_income` and `savings_rate` SHALL stay the period's, and an answer with `account_ids` SHALL carry no insights.
 
 #### Scenario: Insights cover only the requested period
 
 - **GIVEN** expenses of 300,00 in January 2021, 100,00 in February, 150,00 and 50,00 in March, an income of 1 000,00 in March, and an expense of 5 000,00 and an income of 9 000,00 in June
 - **WHEN** an assistant calls `get_income_statement` from 2021-01-01 to 2021-03-31
 - **THEN** `median_monthly_expenses` and `avg_monthly_expenses` read 200,00 € and `median_monthly_income` reads 1 000,00 €, June left out.
+
+### Requirement: Months counted in the monthly insights
+
+A side SHALL count a month that holds at least one of its lines, a 0,00 expense included, and leave out the others. A side without a month SHALL give 0.
 
 #### Scenario: A month whose only expense is zero counts
 

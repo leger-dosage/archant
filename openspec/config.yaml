@@ -21,3 +21,4 @@ operations:
     guidance:
       - Sync the specification delta and archive the change in the same pull request as its implementation.
       - When archiving a migrated proposal, update its links in openspec/README.md.
+skillsScope: project

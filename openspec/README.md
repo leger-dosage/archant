@@ -6,13 +6,13 @@
 
 Install the repository dependencies with `pnpm install --frozen-lockfile`. Use the OpenSpec version from the lockfile through `pnpm exec openspec`.
 
-1. Find an existing proposal with `pnpm exec openspec list`. For a new proposal, use `$openspec-propose` in Codex or `/opsx:propose` in Claude Code.
+1. Find an existing proposal with `pnpm exec openspec list`. For a new proposal, use `$openspec-propose` in Codex or `/openspec-propose` in Claude Code.
 2. Read the existing specification and any prerequisites. Update the proposal and delta when the implementation would change the agreed behaviour.
-3. Implement with `$openspec-apply-change` or `/opsx:apply`. Check off the tasks as each passes.
-4. Archive the completed change with `$openspec-archive-change` or `/opsx:archive` and sync its delta.
+3. Implement with `$openspec-apply-change` or `/openspec-apply-change`. Check off the tasks as each passes.
+4. Archive the completed change with `$openspec-archive-change` or `/openspec-archive-change` and sync its delta.
 5. Run the [repository checks](../CONTRIBUTING.md#check-it), including `pnpm lint:spec`. Commit the reference specification and archived change with the implementation.
 
-The agent integrations are checked in. Refresh them with `pnpm exec openspec init --tools codex,claude --profile core` when updating the OpenSpec tooling. OpenSpec documents its [project layout and workflow](https://github.com/Fission-AI/OpenSpec/blob/main/docs/README.md).
+The agent skills are checked in under `.agents/skills/`, which `.claude/skills` links to. To update OpenSpec, change its exact version in `package.json`, run `pnpm install`, then `pnpm exec openspec init --scope project --tools codex,claude --profile core`. The command rewrites the `openspec*` folders, so put repository guidance in [`config.yaml`](config.yaml) instead. OpenSpec documents its [project layout and workflow](https://github.com/Fission-AI/OpenSpec/blob/main/docs/README.md).
 
 ## Pending changes
 
