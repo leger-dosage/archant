@@ -6,7 +6,7 @@
 # The interface is plain JavaScript, the same bundle for every platform, so it
 # builds on the machine running the build. Under emulation, as for the arm64
 # release image, it would take several times as long for the same files.
-FROM --platform=$BUILDPLATFORM node:24-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS builder
+FROM --platform=$BUILDPLATFORM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 WORKDIR /app
 RUN corepack enable
 
@@ -22,7 +22,7 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm app build
 
-FROM node:24-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS runner
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 RUN corepack enable
