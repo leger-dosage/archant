@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { toMinorUnits } from "@archant/data/money";
 
-import { decimalOf, formatMoney } from "./sure-money.ts";
+import { decimalOf, formatMoney, sureDecimalText } from "./sure-money.ts";
 
 const money = (amount: number, currency: string) => ({ amount: toMinorUnits(amount), currency });
 
@@ -32,5 +32,12 @@ describe("decimalOf", () => {
 		expect(decimalOf(money(-1234, "EUR"))).toBe("-12.34");
 		expect(decimalOf(money(1500, "TND"))).toBe("1.5");
 		expect(decimalOf(money(1235, "JPY"))).toBe("1235.0");
+	});
+});
+
+describe("sureDecimalText", () => {
+	it("refuses a text far longer than any amount, whatever it holds", () => {
+		expect(sureDecimalText(`0.${"0".repeat(61)}1`)).toBe(`0.${"0".repeat(61)}1`);
+		expect(sureDecimalText(`0.${"0".repeat(62)}1`)).toBeNull();
 	});
 });

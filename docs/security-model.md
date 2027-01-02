@@ -105,7 +105,7 @@ A key created in « Réglages » › « Clés API » opens `/api/v1` and nothing
 
 The key holds 32 random bytes and is shown once. The database stores only its SHA-256, so neither a copy of the file nor a backup gives a working key. Whoever holds a key needs no password and no second factor: keep it as you would a password, prefer read only, and watch its last use, to the minute, on the settings page.
 
-A key has no expiry date, and a change of password keeps it, where the same change disconnects assistants: a script would otherwise stop without a word. After a stolen password, revoke the keys too. Revoking one applies to its next request. Demoting or removing its owner revokes it, and a later promotion does not restore it. An unknown, revoked or missing key gets the same `401` on every path, whether the path exists or not. There is no rate limit, as in a self-hosted Sure; 256 random bits leave nothing to guess.
+A key has no expiry date, and a change of password keeps it, where the same change disconnects assistants: a script would otherwise stop without a word. After a stolen password, revoke the keys too. Revoking one applies to its next request. Demoting or removing its owner revokes it, and a later promotion does not restore it. An unknown, revoked or missing key gets the same `401` on every path, whether the path exists or not, before the body is read. No cache keeps an answer. There is no rate limit, as in a self-hosted Sure; 256 random bits leave nothing to guess.
 
 ## Invitations
 

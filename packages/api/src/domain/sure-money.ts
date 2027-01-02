@@ -59,6 +59,9 @@ export function decimalOf(money: Money): string {
 /** A decimal text as Sure's `BigDecimal(value.to_s)` reads it: a sign, digits, a fraction. */
 const DECIMAL_TEXT = /^([+-]?)(\d*)(?:\.(\d+))?$/u;
 
+/** Far above any amount. Dropping the trailing zeros of a longer text takes seconds. */
+const MAX_DECIMAL_LENGTH = 64;
+
 /**
  * Sure's `amount`, a JSON number read through `String(number)` or a decimal
  * string, as a plain decimal text: `"-12.5"`, `"0.5"`, `"175000"`. Built
@@ -66,7 +69,8 @@ const DECIMAL_TEXT = /^([+-]?)(\d*)(?:\.(\d+))?$/u;
  * read as a number.
  */
 export function sureDecimalText(value: string | number): string | null {
-	const match = DECIMAL_TEXT.exec(String(value).trim());
+	const text = String(value).trim();
+	const match = text.length > MAX_DECIMAL_LENGTH ? null : DECIMAL_TEXT.exec(text);
 	const [, sign = "", integer = "", fraction = ""] = match ?? [];
 
 	if (match === null || (integer === "" && fraction === "")) {

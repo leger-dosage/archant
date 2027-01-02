@@ -22,6 +22,7 @@ Use `pnpm exec openspec list` for current status. For work beyond the archived p
 
 ## Completed changes
 
+- [Harden the public API after its security review](changes/archive/2027-01-02-harden-public-api/proposal.md).
 - [Add Sure's transactions and valuations API](changes/archive/2027-01-02-transactions-and-valuations-api/proposal.md).
 - [Add API keys and Sure's accounts API](changes/archive/2027-01-02-api-keys-and-accounts-api/proposal.md).
 - [Reopen a sheet while it closes](changes/archive/2027-01-01-reopen-a-sheet-while-it-closes/proposal.md).

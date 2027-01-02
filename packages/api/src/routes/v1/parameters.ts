@@ -198,24 +198,39 @@ const FORM_TYPES = /^(?:application\/x-www-form-urlencoded|multipart\/form-data)
 /** `account[name]=x` and `transaction[tag_ids][]=x`, as Rails nests a form's fields. */
 const FORM_FIELD = /^(?<resource>[^[\]]+)\[(?<field>[^[\]]+)\](?<list>\[\])?$/u;
 
-async function formBody(c: Context): Promise<Record<string, unknown>> {
-	const body: Record<string, unknown> = {};
+/** The form's fields by name; a body that is no form is a bad request. */
+async function formFields(c: Context) {
+	try {
+		return Object.entries(await c.req.parseBody({ all: true }));
+	} catch {
+		throw badRequest();
+	}
+}
 
-	for (const [name, value] of Object.entries(await c.req.parseBody({ all: true }))) {
+async function formBody(c: Context): Promise<Record<string, unknown>> {
+	const body = new Map<string, unknown>();
+	// Filled in place: copying a resource for each of its fields would hold the
+	// server for seconds on a body of a few thousand.
+	const resources = new Map<string, Map<string, unknown>>();
+
+	for (const [name, value] of await formFields(c)) {
 		const { resource, field, list } = FORM_FIELD.exec(name)?.groups ?? {};
 		const values = [value].flat();
 
 		if (resource === undefined || field === undefined) {
-			body[name] = values.at(-1);
+			body.set(name, values.at(-1));
 		} else {
-			body[resource] = {
-				...record.safeParse(body[resource]).data,
-				[field]: list === undefined ? values.at(-1) : values,
-			};
+			const fields = resources.get(resource) ?? new Map<string, unknown>();
+			fields.set(field, list === undefined ? values.at(-1) : values);
+			resources.set(resource, fields);
 		}
 	}
 
-	return body;
+	for (const [resource, fields] of resources) {
+		body.set(resource, Object.fromEntries(fields));
+	}
+
+	return Object.fromEntries(body);
 }
 
 /** A JSON body, no body reading as an empty one; text that is not JSON is a bad request. */

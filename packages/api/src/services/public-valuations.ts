@@ -53,25 +53,28 @@ const bankBalance = () =>
 	]);
 
 /**
- * Records a balance, replacing one on its date. The day the bank's own balance
- * holds is refused: the account follows the bank that day, so the balance
- * recorded would change nothing.
+ * Refuses the day the bank's own balance holds: the account follows the bank
+ * that day, so a balance recorded there would change nothing.
  */
-export async function createPublicValuation(
-	deps: ServiceDeps,
-	accountId: string,
-	input: SnapshotInput,
-): Promise<{ valuation: ValuationRecord; replaced: boolean }> {
+async function refuseBankDay(deps: ServiceDeps, accountId: string, date: string): Promise<void> {
 	const { items } = await listValuations(
 		deps,
-		{ accountId, from: input.date, to: input.date, includeInactiveAccounts: true },
+		{ accountId, from: date, to: date, includeInactiveAccounts: true },
 		{ page: 1, pageSize: 10 },
 	);
 
 	if (items.some(({ kind }) => kind === "current_anchor")) {
 		throw bankBalance();
 	}
+}
 
+/** Records a balance, replacing one on its date, on any day but the bank's. */
+export async function createPublicValuation(
+	deps: ServiceDeps,
+	accountId: string,
+	input: SnapshotInput,
+): Promise<{ valuation: ValuationRecord; replaced: boolean }> {
+	await refuseBankDay(deps, accountId, input.date);
 	const { id, replacedExisting } = await createSnapshot(deps, accountId, input, {
 		afterToday: true,
 	});
@@ -80,8 +83,8 @@ export async function createPublicValuation(
 }
 
 /**
- * Changes a valuation as the interface would: a snapshot takes any value, the
- * opening anchor a new amount at its date. The bank's own balance takes notes
+ * Changes a valuation as the interface would: a snapshot takes any value but
+ * the bank's day, the opening anchor a new amount at its date. The bank's own balance takes notes
  * alone, since the next sync writes its amount again.
  */
 export async function updatePublicValuation(
@@ -92,6 +95,11 @@ export async function updatePublicValuation(
 	const written = notes === undefined ? {} : { notes };
 
 	if (kind === "reconciliation") {
+		// One already there, an account unlinked since, keeps its day.
+		if (reading !== undefined && reading.date !== date) {
+			await refuseBankDay(deps, accountId, reading.date);
+		}
+
 		await updateSnapshot(deps, id, { ...reading, ...written }, { afterToday: true });
 	} else if (reading === undefined) {
 		const { data, error } = valuationNotesSchema.safeParse(written);
