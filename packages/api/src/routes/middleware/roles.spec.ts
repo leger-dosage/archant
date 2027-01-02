@@ -57,6 +57,7 @@ const WRITING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const ADMIN_READS = [
 	"/api/bank-connections/setup",
 	"/api/bank-connections/settings",
+	"/api/api-keys",
 	"/api/assistants",
 	"/api/invitations",
 	"/api/members",
@@ -72,6 +73,7 @@ const WRITER_READS = {
 
 const ADMIN_WRITE_GROUPS = [
 	"/api/bank-connections",
+	"/api/api-keys",
 	"/api/assistants",
 	"/api/invitations",
 	"/api/members",

@@ -6,6 +6,7 @@
 	"exports": {
 		"./app": "./src/app.ts",
 		"./schemas/accounts": "./src/schemas/accounts.ts",
+		"./schemas/api-keys": "./src/schemas/api-keys.ts",
 		"./schemas/balances": "./src/schemas/balances.ts",
 		"./schemas/bills": "./src/schemas/bills.ts",
 		"./schemas/budgets": "./src/schemas/budgets.ts",

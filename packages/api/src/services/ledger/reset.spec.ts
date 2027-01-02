@@ -90,6 +90,7 @@ const RESET = [
 const KEPT = [
 	"budget_shares",
 	"__drizzle_migrations",
+	"api_keys",
 	"assistant_calls",
 	"auth_accounts",
 	"goals",

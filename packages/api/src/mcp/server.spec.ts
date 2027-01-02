@@ -16,6 +16,7 @@ import { recurringTransactions } from "@archant/data/schema/recurring-transactio
 
 import { server } from "../../vitest.setup.ts";
 import { addDays } from "../domain/dates.ts";
+import { formatMoney } from "../domain/sure-money.ts";
 import { AppError } from "../lib/errors.ts";
 import { createLogger } from "../lib/logger.ts";
 import * as accountsService from "../services/accounts.ts";
@@ -59,7 +60,7 @@ import {
 	toolNames,
 } from "../testing/assistant.ts";
 import { buildTestApp, createTestAuth, TEST_ORIGIN, withSession } from "../testing/auth.ts";
-import { formatMoney, percentage } from "./tool.ts";
+import { percentage } from "./tool.ts";
 
 useSignedInApp();
 

@@ -3564,6 +3564,7 @@
 			"tags": "Tags",
 			"recurring": "Recurring transactions",
 			"assistants": "AI assistants",
+			"apiKeys": "API keys",
 			"imports": "Imports",
 			"data": "Data",
 			"members": "Members",
@@ -3627,6 +3628,53 @@
 			"description": "This server's address is HTTP. Serve Archant over HTTPS, for example with Tailscale, then restart it."
 		}
 	},
+	"apiKeys": {
+		"title": "API keys",
+		"description": "Let your scripts and applications read your accounts, or change them if you allow it.",
+		"create": "New API key",
+		"list": "Active keys",
+		"scopes": {
+			"read": "Read only",
+			"read_write": "Read and write"
+		},
+		"scopeHelp": {
+			"read": "Reads the accounts you can see.",
+			"read_write": "Reads the accounts you can see and changes those you manage."
+		},
+		"createdAt": "created {{date}}",
+		"lastUsedAt": "last used {{date}}",
+		"neverUsed": "never used",
+		"revoke": "Revoke",
+		"revokeNamed": "Revoke {{name}}",
+		"revoked": "The key {{name}} is revoked.",
+		"revokeDialog": {
+			"title": "Revoke {{name}}?",
+			"description": "Any application using this key will lose access at once."
+		},
+		"empty": {
+			"title": "No API keys",
+			"description": "Create a key to reach your data from a script or an application."
+		},
+		"usage": {
+			"title": "Using a key",
+			"description": "Send the key in the X-Api-Key header of each request:",
+			"lifetime": "A key does not expire and still works after a password change. Revoke it if you lose it.",
+			"guide": "See the API guide"
+		},
+		"createDialog": {
+			"title": "Create an API key",
+			"description": "Give it a name that will help you recognise it.",
+			"name": "Name",
+			"namePlaceholder": "E.g. dashboard",
+			"nameTaken": "One of your active keys already has this name.",
+			"scope": "Permissions",
+			"submit": "Create key",
+			"keyTitle": "Key {{name}}",
+			"keyOnce": "This key will not be shown again. Copy it now and keep it safe: it gives access to your data.",
+			"copy": "Copy API key",
+			"done": "Done"
+		}
+	},
 	"members": {
 		"title": "Members",
 		"description": "The people who have access to Archant. An invited person chooses their own password from the link you send them.",
@@ -3654,7 +3702,7 @@
 				"done": "{{name}} is now a guest."
 			}
 		},
-		"revokesAdminAccess": "Their connected assistants and pending invitations will be revoked.",
+		"revokesAdminAccess": "Their connected assistants, API keys and pending invitations will be revoked.",
 		"removeDialog": {
 			"title": "Remove {{name}}?",
 			"description": "{{name}} will no longer have access to Archant: their sessions will be closed on all their devices. The household's accounts and transactions stay."

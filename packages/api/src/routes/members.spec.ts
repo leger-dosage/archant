@@ -10,6 +10,7 @@ import { rateLimits, users } from "@archant/data/schema/auth";
 import type { UserRole } from "@archant/data/user-roles";
 
 import { createLogger } from "../lib/logger.ts";
+import { createApiKey } from "../services/api-keys.ts";
 import { createInvitation } from "../services/invitations.ts";
 import { removeMember, setMemberRole } from "../services/members.ts";
 import { ownDatabase, template, useSignedInApp, valid } from "../testing/app.ts";
@@ -172,6 +173,11 @@ describe("PATCH /api/members/:id", () => {
 				role: "guest",
 			});
 			expect(ownInvitation.status).toBe(201);
+			const theirs = await createApiKey({ db }, other.id, { name: "Script", scope: "read" });
+			const own = await createApiKey({ db }, owner, { name: "Script", scope: "read" });
+			const statusWith = async (key: string) =>
+				(await bare().request("/api/v1/accounts", { headers: { "x-api-key": key } })).status;
+			expect(await statusWith(theirs.key)).toBe(200);
 			expect(await countOf("oauth_consents", "user_id", other.id)).toBe(1);
 			expect(await countOf("oauth_refresh_tokens", "user_id", other.id)).toBe(1);
 			logLines = [];
@@ -195,6 +201,8 @@ describe("PATCH /api/members/:id", () => {
 			expect(
 				(await send(admin(), "PATCH", `/api/members/${other.id}`, { role: "admin" })).status,
 			).toBe(200);
+			expect(await statusWith(theirs.key)).toBe(401);
+			expect(await statusWith(own.key)).toBe(200);
 			expect((await refresh(bare(), clientId, tokens.refresh_token)).ok).toBe(false);
 			expect(await countOf("oauth_consents", "user_id", other.id)).toBe(0);
 			expect(await countOf("invitations", "inviter_id", other.id)).toBe(0);
@@ -320,11 +328,13 @@ describe("DELETE /api/members/:id", () => {
 			role: "admin",
 		});
 		expect(invited.status).toBe(201);
+		await createApiKey({ db }, other.id, { name: "Script", scope: "read" });
 		logLines = [];
 
 		const { status } = await send(admin(), "DELETE", `/api/members/${other.id}`);
 
 		expect(status).toBe(200);
+		expect(await countOf("api_keys", "user_id", other.id)).toBe(0);
 		expect(await countOf("oauth_consents", "user_id", other.id)).toBe(0);
 		expect(await countOf("oauth_refresh_tokens", "user_id", other.id)).toBe(0);
 		expect(await countOf("oauth_access_tokens", "user_id", other.id)).toBe(0);

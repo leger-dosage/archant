@@ -7,6 +7,7 @@ import { sampleCategoryColor } from "@archant/data/category-presets";
 import { GOAL_KINDS } from "@archant/data/goals";
 import type { MinorUnits } from "@archant/data/money";
 
+import { formatMoney } from "../domain/sure-money.ts";
 import { AppError } from "../lib/errors.ts";
 import { listPageInput } from "../schemas/assistants/fields.ts";
 import { createGoalInput } from "../schemas/assistants/goals.ts";
@@ -17,7 +18,6 @@ import {
 	CREATES,
 	READ_ONLY,
 	defineTool,
-	formatMoney,
 	formatted,
 	pageOf,
 	pageOutput,

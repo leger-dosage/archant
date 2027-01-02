@@ -9,6 +9,8 @@
 		"pnpm-lock.yaml",
 		"LICENSE",
 		"docs/archive/bmad",
+		// Written by routes/v1/openapi.spec.ts.
+		"docs/api/openapi.json",
 		".agents",
 		".claude",
 		".cursor",

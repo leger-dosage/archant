@@ -71,7 +71,7 @@ test("a member is promoted, demoted, then removed, each after a confirmation, ap
 		await page.getByRole("menuitem", { name: "Passer membre" }).click();
 		const dialog = page.getByRole("alertdialog", { name: `Passer ${name} membre ?` });
 		await expect(dialog).toContainText(
-			"Ses assistants connectés et ses invitations en attente seront supprimés.",
+			"Ses assistants connectés, ses clés API et ses invitations en attente seront supprimés.",
 		);
 		await dialog.getByRole("button", { name: "Passer membre" }).click();
 

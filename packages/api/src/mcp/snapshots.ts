@@ -8,6 +8,7 @@ import {
 	ESTIMATED_PREFIX,
 	parseCitation,
 } from "../domain/balances/citation.ts";
+import { formatMoney } from "../domain/sure-money.ts";
 import { AppError } from "../lib/errors.ts";
 import { recordValuationInput, valuationsInput } from "../schemas/assistants/snapshots.ts";
 import { DEFAULT_PAGE_SIZE } from "../schemas/transactions.ts";
@@ -19,7 +20,6 @@ import {
 	REPLACES,
 	decimalOf,
 	defineTool,
-	formatMoney,
 	pageFieldsOf,
 	pageOutput,
 	refuse,

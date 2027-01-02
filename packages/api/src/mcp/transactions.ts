@@ -11,6 +11,7 @@ import { isCurrencyCode, toMinorUnits } from "@archant/data/money";
 import { BANK_CONNECTOR_IDS } from "@archant/data/schema/bank-connections";
 import { TRANSFER_KINDS, TRANSFER_STATUSES } from "@archant/data/transfer-kinds";
 
+import { formatMoney } from "../domain/sure-money.ts";
 import { AppError } from "../lib/errors.ts";
 import {
 	bulkUpdateTransactionsInput,
@@ -40,7 +41,6 @@ import {
 	REPLACES,
 	decimalOf,
 	defineTool,
-	formatMoney,
 	namedRef,
 	pageFieldsOf,
 	pageOf,

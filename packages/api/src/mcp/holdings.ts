@@ -6,9 +6,10 @@ import { formatMicros } from "@archant/data/micros";
 import type { Money, MinorUnits } from "@archant/data/money";
 import { toDecimalString, toMinorUnits } from "@archant/data/money";
 
+import { decimalsOf, formatMoney } from "../domain/sure-money.ts";
 import { holdingsInput } from "../schemas/assistants/holdings.ts";
 import { listHoldings } from "../services/holdings.ts";
-import { READ_ONLY, decimalsOf, defineTool, formatMoney, pageOf, pageOutput } from "./tool.ts";
+import { READ_ONLY, defineTool, pageOf, pageOutput } from "./tool.ts";
 
 /** Sure's page of holdings, which takes no `page_size`. */
 const PAGE_SIZE = 50;

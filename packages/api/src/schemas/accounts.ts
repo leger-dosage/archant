@@ -532,14 +532,28 @@ const additionalDetail = (max: number) =>
 		.nullable()
 		.transform((text) => (text === "" || text === null ? null : text));
 
+/** Sure's `normalize_institution_domain`: the host of an address pasted whole, `www.` left out. */
+function normalizeInstitutionDomain(value: string | null): string | null {
+	const host = (value ?? "")
+		.toLowerCase()
+		.replace(/^[a-z][a-z\d+.-]*:\/\//u, "")
+		.replace(/[/?#].*$/su, "")
+		.replace(/:\d+$/u, "")
+		.replace(/^www\./u, "");
+
+	return host === "" ? null : host;
+}
+
 /**
  * Sure's « Détails supplémentaires »: `institution_name`,
  * `institution_domain` and `notes`, each optional. The domain is not checked
- * for a format, as Sure's.
+ * for a format, as Sure's, but reduced to its host.
  */
 const additionalDetailsShape = {
 	institutionName: additionalDetail(DETAIL_TEXT_MAX_LENGTH).optional(),
-	institutionDomain: additionalDetail(DETAIL_TEXT_MAX_LENGTH).optional(),
+	institutionDomain: additionalDetail(DETAIL_TEXT_MAX_LENGTH)
+		.transform(normalizeInstitutionDomain)
+		.optional(),
 	notes: additionalDetail(ACCOUNT_NOTES_MAX_LENGTH).optional(),
 };
 

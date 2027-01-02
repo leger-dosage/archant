@@ -367,7 +367,7 @@ Archant asks each bank for 180 days of consent, or less when the bank allows les
 
 ## Connecting an assistant
 
-An AI assistant on your own machine can read Archant through MCP, the Model Context Protocol, at `/api/mcp`. It signs in as you, with your password and your second factor, and acts only with what you allow on the consent page. There is no API key to create or paste.
+An AI assistant on your own machine can read Archant through MCP, the Model Context Protocol, at `/api/mcp`. It signs in as you, with your password and your second factor, and acts only with what you allow on the consent page. It needs no API key.
 
 Assistants need `ARCHANT_URL` on HTTPS, or on `localhost` for development. On plain HTTP elsewhere the server starts without them: `/api/mcp` answers `404`, and « Réglages » › « Assistants IA » says HTTPS is required. [hosting.md](hosting.md#4-serve-archant-over-https) gets a certificate with Tailscale.
 
@@ -418,6 +418,27 @@ An assistant granted read only that calls a write tool gets a `403` with `WWW-Au
 The page lists each connected assistant with its access, the date you allowed it and its last call. « Déconnecter » takes effect at the assistant's next call: its access token is refused before its ten minutes are up, and its refresh token is deleted.
 
 Claude Desktop, claude.ai and ChatGPT reach an MCP server from their vendor's cloud, not from your machine, so they cannot reach an instance on a private network and are not supported. Do not open Archant to the internet for them.
+
+## Using the API
+
+Scripts and applications read Archant, and change it if you allow it, at `/api/v1`. The paths, fields and errors are those of [Sure's API](https://github.com/we-promise/sure/tree/main/docs/api), so a script written for Sure works with another address and key, for the routes Archant has: accounts today. [The parity page](sure-parity.md#other-areas) lists the few differences. [openapi.json](api/openapi.json) describes each of them, in the OpenAPI format most API clients import.
+
+An administrator creates a key in « Réglages » › « Clés API », at `/settings/api-keys`, with a name and either read-only or read and write access. The key is shown once. Send it in the `X-Api-Key` header:
+
+```bash
+curl -H "X-Api-Key: $ARCHANT_API_KEY" https://archant.example.org/api/v1/accounts
+
+curl -X PATCH https://archant.example.org/api/v1/accounts/<id> \
+  -H "X-Api-Key: $ARCHANT_API_KEY" -H "Content-Type: application/json" \
+  -d '{ "account": { "name": "Compte joint" } }'
+```
+
+- Compute with the `_cents` fields, whole numbers in the currency's minor unit. `balance` is the same amount written for a person, such as `1 234,50 €`.
+- Lists take `page` and `per_page`, 25 by default and 100 at most, and answer `pagination` with `total_pages`.
+- An error answers `{ "error": "...", "message": "..." }`: `401` for a missing or revoked key, `403` for a read-only key that writes or an account its owner cannot edit, `404` for an account they cannot see, `422` for a refused value.
+- The key acts as you: it sees the accounts you see. Create one per script, so that revoking one leaves the others.
+
+Over plain HTTP the key travels in clear: serve Archant over HTTPS before using it from another machine. [The security model](security-model.md#api-keys) says what a key allows.
 
 ## Scheduled synchronisation
 

@@ -91,3 +91,12 @@ Archant SHALL restrict access to owned and shared accounts and support personal 
 - **GIVEN** « Budgets personnels » on in the preferences
 - **WHEN** a member opens their budget
 - **THEN** it counts the accounts they own, as `budget.rb:173`; « Budget commun » keeps the shared one; « Partage de budget » grants « Lecture seule » or « Peut modifier », as `budget_share.rb`.
+
+### Requirement: API keys end with the administrator role
+
+Archant SHALL revoke a person's API keys when they stop being an administrator or are removed from the household. A later promotion SHALL NOT restore them.
+
+#### Scenario: Demote an administrator who holds a key
+
+- **WHEN** an administrator becomes a member, and is later promoted again
+- **THEN** requests with their former key are refused throughout.

@@ -2755,6 +2755,21 @@ describe("an account's institution and notes", () => {
 		});
 	});
 
+	it.each([
+		["https://www.ZKB.ch/", "zkb.ch"],
+		["zkb.ch:443/comptes?a=1", "zkb.ch"],
+		["www.zkb.ch#haut", "zkb.ch"],
+		["https://", null],
+	])("keeps the host alone of the domain %s, as Sure", async (given, kept) => {
+		const account = await openAccount({ institutionDomain: "avant.fr" });
+
+		const edited = await patchAccount(account.id, { institutionDomain: given });
+
+		expect(edited.body).toMatchObject({
+			data: { additionalDetails: { institutionDomain: kept } },
+		});
+	});
+
 	it("refuses a name or a domain past 255 characters and notes past 2000, never cut", async () => {
 		const account = await openAccount({ institutionName: "BNP" });
 		const tooLong = {

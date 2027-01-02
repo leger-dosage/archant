@@ -12,6 +12,7 @@ import {
 import type { MinorUnits } from "@archant/data/money";
 import { QIF_DATE_ORDERS } from "@archant/data/qif-options";
 
+import { formatMoney } from "../domain/sure-money.ts";
 import {
 	MAX_ASSISTANT_FILE_BYTES,
 	confirmImportInput,
@@ -26,7 +27,6 @@ import {
 	SETS,
 	decimalOf,
 	defineTool,
-	formatMoney,
 	formatted,
 	pluralize,
 } from "./tool.ts";

@@ -97,7 +97,7 @@ export type AccountGroup = {
 export type AccountList = { reportingCurrency: string; groups: AccountGroup[] };
 
 /** Each linked account's bank connection name, by bank account id, read once for a list. */
-async function bankNames(deps: ServiceDeps): Promise<Map<string, string>> {
+export async function bankNames(deps: ServiceDeps): Promise<Map<string, string>> {
 	const rows = await deps.db
 		.select({ id: bankAccounts.id, institutionName: bankConnections.institutionName })
 		.from(bankAccounts)

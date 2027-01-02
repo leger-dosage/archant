@@ -2,6 +2,7 @@ import type { TempDatabase } from "../testing/temp-database.ts";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { users } from "@archant/data/schema/auth";
 import { oauthAccessTokens, oauthConsents, oauthRefreshTokens } from "@archant/data/schema/oauth";
 
 import { createLogger } from "../lib/logger.ts";
@@ -15,6 +16,7 @@ import {
 	withSession,
 } from "../testing/auth.ts";
 import { createTempDatabase } from "../testing/temp-database.ts";
+import { authenticateApiKey, createApiKey } from "./api-keys.ts";
 import { createAuth } from "./auth.ts";
 import { resetPassword } from "./password.ts";
 
@@ -105,6 +107,30 @@ describe("a password change", () => {
 
 		expect(change.status).toBe(200);
 		await expectRevoked(connected);
+	});
+
+	it("keeps the user's API keys, as Sure", async () => {
+		const connected = await connectedAssistant();
+		const db = temp?.db;
+		const user = await db?.select({ id: users.id }).from(users).get();
+
+		if (db === undefined || user === undefined) {
+			throw new Error("No administrator.");
+		}
+
+		const { key } = await createApiKey({ db }, user.id, { name: "Script", scope: "read" });
+
+		const change = await connected.post(
+			"change-password",
+			{ currentPassword: ADMIN.password, newPassword: NEW_PASSWORD, revokeOtherSessions: true },
+			connected.cookie,
+		);
+
+		expect(change.status).toBe(200);
+		await expect(authenticateApiKey({ db }, key)).resolves.toEqual({
+			userId: user.id,
+			scope: "read",
+		});
 	});
 
 	it("keeps every assistant when the current password is wrong", async () => {
