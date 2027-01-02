@@ -8,10 +8,16 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 
-import { MAX_BODY_BYTES } from "../../lib/body-limit.ts";
+import { MAX_ATTACHMENTS_BODY_BYTES, MAX_BODY_BYTES } from "../../lib/body-limit.ts";
+import { MAX_CSV_BYTES } from "../../schemas/csv-imports.ts";
 import { authenticateApiKey, isWorkingApiKey } from "../../services/api-keys.ts";
 import { publicAccountsRoutes } from "./accounts.ts";
+import { publicAttachmentsRoutes } from "./attachments.ts";
+import { publicCategoriesRoutes } from "./categories.ts";
 import { PublicApiError, badRequest, publicErrorOf } from "./errors.ts";
+import { publicMerchantsRoutes } from "./merchants.ts";
+import { publicSplitsRoutes } from "./splits.ts";
+import { publicTagsRoutes } from "./tags.ts";
 import { publicTransactionsRoutes } from "./transactions.ts";
 import { publicValuationsRoutes } from "./valuations.ts";
 
@@ -60,20 +66,42 @@ function refuseUnknownKey(deps: PublicApiDeps): MiddlewareHandler {
 	};
 }
 
+/** The two writes that send files; any other body holds 64 KB. */
+const UPLOADS = [
+	// The file's own 10 MB are checked once the form is read.
+	{ path: /\/merchants$/u, maxSize: MAX_CSV_BYTES + MAX_BODY_BYTES, size: "10 MB" },
+	{
+		path: /\/transactions\/[^/]+\/attachments$/u,
+		maxSize: MAX_ATTACHMENTS_BODY_BYTES,
+		size: "25 MB",
+	},
+];
+
+const limitOf = ({ maxSize, size }: { maxSize: number; size: string }) =>
+	bodyLimit({
+		maxSize,
+		onError: () => {
+			throw new PublicApiError(
+				413,
+				"payload_too_large",
+				`The request body is larger than ${size}.`,
+			);
+		},
+	});
+
 /**
  * Reads the whole body, which Hono keeps, before the request takes its turn: a
  * slow client holds up no other. One that leaves halfway is its own mistake,
  * not a failure to log.
  */
 function readBody(): MiddlewareHandler {
-	const limit = bodyLimit({
-		maxSize: MAX_BODY_BYTES,
-		onError: () => {
-			throw new PublicApiError(413, "payload_too_large", "The request body is larger than 64 KB.");
-		},
-	});
+	const common = limitOf({ maxSize: MAX_BODY_BYTES, size: "64 KB" });
+	const uploads = UPLOADS.map((upload) => ({ path: upload.path, limit: limitOf(upload) }));
 
 	return async (c, next) => {
+		const upload =
+			c.req.method === "POST" ? uploads.find(({ path }) => path.test(c.req.path)) : undefined;
+		const limit = upload?.limit ?? common;
 		let read = false;
 
 		try {
@@ -154,7 +182,12 @@ export function publicApi(
 		.use("*", inHouseholdTimeZone)
 		.route("/accounts", publicAccountsRoutes(deps))
 		.route("/transactions", publicTransactionsRoutes(deps))
+		.route("/transactions", publicSplitsRoutes(deps))
+		.route("/transactions", publicAttachmentsRoutes(deps))
 		.route("/valuations", publicValuationsRoutes(deps))
+		.route("/categories", publicCategoriesRoutes(deps))
+		.route("/merchants", publicMerchantsRoutes(deps))
+		.route("/tags", publicTagsRoutes(deps))
 		.all("*", () => {
 			throw new PublicApiError(404, "not_found", "The requested resource was not found");
 		});

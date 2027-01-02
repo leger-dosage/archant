@@ -9,10 +9,12 @@ import { recurringTransactions } from "@archant/data/schema/recurring-transactio
 import type { Merchant } from "@archant/data/types";
 
 import { AppError } from "../lib/errors.ts";
+import { merchantSchema } from "../schemas/merchants.ts";
 import { countByMerchant, moveMerchant } from "./ledger/edits.ts";
 import { oneByOne } from "./ledger/shared.ts";
 import { assertNameFree } from "./names.ts";
 import { requireMatchingSeriesEditable } from "./recurring/access.ts";
+import { foldName } from "./sure-import-preflight.ts";
 
 export type MerchantSummary = {
 	id: string;
@@ -95,6 +97,56 @@ export async function createMerchant(
 	);
 
 	return getMerchant(deps, id);
+}
+
+/** A merchant as a file names it, unchecked. */
+type MerchantRow = { name: string; color: string | undefined; websiteUrl: string | undefined };
+
+/**
+ * Creates the merchants of a file in one transaction, as Sure's
+ * `MerchantsController#create`: a name already known, whatever its case, or a
+ * value that is refused skips its row, and the others go in. Returns the
+ * merchants created, in the file's order.
+ */
+export async function createMerchants(
+	deps: ServiceDeps,
+	rows: readonly MerchantRow[],
+): Promise<{ created: Merchant[]; skipped: number }> {
+	return deps.db.transaction(
+		async (tx) => {
+			const known = new Set(
+				(await tx.select({ name: merchants.name }).from(merchants)).map(({ name }) =>
+					foldName(name),
+				),
+			);
+			const created: Merchant[] = [];
+			const now = Date.now();
+
+			await oneByOne(rows, async (row) => {
+				const parsed = merchantSchema.safeParse(row);
+
+				if (!parsed.success || known.has(foldName(parsed.data.name))) {
+					return;
+				}
+
+				const { name, color, websiteUrl } = parsed.data;
+				const merchant: Merchant = {
+					id: crypto.randomUUID(),
+					name,
+					color: color ?? sampleCategoryColor(),
+					websiteUrl: websiteUrl ?? null,
+					createdAt: now,
+					updatedAt: now,
+				};
+				known.add(foldName(name));
+				created.push(merchant);
+				await tx.insert(merchants).values(merchant);
+			});
+
+			return { created, skipped: rows.length - created.length };
+		},
+		{ behavior: "immediate" },
+	);
 }
 
 /** Renames a merchant, and recolours it or changes its website when given. */

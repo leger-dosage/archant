@@ -47,6 +47,8 @@ const notFound = () => new AppError("NOT_FOUND", "No transaction has this id.");
 
 const attachmentNotFound = () => new AppError("NOT_FOUND", "No attachment has this id.");
 
+const sameBytes = (one: Uint8Array, other: Uint8Array) => Buffer.compare(one, other) === 0;
+
 /** Throws `NOT_FOUND` unless `id` names a transaction, a split's parent or line included. */
 async function requireTransaction(db: Pick<Transaction, "select">, id: string): Promise<void> {
 	const row = await db
@@ -59,6 +61,30 @@ async function requireTransaction(db: Pick<Transaction, "select">, id: string): 
 		throw notFound();
 	}
 }
+
+/** Refuses a transaction that would hold `count` files. */
+function refuseOverLimit(count: number): void {
+	if (count > MAX_ATTACHMENTS_PER_TRANSACTION) {
+		throw new AppError("VALIDATION_ERROR", "The request is invalid.", [
+			{ path: "file", code: "attachment_limit" },
+		]);
+	}
+}
+
+/** `file` as the list shows it lists it. */
+const itemOf = (transactionId: string, file: NewAttachment, createdAt: number): AttachmentItem => ({
+	id: crypto.randomUUID(),
+	transactionId,
+	filename: file.filename,
+	contentType: file.contentType,
+	byteSize: file.bytes.byteLength,
+	createdAt,
+});
+
+const rowOf = (item: AttachmentItem, { bytes }: NewAttachment) => ({
+	...item,
+	content: Buffer.from(bytes),
+});
 
 /**
  * Attaches a file to the transaction `transactionId` and returns it as the
@@ -84,24 +110,81 @@ export async function addAttachment(
 				.from(transactionAttachments)
 				.where(eq(transactionAttachments.transactionId, transactionId));
 
-			if (held.length >= MAX_ATTACHMENTS_PER_TRANSACTION) {
-				throw new AppError("VALIDATION_ERROR", "The request is invalid.", [
-					{ path: "file", code: "attachment_limit" },
-				]);
-			}
+			refuseOverLimit(held.length + 1);
 
-			const item: AttachmentItem = {
-				id: crypto.randomUUID(),
-				transactionId,
-				filename: file.filename,
-				contentType: file.contentType,
-				byteSize: file.bytes.byteLength,
-				createdAt: Date.now(),
-			};
-
-			await tx.insert(transactionAttachments).values({ ...item, content: Buffer.from(file.bytes) });
+			const item = itemOf(transactionId, file, Date.now());
+			await tx.insert(transactionAttachments).values(rowOf(item, file));
 
 			return item;
+		},
+		{ behavior: "immediate" },
+	);
+}
+
+/**
+ * Attaches every file of `files` or none, one already attached, or sent
+ * twice, kept once: a script that retries adds nothing. Returns each
+ * distinct file's attachment, in the order sent. Sure compares SHA-256
+ * digests it stores; here only the files of the same size are read, within
+ * the transaction. Throws as `addAttachment`.
+ */
+export async function addMissingAttachments(
+	deps: ServiceDeps,
+	transactionId: string,
+	files: readonly NewAttachment[],
+	_options: { origin: Origin },
+): Promise<AttachmentItem[]> {
+	const distinct = files.filter(
+		(file, index) => !files.slice(0, index).some((earlier) => sameBytes(earlier.bytes, file.bytes)),
+	);
+
+	return deps.db.transaction(
+		async (tx) => {
+			await requireEntry({ ...deps, db: tx }, transactionId, "annotate");
+			await requireTransaction(tx, transactionId);
+
+			const held = await tx
+				.select(itemColumns)
+				.from(transactionAttachments)
+				.where(eq(transactionAttachments.transactionId, transactionId))
+				.orderBy(asc(transactionAttachments.createdAt), asc(transactionAttachments.id));
+			const sameSize = await tx
+				.select({ id: transactionAttachments.id, content: transactionAttachments.content })
+				.from(transactionAttachments)
+				.where(
+					and(
+						eq(transactionAttachments.transactionId, transactionId),
+						inArray(
+							transactionAttachments.byteSize,
+							distinct.map(({ bytes }) => bytes.byteLength),
+						),
+					),
+				);
+			const identical = ({ bytes }: NewAttachment) => {
+				const ids = new Set(
+					sameSize.filter(({ content }) => sameBytes(content, bytes)).map(({ id }) => id),
+				);
+
+				return held.find(({ id }) => ids.has(id));
+			};
+			const now = Date.now();
+			const attached = distinct.map((file, index) => {
+				const known = identical(file);
+
+				// One millisecond apart, so the list keeps the order they were sent in.
+				return { file, known, item: known ?? itemOf(transactionId, file, now + index) };
+			});
+			const added = attached.filter(({ known }) => known === undefined);
+
+			refuseOverLimit(held.length + added.length);
+
+			if (added.length > 0) {
+				await tx
+					.insert(transactionAttachments)
+					.values(added.map(({ item, file }) => rowOf(item, file)));
+			}
+
+			return attached.map(({ item }) => item);
 		},
 		{ behavior: "immediate" },
 	);

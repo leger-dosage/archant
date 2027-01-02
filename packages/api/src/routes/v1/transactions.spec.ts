@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { toMinorUnits } from "@archant/data/money";
 import { accounts } from "@archant/data/schema/accounts";
 import { accountShares } from "@archant/data/schema/sharing";
 
@@ -9,8 +8,13 @@ import {
 	publicTransactionListSchema,
 	publicTransactionSchema,
 } from "../../schemas/v1/transactions.ts";
-import { ingest } from "../../services/ledger/ingest.ts";
-import { apiKey, callApi, foreignAccount, publicErrorSchema } from "../../testing/api-key.ts";
+import {
+	apiKey,
+	callApi,
+	foreignAccount,
+	insertLine,
+	publicErrorSchema,
+} from "../../testing/api-key.ts";
 import {
 	balanceOf,
 	createCategory,
@@ -767,31 +771,3 @@ describe("DELETE /api/v1/transactions/:id", () => {
 		});
 	});
 });
-
-/** A line on an account the key's owner cannot write to. */
-async function insertLine(accountId: string): Promise<string[]> {
-	const { created } = await ingest(
-		{ db: temp.db, timeZone: "Europe/Paris" },
-		accountId,
-		{
-			transactions: [
-				{
-					date: "2026-09-10",
-					amount: toMinorUnits(-1000),
-					label: "Partagée",
-					notes: null,
-					externalId: null,
-					reference: null,
-					currency: "EUR",
-					pending: false,
-				},
-			],
-			balance: null,
-			rejected: [],
-		},
-		{ manual: true },
-		{ origin: "user" },
-	);
-
-	return created;
-}

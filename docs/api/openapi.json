@@ -237,9 +237,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -250,8 +251,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -267,9 +267,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -280,8 +281,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -445,9 +445,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -458,8 +459,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -475,9 +475,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -488,8 +489,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -505,9 +505,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -518,8 +519,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -705,7 +705,7 @@
 						}
 					},
 					"400": {
-						"description": "The body is not JSON, or lacks its resource's key.",
+						"description": "The body cannot be read, or lacks its resource's key.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -713,9 +713,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -726,8 +727,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -743,9 +743,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -756,8 +757,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -773,9 +773,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -786,8 +787,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -803,9 +803,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -816,8 +817,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -833,9 +833,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -846,8 +847,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -1033,7 +1033,7 @@
 						}
 					},
 					"400": {
-						"description": "The body is not JSON, or lacks its resource's key.",
+						"description": "The body cannot be read, or lacks its resource's key.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -1041,9 +1041,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -1054,8 +1055,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -1071,9 +1071,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -1084,8 +1085,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -1101,9 +1101,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -1114,8 +1115,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -1131,9 +1131,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -1144,8 +1145,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -1161,9 +1161,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -1174,8 +1175,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -1769,9 +1769,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -1782,8 +1783,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -1799,9 +1799,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -1812,8 +1813,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -2617,7 +2617,7 @@
 						}
 					},
 					"400": {
-						"description": "The body is not JSON, or lacks its resource's key.",
+						"description": "The body cannot be read, or lacks its resource's key.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -2625,9 +2625,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -2638,8 +2639,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -2655,9 +2655,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -2668,8 +2669,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -2685,9 +2685,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -2698,8 +2699,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -2715,9 +2715,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -2728,8 +2729,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -2745,9 +2745,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -2758,8 +2759,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -3142,9 +3142,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -3155,8 +3156,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -3172,9 +3172,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -3185,8 +3186,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -3631,7 +3631,7 @@
 						}
 					},
 					"400": {
-						"description": "The body is not JSON, or lacks its resource's key.",
+						"description": "The body cannot be read, or lacks its resource's key.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -3639,9 +3639,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -3652,8 +3653,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -3669,9 +3669,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -3682,8 +3683,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -3699,9 +3699,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -3712,8 +3713,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -3729,9 +3729,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -3742,8 +3743,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -3759,9 +3759,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -3772,8 +3773,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -4218,7 +4218,7 @@
 						}
 					},
 					"400": {
-						"description": "The body is not JSON, or lacks its resource's key.",
+						"description": "The body cannot be read, or lacks its resource's key.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -4226,9 +4226,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -4239,8 +4240,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -4256,9 +4256,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -4269,8 +4270,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -4286,9 +4286,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -4299,8 +4300,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -4316,9 +4316,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -4329,8 +4330,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -4346,9 +4346,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -4359,8 +4360,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -4413,9 +4413,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -4426,8 +4427,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -4443,9 +4443,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -4456,8 +4457,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -4473,9 +4473,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -4486,8 +4487,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -4503,9 +4503,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -4516,8 +4517,5139 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/transactions/{id}/split": {
+			"get": {
+				"tags": [
+					"Splits"
+				],
+				"summary": "Show a split, named by the transaction or one of its lines",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The split.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"transaction_id": {
+											"type": "string",
+											"description": "The split transaction, whichever line was named."
+										},
+										"amount": {
+											"type": "string",
+											"description": "The transaction's amount as text, positive for money out."
+										},
+										"amount_decimal": {
+											"type": "string",
+											"description": "What the lines sum to, positive for money out, such as \"12.5\"."
+										},
+										"amount_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "Without its sign, in the minor unit."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code."
+										},
+										"children": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string"
+													},
+													"entry_id": {
+														"type": "string",
+														"description": "The same as id."
+													},
+													"date": {
+														"type": "string",
+														"format": "date",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+													},
+													"amount": {
+														"type": "string",
+														"description": "The amount as text, positive for money out, such as \"12,50 €\". Compute with signed_amount_cents."
+													},
+													"amount_cents": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "The amount without its sign, in the minor unit."
+													},
+													"signed_amount_cents": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "In the currency's minor unit, positive for money in, negative for money out."
+													},
+													"amount_decimal": {
+														"type": "string",
+														"description": "Positive for money out, such as \"12.5\"."
+													},
+													"currency": {
+														"type": "string",
+														"description": "ISO 4217 code, always the account's."
+													},
+													"name": {
+														"type": "string"
+													},
+													"notes": {
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"external_id": {
+														"description": "The identifier given at creation, or the bank's when it gives one.",
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"source": {
+														"description": "Who gave external_id, such as \"api\".",
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"user_modified": {
+														"type": "boolean",
+														"description": "Whether a person or a script set a field since."
+													},
+													"classification": {
+														"type": "string",
+														"enum": [
+															"income",
+															"expense"
+														]
+													},
+													"kind": {
+														"type": "string",
+														"enum": [
+															"standard",
+															"funds_movement",
+															"cc_payment",
+															"loan_payment",
+															"investment_contribution",
+															"one_time"
+														],
+														"description": "How budgets and reports count it: a confirmed transfer's side is not standard."
+													},
+													"investment_activity_label": {
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"provider_type": {
+														"type": "null",
+														"description": "Always null: Archant does not store it."
+													},
+													"security_id": {
+														"type": "null",
+														"description": "Always null: Archant does not store it."
+													},
+													"exchange_rate": {
+														"type": "null",
+														"description": "Always null: a transaction is in its account's currency."
+													},
+													"amount_currency": {
+														"type": "string",
+														"description": "The same as currency."
+													},
+													"excluded": {
+														"type": "boolean",
+														"description": "Left out of budgets and reports."
+													},
+													"split_parent": {
+														"type": "boolean",
+														"description": "Its split lines carry its amount: leave it out of a sum that counts them."
+													},
+													"account": {
+														"type": "object",
+														"properties": {
+															"id": {
+																"type": "string"
+															},
+															"name": {
+																"type": "string"
+															},
+															"account_type": {
+																"type": "string",
+																"enum": [
+																	"depository",
+																	"credit_card",
+																	"loan",
+																	"investment",
+																	"crypto",
+																	"property",
+																	"vehicle",
+																	"other_asset",
+																	"other_liability"
+																]
+															}
+														},
+														"required": [
+															"id",
+															"name",
+															"account_type"
+														],
+														"additionalProperties": false
+													},
+													"category": {
+														"anyOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"name": {
+																		"type": "string"
+																	},
+																	"color": {
+																		"type": "string"
+																	},
+																	"icon": {
+																		"type": "string"
+																	}
+																},
+																"required": [
+																	"id",
+																	"name",
+																	"color",
+																	"icon"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"merchant": {
+														"anyOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"name": {
+																		"type": "string"
+																	},
+																	"logo_url": {
+																		"type": "null",
+																		"description": "Always null: Archant stores no logo."
+																	}
+																},
+																"required": [
+																	"id",
+																	"name",
+																	"logo_url"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"tags": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"name": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "string"
+																}
+															},
+															"required": [
+																"id",
+																"name",
+																"color"
+															],
+															"additionalProperties": false
+														}
+													},
+													"transfer": {
+														"anyOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"amount": {
+																		"type": "string",
+																		"description": "Without a sign, as text."
+																	},
+																	"currency": {
+																		"type": "string"
+																	},
+																	"other_account": {
+																		"anyOf": [
+																			{
+																				"type": "object",
+																				"properties": {
+																					"id": {
+																						"type": "string"
+																					},
+																					"name": {
+																						"type": "string"
+																					},
+																					"account_type": {
+																						"type": "string",
+																						"enum": [
+																							"depository",
+																							"credit_card",
+																							"loan",
+																							"investment",
+																							"crypto",
+																							"property",
+																							"vehicle",
+																							"other_asset",
+																							"other_liability"
+																						]
+																					}
+																				},
+																				"required": [
+																					"id",
+																					"name",
+																					"account_type"
+																				],
+																				"additionalProperties": false
+																			},
+																			{
+																				"type": "null"
+																			}
+																		],
+																		"description": "Null when it is hidden from the key's owner."
+																	}
+																},
+																"required": [
+																	"id",
+																	"amount",
+																	"currency",
+																	"other_account"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"created_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													},
+													"updated_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													}
+												},
+												"required": [
+													"id",
+													"entry_id",
+													"date",
+													"amount",
+													"amount_cents",
+													"signed_amount_cents",
+													"amount_decimal",
+													"currency",
+													"name",
+													"notes",
+													"external_id",
+													"source",
+													"user_modified",
+													"classification",
+													"kind",
+													"investment_activity_label",
+													"provider_type",
+													"security_id",
+													"exchange_rate",
+													"amount_currency",
+													"excluded",
+													"split_parent",
+													"account",
+													"category",
+													"merchant",
+													"tags",
+													"transfer",
+													"created_at",
+													"updated_at"
+												],
+												"additionalProperties": false
+											},
+											"description": "The lines, in the order they were sent."
+										}
+									},
+									"required": [
+										"transaction_id",
+										"amount",
+										"amount_decimal",
+										"amount_cents",
+										"currency",
+										"children"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"post": {
+				"tags": [
+					"Splits"
+				],
+				"summary": "Split a transaction into lines that sum to it",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"split": {
+										"type": "object",
+										"properties": {
+											"splits": {
+												"minItems": 1,
+												"maxItems": 50,
+												"type": "array",
+												"items": {
+													"type": "object",
+													"properties": {
+														"amount": {
+															"description": "In the sign of the transaction's amount_decimal, positive for money out.",
+															"type": [
+																"string",
+																"number"
+															]
+														},
+														"name": {
+															"description": "The transaction's by default.",
+															"type": "string"
+														},
+														"category_id": {
+															"type": [
+																"string",
+																"null"
+															]
+														},
+														"merchant_id": {
+															"description": "The transaction's by default.",
+															"type": [
+																"string",
+																"null"
+															]
+														},
+														"tag_ids": {
+															"maxItems": 20,
+															"type": "array",
+															"items": {
+																"type": "string"
+															}
+														},
+														"notes": {
+															"type": [
+																"string",
+																"null"
+															]
+														},
+														"excluded": {
+															"description": "Left out of budgets and reports.",
+															"type": "boolean"
+														}
+													},
+													"required": [
+														"amount"
+													],
+													"additionalProperties": false
+												},
+												"description": "Every line: a replacement deletes the former ones, with what they carried."
+											}
+										},
+										"required": [
+											"splits"
+										],
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"split"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "The split.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"transaction_id": {
+											"type": "string",
+											"description": "The split transaction, whichever line was named."
+										},
+										"amount": {
+											"type": "string",
+											"description": "The transaction's amount as text, positive for money out."
+										},
+										"amount_decimal": {
+											"type": "string",
+											"description": "What the lines sum to, positive for money out, such as \"12.5\"."
+										},
+										"amount_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "Without its sign, in the minor unit."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code."
+										},
+										"children": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string"
+													},
+													"entry_id": {
+														"type": "string",
+														"description": "The same as id."
+													},
+													"date": {
+														"type": "string",
+														"format": "date",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+													},
+													"amount": {
+														"type": "string",
+														"description": "The amount as text, positive for money out, such as \"12,50 €\". Compute with signed_amount_cents."
+													},
+													"amount_cents": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "The amount without its sign, in the minor unit."
+													},
+													"signed_amount_cents": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "In the currency's minor unit, positive for money in, negative for money out."
+													},
+													"amount_decimal": {
+														"type": "string",
+														"description": "Positive for money out, such as \"12.5\"."
+													},
+													"currency": {
+														"type": "string",
+														"description": "ISO 4217 code, always the account's."
+													},
+													"name": {
+														"type": "string"
+													},
+													"notes": {
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"external_id": {
+														"description": "The identifier given at creation, or the bank's when it gives one.",
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"source": {
+														"description": "Who gave external_id, such as \"api\".",
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"user_modified": {
+														"type": "boolean",
+														"description": "Whether a person or a script set a field since."
+													},
+													"classification": {
+														"type": "string",
+														"enum": [
+															"income",
+															"expense"
+														]
+													},
+													"kind": {
+														"type": "string",
+														"enum": [
+															"standard",
+															"funds_movement",
+															"cc_payment",
+															"loan_payment",
+															"investment_contribution",
+															"one_time"
+														],
+														"description": "How budgets and reports count it: a confirmed transfer's side is not standard."
+													},
+													"investment_activity_label": {
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"provider_type": {
+														"type": "null",
+														"description": "Always null: Archant does not store it."
+													},
+													"security_id": {
+														"type": "null",
+														"description": "Always null: Archant does not store it."
+													},
+													"exchange_rate": {
+														"type": "null",
+														"description": "Always null: a transaction is in its account's currency."
+													},
+													"amount_currency": {
+														"type": "string",
+														"description": "The same as currency."
+													},
+													"excluded": {
+														"type": "boolean",
+														"description": "Left out of budgets and reports."
+													},
+													"split_parent": {
+														"type": "boolean",
+														"description": "Its split lines carry its amount: leave it out of a sum that counts them."
+													},
+													"account": {
+														"type": "object",
+														"properties": {
+															"id": {
+																"type": "string"
+															},
+															"name": {
+																"type": "string"
+															},
+															"account_type": {
+																"type": "string",
+																"enum": [
+																	"depository",
+																	"credit_card",
+																	"loan",
+																	"investment",
+																	"crypto",
+																	"property",
+																	"vehicle",
+																	"other_asset",
+																	"other_liability"
+																]
+															}
+														},
+														"required": [
+															"id",
+															"name",
+															"account_type"
+														],
+														"additionalProperties": false
+													},
+													"category": {
+														"anyOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"name": {
+																		"type": "string"
+																	},
+																	"color": {
+																		"type": "string"
+																	},
+																	"icon": {
+																		"type": "string"
+																	}
+																},
+																"required": [
+																	"id",
+																	"name",
+																	"color",
+																	"icon"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"merchant": {
+														"anyOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"name": {
+																		"type": "string"
+																	},
+																	"logo_url": {
+																		"type": "null",
+																		"description": "Always null: Archant stores no logo."
+																	}
+																},
+																"required": [
+																	"id",
+																	"name",
+																	"logo_url"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"tags": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"name": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "string"
+																}
+															},
+															"required": [
+																"id",
+																"name",
+																"color"
+															],
+															"additionalProperties": false
+														}
+													},
+													"transfer": {
+														"anyOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"amount": {
+																		"type": "string",
+																		"description": "Without a sign, as text."
+																	},
+																	"currency": {
+																		"type": "string"
+																	},
+																	"other_account": {
+																		"anyOf": [
+																			{
+																				"type": "object",
+																				"properties": {
+																					"id": {
+																						"type": "string"
+																					},
+																					"name": {
+																						"type": "string"
+																					},
+																					"account_type": {
+																						"type": "string",
+																						"enum": [
+																							"depository",
+																							"credit_card",
+																							"loan",
+																							"investment",
+																							"crypto",
+																							"property",
+																							"vehicle",
+																							"other_asset",
+																							"other_liability"
+																						]
+																					}
+																				},
+																				"required": [
+																					"id",
+																					"name",
+																					"account_type"
+																				],
+																				"additionalProperties": false
+																			},
+																			{
+																				"type": "null"
+																			}
+																		],
+																		"description": "Null when it is hidden from the key's owner."
+																	}
+																},
+																"required": [
+																	"id",
+																	"amount",
+																	"currency",
+																	"other_account"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"created_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													},
+													"updated_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													}
+												},
+												"required": [
+													"id",
+													"entry_id",
+													"date",
+													"amount",
+													"amount_cents",
+													"signed_amount_cents",
+													"amount_decimal",
+													"currency",
+													"name",
+													"notes",
+													"external_id",
+													"source",
+													"user_modified",
+													"classification",
+													"kind",
+													"investment_activity_label",
+													"provider_type",
+													"security_id",
+													"exchange_rate",
+													"amount_currency",
+													"excluded",
+													"split_parent",
+													"account",
+													"category",
+													"merchant",
+													"tags",
+													"transfer",
+													"created_at",
+													"updated_at"
+												],
+												"additionalProperties": false
+											},
+											"description": "The lines, in the order they were sent."
+										}
+									},
+									"required": [
+										"transaction_id",
+										"amount",
+										"amount_decimal",
+										"amount_cents",
+										"currency",
+										"children"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body cannot be read, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"patch": {
+				"tags": [
+					"Splits"
+				],
+				"summary": "Replace every line of a split, named by the transaction or one of its lines",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"split": {
+										"type": "object",
+										"properties": {
+											"splits": {
+												"minItems": 1,
+												"maxItems": 50,
+												"type": "array",
+												"items": {
+													"type": "object",
+													"properties": {
+														"amount": {
+															"description": "In the sign of the transaction's amount_decimal, positive for money out.",
+															"type": [
+																"string",
+																"number"
+															]
+														},
+														"name": {
+															"description": "The transaction's by default.",
+															"type": "string"
+														},
+														"category_id": {
+															"type": [
+																"string",
+																"null"
+															]
+														},
+														"merchant_id": {
+															"description": "The transaction's by default.",
+															"type": [
+																"string",
+																"null"
+															]
+														},
+														"tag_ids": {
+															"maxItems": 20,
+															"type": "array",
+															"items": {
+																"type": "string"
+															}
+														},
+														"notes": {
+															"type": [
+																"string",
+																"null"
+															]
+														},
+														"excluded": {
+															"description": "Left out of budgets and reports.",
+															"type": "boolean"
+														}
+													},
+													"required": [
+														"amount"
+													],
+													"additionalProperties": false
+												},
+												"description": "Every line: a replacement deletes the former ones, with what they carried."
+											}
+										},
+										"required": [
+											"splits"
+										],
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"split"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The split as replaced.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"transaction_id": {
+											"type": "string",
+											"description": "The split transaction, whichever line was named."
+										},
+										"amount": {
+											"type": "string",
+											"description": "The transaction's amount as text, positive for money out."
+										},
+										"amount_decimal": {
+											"type": "string",
+											"description": "What the lines sum to, positive for money out, such as \"12.5\"."
+										},
+										"amount_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "Without its sign, in the minor unit."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code."
+										},
+										"children": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string"
+													},
+													"entry_id": {
+														"type": "string",
+														"description": "The same as id."
+													},
+													"date": {
+														"type": "string",
+														"format": "date",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+													},
+													"amount": {
+														"type": "string",
+														"description": "The amount as text, positive for money out, such as \"12,50 €\". Compute with signed_amount_cents."
+													},
+													"amount_cents": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "The amount without its sign, in the minor unit."
+													},
+													"signed_amount_cents": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "In the currency's minor unit, positive for money in, negative for money out."
+													},
+													"amount_decimal": {
+														"type": "string",
+														"description": "Positive for money out, such as \"12.5\"."
+													},
+													"currency": {
+														"type": "string",
+														"description": "ISO 4217 code, always the account's."
+													},
+													"name": {
+														"type": "string"
+													},
+													"notes": {
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"external_id": {
+														"description": "The identifier given at creation, or the bank's when it gives one.",
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"source": {
+														"description": "Who gave external_id, such as \"api\".",
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"user_modified": {
+														"type": "boolean",
+														"description": "Whether a person or a script set a field since."
+													},
+													"classification": {
+														"type": "string",
+														"enum": [
+															"income",
+															"expense"
+														]
+													},
+													"kind": {
+														"type": "string",
+														"enum": [
+															"standard",
+															"funds_movement",
+															"cc_payment",
+															"loan_payment",
+															"investment_contribution",
+															"one_time"
+														],
+														"description": "How budgets and reports count it: a confirmed transfer's side is not standard."
+													},
+													"investment_activity_label": {
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"provider_type": {
+														"type": "null",
+														"description": "Always null: Archant does not store it."
+													},
+													"security_id": {
+														"type": "null",
+														"description": "Always null: Archant does not store it."
+													},
+													"exchange_rate": {
+														"type": "null",
+														"description": "Always null: a transaction is in its account's currency."
+													},
+													"amount_currency": {
+														"type": "string",
+														"description": "The same as currency."
+													},
+													"excluded": {
+														"type": "boolean",
+														"description": "Left out of budgets and reports."
+													},
+													"split_parent": {
+														"type": "boolean",
+														"description": "Its split lines carry its amount: leave it out of a sum that counts them."
+													},
+													"account": {
+														"type": "object",
+														"properties": {
+															"id": {
+																"type": "string"
+															},
+															"name": {
+																"type": "string"
+															},
+															"account_type": {
+																"type": "string",
+																"enum": [
+																	"depository",
+																	"credit_card",
+																	"loan",
+																	"investment",
+																	"crypto",
+																	"property",
+																	"vehicle",
+																	"other_asset",
+																	"other_liability"
+																]
+															}
+														},
+														"required": [
+															"id",
+															"name",
+															"account_type"
+														],
+														"additionalProperties": false
+													},
+													"category": {
+														"anyOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"name": {
+																		"type": "string"
+																	},
+																	"color": {
+																		"type": "string"
+																	},
+																	"icon": {
+																		"type": "string"
+																	}
+																},
+																"required": [
+																	"id",
+																	"name",
+																	"color",
+																	"icon"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"merchant": {
+														"anyOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"name": {
+																		"type": "string"
+																	},
+																	"logo_url": {
+																		"type": "null",
+																		"description": "Always null: Archant stores no logo."
+																	}
+																},
+																"required": [
+																	"id",
+																	"name",
+																	"logo_url"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"tags": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"name": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "string"
+																}
+															},
+															"required": [
+																"id",
+																"name",
+																"color"
+															],
+															"additionalProperties": false
+														}
+													},
+													"transfer": {
+														"anyOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"amount": {
+																		"type": "string",
+																		"description": "Without a sign, as text."
+																	},
+																	"currency": {
+																		"type": "string"
+																	},
+																	"other_account": {
+																		"anyOf": [
+																			{
+																				"type": "object",
+																				"properties": {
+																					"id": {
+																						"type": "string"
+																					},
+																					"name": {
+																						"type": "string"
+																					},
+																					"account_type": {
+																						"type": "string",
+																						"enum": [
+																							"depository",
+																							"credit_card",
+																							"loan",
+																							"investment",
+																							"crypto",
+																							"property",
+																							"vehicle",
+																							"other_asset",
+																							"other_liability"
+																						]
+																					}
+																				},
+																				"required": [
+																					"id",
+																					"name",
+																					"account_type"
+																				],
+																				"additionalProperties": false
+																			},
+																			{
+																				"type": "null"
+																			}
+																		],
+																		"description": "Null when it is hidden from the key's owner."
+																	}
+																},
+																"required": [
+																	"id",
+																	"amount",
+																	"currency",
+																	"other_account"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"created_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													},
+													"updated_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													}
+												},
+												"required": [
+													"id",
+													"entry_id",
+													"date",
+													"amount",
+													"amount_cents",
+													"signed_amount_cents",
+													"amount_decimal",
+													"currency",
+													"name",
+													"notes",
+													"external_id",
+													"source",
+													"user_modified",
+													"classification",
+													"kind",
+													"investment_activity_label",
+													"provider_type",
+													"security_id",
+													"exchange_rate",
+													"amount_currency",
+													"excluded",
+													"split_parent",
+													"account",
+													"category",
+													"merchant",
+													"tags",
+													"transfer",
+													"created_at",
+													"updated_at"
+												],
+												"additionalProperties": false
+											},
+											"description": "The lines, in the order they were sent."
+										}
+									},
+									"required": [
+										"transaction_id",
+										"amount",
+										"amount_decimal",
+										"amount_cents",
+										"currency",
+										"children"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body cannot be read, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"put": {
+				"tags": [
+					"Splits"
+				],
+				"summary": "Replace every line of a split, named by the transaction or one of its lines",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"split": {
+										"type": "object",
+										"properties": {
+											"splits": {
+												"minItems": 1,
+												"maxItems": 50,
+												"type": "array",
+												"items": {
+													"type": "object",
+													"properties": {
+														"amount": {
+															"description": "In the sign of the transaction's amount_decimal, positive for money out.",
+															"type": [
+																"string",
+																"number"
+															]
+														},
+														"name": {
+															"description": "The transaction's by default.",
+															"type": "string"
+														},
+														"category_id": {
+															"type": [
+																"string",
+																"null"
+															]
+														},
+														"merchant_id": {
+															"description": "The transaction's by default.",
+															"type": [
+																"string",
+																"null"
+															]
+														},
+														"tag_ids": {
+															"maxItems": 20,
+															"type": "array",
+															"items": {
+																"type": "string"
+															}
+														},
+														"notes": {
+															"type": [
+																"string",
+																"null"
+															]
+														},
+														"excluded": {
+															"description": "Left out of budgets and reports.",
+															"type": "boolean"
+														}
+													},
+													"required": [
+														"amount"
+													],
+													"additionalProperties": false
+												},
+												"description": "Every line: a replacement deletes the former ones, with what they carried."
+											}
+										},
+										"required": [
+											"splits"
+										],
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"split"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The split as replaced.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"transaction_id": {
+											"type": "string",
+											"description": "The split transaction, whichever line was named."
+										},
+										"amount": {
+											"type": "string",
+											"description": "The transaction's amount as text, positive for money out."
+										},
+										"amount_decimal": {
+											"type": "string",
+											"description": "What the lines sum to, positive for money out, such as \"12.5\"."
+										},
+										"amount_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "Without its sign, in the minor unit."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code."
+										},
+										"children": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string"
+													},
+													"entry_id": {
+														"type": "string",
+														"description": "The same as id."
+													},
+													"date": {
+														"type": "string",
+														"format": "date",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+													},
+													"amount": {
+														"type": "string",
+														"description": "The amount as text, positive for money out, such as \"12,50 €\". Compute with signed_amount_cents."
+													},
+													"amount_cents": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "The amount without its sign, in the minor unit."
+													},
+													"signed_amount_cents": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "In the currency's minor unit, positive for money in, negative for money out."
+													},
+													"amount_decimal": {
+														"type": "string",
+														"description": "Positive for money out, such as \"12.5\"."
+													},
+													"currency": {
+														"type": "string",
+														"description": "ISO 4217 code, always the account's."
+													},
+													"name": {
+														"type": "string"
+													},
+													"notes": {
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"external_id": {
+														"description": "The identifier given at creation, or the bank's when it gives one.",
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"source": {
+														"description": "Who gave external_id, such as \"api\".",
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"user_modified": {
+														"type": "boolean",
+														"description": "Whether a person or a script set a field since."
+													},
+													"classification": {
+														"type": "string",
+														"enum": [
+															"income",
+															"expense"
+														]
+													},
+													"kind": {
+														"type": "string",
+														"enum": [
+															"standard",
+															"funds_movement",
+															"cc_payment",
+															"loan_payment",
+															"investment_contribution",
+															"one_time"
+														],
+														"description": "How budgets and reports count it: a confirmed transfer's side is not standard."
+													},
+													"investment_activity_label": {
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"provider_type": {
+														"type": "null",
+														"description": "Always null: Archant does not store it."
+													},
+													"security_id": {
+														"type": "null",
+														"description": "Always null: Archant does not store it."
+													},
+													"exchange_rate": {
+														"type": "null",
+														"description": "Always null: a transaction is in its account's currency."
+													},
+													"amount_currency": {
+														"type": "string",
+														"description": "The same as currency."
+													},
+													"excluded": {
+														"type": "boolean",
+														"description": "Left out of budgets and reports."
+													},
+													"split_parent": {
+														"type": "boolean",
+														"description": "Its split lines carry its amount: leave it out of a sum that counts them."
+													},
+													"account": {
+														"type": "object",
+														"properties": {
+															"id": {
+																"type": "string"
+															},
+															"name": {
+																"type": "string"
+															},
+															"account_type": {
+																"type": "string",
+																"enum": [
+																	"depository",
+																	"credit_card",
+																	"loan",
+																	"investment",
+																	"crypto",
+																	"property",
+																	"vehicle",
+																	"other_asset",
+																	"other_liability"
+																]
+															}
+														},
+														"required": [
+															"id",
+															"name",
+															"account_type"
+														],
+														"additionalProperties": false
+													},
+													"category": {
+														"anyOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"name": {
+																		"type": "string"
+																	},
+																	"color": {
+																		"type": "string"
+																	},
+																	"icon": {
+																		"type": "string"
+																	}
+																},
+																"required": [
+																	"id",
+																	"name",
+																	"color",
+																	"icon"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"merchant": {
+														"anyOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"name": {
+																		"type": "string"
+																	},
+																	"logo_url": {
+																		"type": "null",
+																		"description": "Always null: Archant stores no logo."
+																	}
+																},
+																"required": [
+																	"id",
+																	"name",
+																	"logo_url"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"tags": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"name": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "string"
+																}
+															},
+															"required": [
+																"id",
+																"name",
+																"color"
+															],
+															"additionalProperties": false
+														}
+													},
+													"transfer": {
+														"anyOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"amount": {
+																		"type": "string",
+																		"description": "Without a sign, as text."
+																	},
+																	"currency": {
+																		"type": "string"
+																	},
+																	"other_account": {
+																		"anyOf": [
+																			{
+																				"type": "object",
+																				"properties": {
+																					"id": {
+																						"type": "string"
+																					},
+																					"name": {
+																						"type": "string"
+																					},
+																					"account_type": {
+																						"type": "string",
+																						"enum": [
+																							"depository",
+																							"credit_card",
+																							"loan",
+																							"investment",
+																							"crypto",
+																							"property",
+																							"vehicle",
+																							"other_asset",
+																							"other_liability"
+																						]
+																					}
+																				},
+																				"required": [
+																					"id",
+																					"name",
+																					"account_type"
+																				],
+																				"additionalProperties": false
+																			},
+																			{
+																				"type": "null"
+																			}
+																		],
+																		"description": "Null when it is hidden from the key's owner."
+																	}
+																},
+																"required": [
+																	"id",
+																	"amount",
+																	"currency",
+																	"other_account"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"created_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													},
+													"updated_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													}
+												},
+												"required": [
+													"id",
+													"entry_id",
+													"date",
+													"amount",
+													"amount_cents",
+													"signed_amount_cents",
+													"amount_decimal",
+													"currency",
+													"name",
+													"notes",
+													"external_id",
+													"source",
+													"user_modified",
+													"classification",
+													"kind",
+													"investment_activity_label",
+													"provider_type",
+													"security_id",
+													"exchange_rate",
+													"amount_currency",
+													"excluded",
+													"split_parent",
+													"account",
+													"category",
+													"merchant",
+													"tags",
+													"transfer",
+													"created_at",
+													"updated_at"
+												],
+												"additionalProperties": false
+											},
+											"description": "The lines, in the order they were sent."
+										}
+									},
+									"required": [
+										"transaction_id",
+										"amount",
+										"amount_decimal",
+										"amount_cents",
+										"currency",
+										"children"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body cannot be read, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"delete": {
+				"tags": [
+					"Splits"
+				],
+				"summary": "Delete a split's lines; the transaction counts again",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "It is deleted."
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/transactions/{id}/attachments": {
+			"post": {
+				"tags": [
+					"Attachments"
+				],
+				"summary": "Attach files, all or none; one already attached is not added again",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"multipart/form-data": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"attachments[]": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"format": "binary",
+											"contentEncoding": "binary"
+										},
+										"description": "Images or PDF files of 10 MB at most, 10 per transaction, 25 MB per request."
+									}
+								},
+								"required": [
+									"attachments[]"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The attachment of each distinct file sent.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"attachments": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string"
+													},
+													"filename": {
+														"type": "string"
+													},
+													"content_type": {
+														"type": "string",
+														"enum": [
+															"image/jpeg",
+															"image/png",
+															"image/gif",
+															"image/webp",
+															"application/pdf"
+														]
+													},
+													"byte_size": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991
+													}
+												},
+												"required": [
+													"id",
+													"filename",
+													"content_type",
+													"byte_size"
+												],
+												"additionalProperties": false
+											}
+										}
+									},
+									"required": [
+										"attachments"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body cannot be read, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/transactions/{id}/attachments/{attachmentId}": {
+			"delete": {
+				"tags": [
+					"Attachments"
+				],
+				"summary": "Delete an attachment",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "attachmentId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "It is deleted."
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/categories": {
+			"get": {
+				"tags": [
+					"Categories"
+				],
+				"summary": "List categories by name",
+				"parameters": [
+					{
+						"name": "page",
+						"in": "query",
+						"description": "1 by default; past the end, the last page is answered.",
+						"schema": {
+							"type": "integer",
+							"minimum": -9007199254740991,
+							"maximum": 9007199254740991
+						}
+					},
+					{
+						"name": "per_page",
+						"in": "query",
+						"description": "25 by default, 100 at most.",
+						"schema": {
+							"type": "integer",
+							"minimum": -9007199254740991,
+							"maximum": 9007199254740991
+						}
+					},
+					{
+						"name": "roots_only",
+						"in": "query",
+						"description": "Only the top-level ones.",
+						"schema": {
+							"type": "boolean"
+						}
+					},
+					{
+						"name": "parent_id",
+						"in": "query",
+						"description": "Only this category's subcategories.",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "A page of categories.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"categories": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string"
+													},
+													"name": {
+														"type": "string"
+													},
+													"color": {
+														"type": "string",
+														"description": "Such as \"#e99537\"; a subcategory has its parent's."
+													},
+													"icon": {
+														"type": "string",
+														"description": "The name of a Lucide icon."
+													},
+													"parent": {
+														"anyOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"name": {
+																		"type": "string"
+																	}
+																},
+																"required": [
+																	"id",
+																	"name"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"subcategories_count": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991
+													},
+													"created_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													},
+													"updated_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													}
+												},
+												"required": [
+													"id",
+													"name",
+													"color",
+													"icon",
+													"parent",
+													"subcategories_count",
+													"created_at",
+													"updated_at"
+												],
+												"additionalProperties": false
+											}
+										},
+										"pagination": {
+											"type": "object",
+											"properties": {
+												"page": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												},
+												"per_page": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												},
+												"total_count": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												},
+												"total_pages": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												}
+											},
+											"required": [
+												"page",
+												"per_page",
+												"total_count",
+												"total_pages"
+											],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"categories",
+										"pagination"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"post": {
+				"tags": [
+					"Categories"
+				],
+				"summary": "Create a category",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"category": {
+										"type": "object",
+										"properties": {
+											"name": {
+												"type": "string"
+											},
+											"color": {
+												"description": "Such as \"#e99537\"; one of ten at random by default, the parent's under a parent.",
+												"type": "string"
+											},
+											"icon": {
+												"description": "Suggested from an English name by default.",
+												"type": "string",
+												"enum": [
+													"ambulance",
+													"apple",
+													"award",
+													"baby",
+													"badge-dollar-sign",
+													"banknote",
+													"barcode",
+													"bar-chart-3",
+													"bath",
+													"battery",
+													"bed-single",
+													"beer",
+													"bike",
+													"bluetooth",
+													"bone",
+													"book",
+													"book-open",
+													"briefcase",
+													"building",
+													"bus",
+													"cake",
+													"calculator",
+													"calendar-heart",
+													"calendar-range",
+													"camera",
+													"car",
+													"cat",
+													"chart-line",
+													"circle-dollar-sign",
+													"circle-parking",
+													"coffee",
+													"coins",
+													"compass",
+													"cookie",
+													"cooking-pot",
+													"credit-card",
+													"dices",
+													"dog",
+													"drama",
+													"drill",
+													"droplet",
+													"drum",
+													"dumbbell",
+													"film",
+													"flame",
+													"flower",
+													"flower-2",
+													"fuel",
+													"gamepad-2",
+													"gem",
+													"gift",
+													"glasses",
+													"globe",
+													"graduation-cap",
+													"hammer",
+													"hand-heart",
+													"hand-helping",
+													"heart-handshake",
+													"handshake",
+													"headphones",
+													"heart",
+													"heart-pulse",
+													"home",
+													"hotel",
+													"house",
+													"ice-cream-cone",
+													"key",
+													"landmark",
+													"laptop",
+													"leaf",
+													"lightbulb",
+													"luggage",
+													"mail",
+													"map-pin",
+													"martini",
+													"mic",
+													"monitor",
+													"moon",
+													"music",
+													"package",
+													"palette",
+													"party-popper",
+													"paw-print",
+													"pen",
+													"pencil",
+													"percent",
+													"phone",
+													"pie-chart",
+													"piggy-bank",
+													"pill",
+													"pizza",
+													"plane",
+													"plug",
+													"popcorn",
+													"power",
+													"printer",
+													"puzzle",
+													"receipt",
+													"receipt-text",
+													"ribbon",
+													"scale",
+													"scissors",
+													"settings",
+													"shield",
+													"shield-plus",
+													"shirt",
+													"shopping-bag",
+													"shopping-basket",
+													"shopping-cart",
+													"smartphone",
+													"sparkles",
+													"sprout",
+													"stethoscope",
+													"store",
+													"sun",
+													"tablet-smartphone",
+													"tag",
+													"target",
+													"tent",
+													"thermometer",
+													"ticket",
+													"train",
+													"trees",
+													"tree-palm",
+													"trending-up",
+													"trophy",
+													"truck",
+													"tv",
+													"umbrella",
+													"undo-2",
+													"unplug",
+													"users",
+													"utensils",
+													"video",
+													"wallet",
+													"wallet-cards",
+													"waves",
+													"wifi",
+													"wine",
+													"wrench",
+													"zap",
+													"train-front"
+												]
+											},
+											"parent_id": {
+												"description": "A top-level category.",
+												"type": [
+													"string",
+													"null"
+												]
+											}
+										},
+										"required": [
+											"name"
+										],
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"category"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "The category created.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"name": {
+											"type": "string"
+										},
+										"color": {
+											"type": "string",
+											"description": "Such as \"#e99537\"; a subcategory has its parent's."
+										},
+										"icon": {
+											"type": "string",
+											"description": "The name of a Lucide icon."
+										},
+										"parent": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"name": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"id",
+														"name"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"subcategories_count": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"name",
+										"color",
+										"icon",
+										"parent",
+										"subcategories_count",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body cannot be read, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/categories/{id}": {
+			"get": {
+				"tags": [
+					"Categories"
+				],
+				"summary": "Show a category",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The category.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"name": {
+											"type": "string"
+										},
+										"color": {
+											"type": "string",
+											"description": "Such as \"#e99537\"; a subcategory has its parent's."
+										},
+										"icon": {
+											"type": "string",
+											"description": "The name of a Lucide icon."
+										},
+										"parent": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"name": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"id",
+														"name"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"subcategories_count": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"name",
+										"color",
+										"icon",
+										"parent",
+										"subcategories_count",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/merchants": {
+			"get": {
+				"tags": [
+					"Merchants"
+				],
+				"summary": "List every merchant by name",
+				"responses": {
+					"200": {
+						"description": "The merchants, without pages.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"type": "object",
+										"properties": {
+											"id": {
+												"type": "string"
+											},
+											"name": {
+												"type": "string"
+											},
+											"logo_url": {
+												"type": "null",
+												"description": "Always null: Archant stores no logo."
+											},
+											"type": {
+												"type": "string",
+												"const": "FamilyMerchant"
+											},
+											"created_at": {
+												"type": "string",
+												"format": "date-time",
+												"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+											},
+											"updated_at": {
+												"type": "string",
+												"format": "date-time",
+												"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+											}
+										},
+										"required": [
+											"id",
+											"name",
+											"logo_url",
+											"type",
+											"created_at",
+											"updated_at"
+										],
+										"additionalProperties": false
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"post": {
+				"tags": [
+					"Merchants"
+				],
+				"summary": "Create the merchants of a CSV file",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"multipart/form-data": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"file": {
+										"type": "string",
+										"format": "binary",
+										"contentEncoding": "binary",
+										"description": "A CSV file separated by commas, sent as text/csv, with a name column and optional color and website_url columns. 10 MB and 10,000 rows at most."
+									}
+								},
+								"required": [
+									"file"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "What the file added.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"imported": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991
+										},
+										"skipped": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "Rows whose name exists already, or with a refused value."
+										},
+										"merchants": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string"
+													},
+													"name": {
+														"type": "string"
+													},
+													"logo_url": {
+														"type": "null",
+														"description": "Always null: Archant stores no logo."
+													},
+													"type": {
+														"type": "string",
+														"const": "FamilyMerchant"
+													},
+													"created_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													},
+													"updated_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													}
+												},
+												"required": [
+													"id",
+													"name",
+													"logo_url",
+													"type",
+													"created_at",
+													"updated_at"
+												],
+												"additionalProperties": false
+											},
+											"description": "Those created."
+										}
+									},
+									"required": [
+										"imported",
+										"skipped",
+										"merchants"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body cannot be read, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/merchants/{id}": {
+			"get": {
+				"tags": [
+					"Merchants"
+				],
+				"summary": "Show a merchant",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The merchant.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"name": {
+											"type": "string"
+										},
+										"logo_url": {
+											"type": "null",
+											"description": "Always null: Archant stores no logo."
+										},
+										"type": {
+											"type": "string",
+											"const": "FamilyMerchant"
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"name",
+										"logo_url",
+										"type",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/merchants/{id}/logo": {
+			"get": {
+				"tags": [
+					"Merchants"
+				],
+				"summary": "Sure's logo of a merchant; Archant stores none",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Always, without a body."
+					}
+				}
+			}
+		},
+		"/tags": {
+			"get": {
+				"tags": [
+					"Tags"
+				],
+				"summary": "List every tag by name",
+				"responses": {
+					"200": {
+						"description": "The tags, without pages.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"type": "object",
+										"properties": {
+											"id": {
+												"type": "string"
+											},
+											"name": {
+												"type": "string"
+											},
+											"color": {
+												"type": "string",
+												"description": "Such as \"#e99537\"."
+											},
+											"created_at": {
+												"type": "string",
+												"format": "date-time",
+												"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+											},
+											"updated_at": {
+												"type": "string",
+												"format": "date-time",
+												"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+											}
+										},
+										"required": [
+											"id",
+											"name",
+											"color",
+											"created_at",
+											"updated_at"
+										],
+										"additionalProperties": false
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"post": {
+				"tags": [
+					"Tags"
+				],
+				"summary": "Create a tag",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"tag": {
+										"type": "object",
+										"properties": {
+											"name": {
+												"type": "string"
+											},
+											"color": {
+												"description": "Such as \"#e99537\"; one of ten at random by default.",
+												"type": "string"
+											}
+										},
+										"required": [
+											"name"
+										],
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"tag"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "The tag created.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"name": {
+											"type": "string"
+										},
+										"color": {
+											"type": "string",
+											"description": "Such as \"#e99537\"."
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"name",
+										"color",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body cannot be read, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/tags/{id}": {
+			"get": {
+				"tags": [
+					"Tags"
+				],
+				"summary": "Show a tag",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The tag.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"name": {
+											"type": "string"
+										},
+										"color": {
+											"type": "string",
+											"description": "Such as \"#e99537\"."
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"name",
+										"color",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"patch": {
+				"tags": [
+					"Tags"
+				],
+				"summary": "Rename or recolour a tag",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"tag": {
+										"type": "object",
+										"properties": {
+											"name": {
+												"type": "string"
+											},
+											"color": {
+												"type": "string"
+											}
+										},
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"tag"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The tag as updated.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"name": {
+											"type": "string"
+										},
+										"color": {
+											"type": "string",
+											"description": "Such as \"#e99537\"."
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"name",
+										"color",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body cannot be read, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"put": {
+				"tags": [
+					"Tags"
+				],
+				"summary": "Rename or recolour a tag",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"tag": {
+										"type": "object",
+										"properties": {
+											"name": {
+												"type": "string"
+											},
+											"color": {
+												"type": "string"
+											}
+										},
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"tag"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The tag as updated.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"name": {
+											"type": "string"
+										},
+										"color": {
+											"type": "string",
+											"description": "Such as \"#e99537\"."
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"name",
+										"color",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body cannot be read, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"delete": {
+				"tags": [
+					"Tags"
+				],
+				"summary": "Delete a tag; the transactions that carry it lose it",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "It is deleted."
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -4736,9 +9868,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -4749,8 +9882,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -4766,9 +9898,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -4779,8 +9912,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5041,7 +10173,7 @@
 						}
 					},
 					"400": {
-						"description": "The body is not JSON, or lacks its resource's key.",
+						"description": "The body cannot be read, or lacks its resource's key.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -5049,9 +10181,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5062,8 +10195,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5079,9 +10211,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5092,8 +10225,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5109,9 +10241,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5122,8 +10255,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5139,9 +10271,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5152,8 +10285,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5169,9 +10301,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5182,8 +10315,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5315,9 +10447,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5328,8 +10461,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5345,9 +10477,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5358,8 +10491,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5521,7 +10653,7 @@
 						}
 					},
 					"400": {
-						"description": "The body is not JSON, or lacks its resource's key.",
+						"description": "The body cannot be read, or lacks its resource's key.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -5529,9 +10661,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5542,8 +10675,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5559,9 +10691,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5572,8 +10705,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5589,9 +10721,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5602,8 +10735,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5619,9 +10751,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5632,8 +10765,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5649,9 +10781,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5662,8 +10795,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5825,7 +10957,7 @@
 						}
 					},
 					"400": {
-						"description": "The body is not JSON, or lacks its resource's key.",
+						"description": "The body cannot be read, or lacks its resource's key.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -5833,9 +10965,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5846,8 +10979,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5863,9 +10995,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5876,8 +11009,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5893,9 +11025,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5906,8 +11039,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5923,9 +11055,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5936,8 +11069,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}
@@ -5953,9 +11085,10 @@
 									"properties": {
 										"error": {
 											"type": "string",
-											"description": "A stable code, such as validation_failed."
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
 										},
 										"message": {
+											"description": "Absent when error is a sentence.",
 											"type": "string"
 										},
 										"errors": {
@@ -5966,8 +11099,7 @@
 										}
 									},
 									"required": [
-										"error",
-										"message"
+										"error"
 									],
 									"additionalProperties": false
 								}

@@ -8,6 +8,7 @@ import { AppError } from "../lib/errors.ts";
 import { requireEntry } from "./account-access.ts";
 import {
 	addAttachment,
+	addMissingAttachments,
 	deleteAttachment,
 	listAttachments,
 	readAttachment,
@@ -46,6 +47,47 @@ export async function uploadAttachment(
 		deps,
 		transactionId,
 		{ filename: attachmentFileName(file.name), contentType, bytes: file.bytes },
+		{ origin: "user" },
+	);
+}
+
+/** Why one of several uploaded files is refused; `position` is its rank, from 1. */
+const refusedUpload = (position: number, code: string) =>
+	new AppError("VALIDATION_ERROR", "The request is invalid.", [{ path: String(position), code }]);
+
+/**
+ * Attaches several files or none, as Sure's `Transaction::AttachmentUpload`,
+ * each distinct one once. Throws `VALIDATION_ERROR` on the first file that is
+ * empty, too large or of another type, its rank as the path, or on `file`
+ * with `attachment_limit`.
+ */
+export async function uploadAttachments(
+	deps: ServiceDeps,
+	transactionId: string,
+	files: readonly { name: string; bytes: Uint8Array }[],
+): Promise<AttachmentItem[]> {
+	await requireEntry(deps, transactionId, "annotate");
+
+	return addMissingAttachments(
+		deps,
+		transactionId,
+		files.map(({ name, bytes }, index) => {
+			if (bytes.byteLength === 0) {
+				throw refusedUpload(index + 1, "attachment_empty");
+			}
+
+			if (bytes.byteLength > MAX_ATTACHMENT_BYTES) {
+				throw refusedUpload(index + 1, "attachment_too_large");
+			}
+
+			const contentType = attachmentTypeOf(bytes);
+
+			if (contentType === null) {
+				throw refusedUpload(index + 1, "attachment_type");
+			}
+
+			return { filename: attachmentFileName(name), contentType, bytes };
+		}),
 		{ origin: "user" },
 	);
 }

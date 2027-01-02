@@ -307,7 +307,7 @@ The Once preset for a bill or income uses one yearly rule on its anchor with `en
   - The method decides the scope: `GET` and `HEAD` need `read`, any other `read_write`. The route then runs as the key's owner, through the services the interface calls, so account permissions apply unchanged.
   - Sure's order of refusals is part of the contract, so a route reads the resource and checks the permission before it reads the values, then calls one service to write, which checks the permission again in its transaction. This is the exception to AD-1's single call.
   - Lists answer split parents beside their lines, marked `split_parent`, as Sure; `exclude_split_parents` leaves them out (AD-20).
-  - Requests are served one at a time. SQLite has one writer, and waiting for it blocks the thread, so two writes sent together would stop the server for five seconds and lose one. A working key is required before the body is read and before the wait; the key is checked again within the turn, so a revocation applies at once.
+  - Requests are served one at a time. SQLite has one writer, and waiting for it blocks the thread, so two writes sent together would stop the server for five seconds and lose one. A working key is required before the body is read and before the wait; the key is checked again within the turn, so a revocation applies at once. A body holds 64 KB, but on the two writes that send files.
   - A creation's `external_id` and `source` are an assistant's key in `entry_keys` (AD-7, AD-19): one line per pair and account, whoever sent it.
   - Sure's rate limit is left out: Sure turns it off when self-hosted.
   - Responses are described by Zod schemas in `schemas/v1/`, which type the routes. `routes/v1/openapi.spec.ts` writes `docs/api/openapi.json` from them and fails when it is stale.
@@ -447,7 +447,7 @@ packages/
 | Loans (Epics 7, 24)                        | `domain/loans/`, computed on read                                                        | AD-6, AD-25                                  |
 | Enable Banking (Epic 10)                   | `connectors/enable-banking/`, `services/sync.ts`                                         | AD-3, AD-7, AD-8, AD-13, AD-14, AD-17, AD-18 |
 | Assistants (Epics 16, 26)                  | `mcp/`, `services/auth.ts`, `services/assistant-calls.ts`                                | AD-1, AD-7, AD-13, AD-14, AD-19              |
-| Public API (#353)                          | `routes/v1/`, `schemas/v1/`, `services/api-keys.ts`, `services/public-accounts.ts`       | AD-13, AD-21, AD-27                          |
+| Public API (#353)                          | `routes/v1/`, `schemas/v1/`, `services/api-keys.ts`, `services/public-*.ts`              | AD-13, AD-21, AD-27                          |
 | Budgets (Epic 17)                          | `services/budgets.ts`, `domain/budgets/`                                                 | AD-1, AD-6, AD-9                             |
 | Export (Epic 18)                           | `services/export.ts`, `services/ledger/export.ts`                                        | AD-2, AD-14, AD-23                           |
 | Splits and attachments (Epic 19)           | `services/ledger/splits.ts`, `services/ledger/attachments.ts`, `services/attachments.ts` | AD-2, AD-7, AD-17, AD-20, AD-23              |

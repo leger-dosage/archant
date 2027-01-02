@@ -31,13 +31,12 @@ const unescapeFormula = (cell: string) => (/^'+[=+\-@\t\r\n]/u.test(cell) ? cell
 
 /**
  * Sure's `Import.parse_csv_str`: the text trimmed, headers on the first line,
- * every cell trimmed. `null` when the file holds no headers or no data row,
- * or a quote never closes, as Sure's `csv_valid?` refuses it. A blank line
+ * every cell trimmed. `null` when a quote never closes. A blank line
  * is no row: Ruby's reader would give it empty cells every required column
  * then refuses, for no data. `rowsToSkip` drops the file's first lines
  * before, as Sure's `parsed_csv`; a row's line stays its line in the file.
  */
-export function parseCsv(text: string, separator: CsvSeparator, rowsToSkip = 0): CsvTable | null {
+export function readCsv(text: string, separator: CsvSeparator, rowsToSkip = 0): CsvTable | null {
 	const kept =
 		rowsToSkip === 0
 			? text
@@ -54,7 +53,7 @@ export function parseCsv(text: string, separator: CsvSeparator, rowsToSkip = 0):
 		return null;
 	}
 
-	const [header, ...data] = parsed.data;
+	const [header = [], ...data] = parsed.data;
 	const rows = data.flatMap((cells, index): CsvRow[] =>
 		cells.every((cell) => cell.trim() === "")
 			? []
@@ -66,11 +65,16 @@ export function parseCsv(text: string, separator: CsvSeparator, rowsToSkip = 0):
 				],
 	);
 
-	if (header === undefined || header.every((cell) => cell.trim() === "") || rows.length === 0) {
-		return null;
-	}
-
 	return { headers: header.map((cell) => cell.trim()), rows };
+}
+
+/** `readCsv`, `null` too without headers or a data row, as Sure's `csv_valid?` refuses it. */
+export function parseCsv(text: string, separator: CsvSeparator, rowsToSkip = 0): CsvTable | null {
+	const table = readCsv(text, separator, rowsToSkip);
+
+	return table === null || table.headers.every((cell) => cell === "") || table.rows.length === 0
+		? null
+		: table;
 }
 
 /**

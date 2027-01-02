@@ -421,7 +421,7 @@ Claude Desktop, claude.ai and ChatGPT reach an MCP server from their vendor's cl
 
 ## Using the API
 
-Scripts and applications read Archant, and change it if you allow it, at `/api/v1`. The paths, fields and errors are those of [Sure's API](https://github.com/we-promise/sure/tree/main/docs/api), so a script written for Sure works with another address and key, for the routes Archant has: accounts, transactions and balances, which Sure calls valuations. [The parity page](sure-parity.md#other-areas) lists the few differences. [openapi.json](api/openapi.json) describes each of them, in the OpenAPI format most API clients import.
+Scripts and applications read Archant, and change it if you allow it, at `/api/v1`. The paths, fields and errors are those of [Sure's API](https://github.com/we-promise/sure/tree/main/docs/api), so a script written for Sure works with another address and key, for the routes Archant has: accounts, transactions with their splits and attachments, balances, which Sure calls valuations, categories, merchants and tags. [The parity page](sure-parity.md#other-areas) lists the few differences. [openapi.json](api/openapi.json) describes each of them, in the OpenAPI format most API clients import.
 
 An administrator creates a key in « Réglages » › « Clés API », at `/settings/api-keys`, with a name and either read-only or read and write access. The key is shown once. Send it in the `X-Api-Key` header:
 
@@ -473,6 +473,35 @@ send valuations '{ "upsert": true, "valuation": {
 ```
 
 `external_id` is the identifier your source gives the transaction. Sent again, it answers the transaction already recorded, with status `200` instead of `201`, and changes nothing, so the script can send the last few days each time. Without it, every run records the transaction again. A balance sent for a date that has one replaces it, but for the day's balance a bank gave, on an account linked to one.
+
+### Classifying, splitting and attaching a receipt
+
+`category_id`, `merchant_id` and `tag_ids` take ids, which `/api/v1/categories`, `/api/v1/merchants` and `/api/v1/tags` list. Create a missing tag or category, then split a transaction into lines that sum to its `amount_decimal`:
+
+```bash
+curl https://archant.example.org/api/v1/tags \
+  -H "X-Api-Key: $ARCHANT_API_KEY" -H "Content-Type: application/json" \
+  -d '{ "tag": { "name": "Vacances" } }'
+
+curl https://archant.example.org/api/v1/transactions/<id>/split \
+  -H "X-Api-Key: $ARCHANT_API_KEY" -H "Content-Type: application/json" \
+  -d '{ "split": { "splits": [
+    { "name": "Courses", "amount": "27.10", "category_id": "<id>" },
+    { "name": "Essence", "amount": "40.00", "tag_ids": ["<id>"] }
+  ] } }'
+```
+
+Files are sent as a form. A receipt already attached is not added twice, so a script can send it again:
+
+```bash
+curl https://archant.example.org/api/v1/transactions/<id>/attachments \
+  -H "X-Api-Key: $ARCHANT_API_KEY" -F "attachments[]=@ticket.pdf"
+
+curl https://archant.example.org/api/v1/merchants \
+  -H "X-Api-Key: $ARCHANT_API_KEY" -F "file=@merchants.csv;type=text/csv"
+```
+
+One request of attachments holds 25 MB at most, and is kept in memory while it is served: send large files one after the other. A reverse proxy may set a lower limit of its own, 1 MB for nginx by default. `curl` does not know the type of a `.csv` file, so name it as above.
 
 Over plain HTTP the key travels in clear: serve Archant over HTTPS before using it from another machine. [The security model](security-model.md#api-keys) says what a key allows.
 

@@ -68,7 +68,7 @@ function kindOf({ side, amount, oneTime }: PublicTransaction) {
 }
 
 /** Sure's `_transaction` view. */
-function transactionOf(item: PublicTransaction): z.input<typeof publicTransactionSchema> {
+export function transactionOf(item: PublicTransaction): z.input<typeof publicTransactionSchema> {
 	const { amount, currency, side, transfer, counterpartType } = item;
 	// Sure's sign, positive for money out; the subtraction never writes -0.
 	const money = { amount: toMinorUnits(0 - amount), currency };

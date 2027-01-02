@@ -115,8 +115,8 @@ export function canonicalId(text: string): string | null {
 }
 
 /** The path's id; one that is no UUID names nothing, and is read as it is. */
-export const pathId = (c: Context): string => {
-	const id = c.req.param("id") ?? "";
+export const pathId = (c: Context, name = "id"): string => {
+	const id = c.req.param(name) ?? "";
 
 	return canonicalId(id) ?? id;
 };
@@ -253,6 +253,14 @@ async function jsonBody(c: Context): Promise<Record<string, unknown>> {
 }
 
 const isForm = (c: Context) => FORM_TYPES.test(c.req.header("content-type") ?? "");
+
+/** What a form sends under `key`, `key[]` or `key[0]`, a text where a file goes included; none in JSON. */
+export const sentFiles = async (c: Context, key: string): Promise<(File | string)[]> =>
+	isForm(c)
+		? (await formFields(c)).flatMap(([name, value]) =>
+				name === key || name.startsWith(`${key}[`) ? [value].flat() : [],
+			)
+		: [];
 
 /** What a write sends, in JSON or as a form. */
 export const bodyOf = async (c: Context): Promise<Record<string, unknown>> =>

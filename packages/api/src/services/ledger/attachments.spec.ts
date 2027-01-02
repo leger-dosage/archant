@@ -27,7 +27,13 @@ import {
 	useLedgerDatabase,
 } from "../../testing/ledger.ts";
 import { deleteAccount } from "./accounts.ts";
-import { addAttachment, deleteAttachment, listAttachments, readAttachment } from "./attachments.ts";
+import {
+	addAttachment,
+	addMissingAttachments,
+	deleteAttachment,
+	listAttachments,
+	readAttachment,
+} from "./attachments.ts";
 import { duplicateCandidates, mergeDuplicate } from "./duplicates.ts";
 import { bulkDeleteTransactions, deleteTransaction } from "./edits.ts";
 import { editSplit, unsplitTransaction } from "./splits.ts";
@@ -119,6 +125,50 @@ describe("addAttachment and listAttachments", () => {
 			{ filename: "parent.png" },
 		]);
 		await expect(listAttachments(deps(), home)).resolves.toEqual([]);
+	});
+});
+
+const pngFile = (seed: number, size = PNG.byteLength + 1) => {
+	const bytes = new Uint8Array(size);
+	bytes.set(PNG);
+	bytes[size - 1] = seed;
+
+	return { filename: `${seed}.png`, contentType: "image/png" as const, bytes };
+};
+const addAll = async (id: string, files: Parameters<typeof addMissingAttachments>[2]) =>
+	addMissingAttachments(deps(), id, files, asUser);
+
+describe("addMissingAttachments", () => {
+	it("keeps each distinct file once, in the order sent", async () => {
+		const account = await openChecking();
+		const id = await add(account.id);
+		const [first] = await addAll(id, [pngFile(1), pngFile(1)]);
+
+		vi.setSystemTime(new Date("2026-09-21T10:00:01Z"));
+		// Another size, the same size with other bytes, and the file held.
+		const again = await addAll(id, [pngFile(2, 40), pngFile(3), pngFile(1)]);
+
+		expect(again.map(({ filename }) => filename)).toEqual(["2.png", "3.png", "1.png"]);
+		expect(again[2]).toEqual(first);
+		await expect(listAttachments(deps(), id)).resolves.toEqual([first, again[0], again[1]]);
+	});
+
+	it("counts only what it adds against the limit, and adds all or none", async () => {
+		const account = await openChecking();
+		const id = await add(account.id);
+		const nine = Array.from({ length: MAX_ATTACHMENTS_PER_TRANSACTION - 1 }, (_, n) => pngFile(n));
+		await addAll(id, nine);
+
+		await expect(addAll(id, [pngFile(20), pngFile(21)])).rejects.toMatchObject({
+			fields: [{ path: "file", code: "attachment_limit" }],
+		});
+		await expect(rowsOf(id)).resolves.toHaveLength(nine.length);
+		await addAll(id, [...nine, pngFile(20)]);
+		await expect(rowsOf(id)).resolves.toHaveLength(MAX_ATTACHMENTS_PER_TRANSACTION);
+	});
+
+	it("answers NOT_FOUND for an unknown transaction", async () => {
+		await expect(addAll("nope", [pngFile(1)])).rejects.toMatchObject(notFound);
 	});
 });
 

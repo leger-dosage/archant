@@ -20,11 +20,11 @@ Sure orders by name in the database. Archant sorts with `Intl.Collator`, as its 
 
 ### A category's icon
 
-Without an icon, Sure picks one from the name. Its keyword table, 45 patterns, moves to `domain/category-icon.ts` in the same order, `shapes` being the fallback: the order decides between « car » and « card ». The keywords are English, as in Sure. An unknown icon is refused.
+Without an icon, Sure picks one from the name. Its keyword table, 45 patterns, moves to `domain/category-icon.ts` in the same order, which decides: « credit card » reads as « car ». The fallback is `tag`, the interface's default, since it does not draw Sure's `shapes`. The keywords are English, as in Sure. An unknown icon is refused.
 
 ### Merchants from a file
 
-The CSV is read with the existing CSV reader of `connectors/csv/`. Sure's header names are accepted in any case. A name already known is reported as skipped, and a row that fails validation is reported with its errors while the others are created. All creations share one write transaction.
+The file is read as the interface's import of merchants reads it, by `csv-import-format.ts`, with commas alone. Sure's header names are accepted in any case. A name already known and a row with a refused value are counted as skipped, and the others are created; as in Sure, the answer does not say which. All creations share one write transaction.
 
 ### Split lines carry what Sure's carry
 
@@ -34,7 +34,7 @@ Amounts use the parent's sign in `/api/v1`, positive for money out, and must sum
 
 ### Attachments
 
-All files of a request are attached or none. Sure compares SHA-256 digests. Archant has no digest column, and one is not worth a migration for ten files: only attachments of the same size are read and hashed, inside the write transaction. A repeated file answers the attachment already there.
+All files of a request are attached or none. Sure compares SHA-256 digests. Archant has no digest column, and one is not worth a migration for ten files: only attachments of the same size are read and compared byte by byte, inside the write transaction. A repeated file answers the attachment already there.
 
 Deletion needs the right to edit the account, as in Sure, where the interface lets an annotator delete. The route checks `edit` before calling the service.
 
