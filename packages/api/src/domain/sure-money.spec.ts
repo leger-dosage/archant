@@ -20,5 +20,6 @@ describe("formatMoney", () => {
 		expect(formatMoney(money(1050, "CAD"))).toBe("10,50 CA$");
 		expect(formatMoney(money(1050, "USD"))).toBe("10,50 $");
 		expect(formatMoney(money(1500, "USN"))).toBe("15,00 USN");
+		expect(formatMoney(money(1500, "XYZ"))).toBe("15,00 XYZ");
 	});
 });

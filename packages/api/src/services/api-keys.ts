@@ -37,6 +37,8 @@ const columns = {
 	lastUsedAt: apiKeys.lastUsedAt,
 };
 
+// Fast on purpose: a slow hash protects a guessable password, and a key is 32
+// random bytes, checked on every request.
 const hashApiKey = (key: string) => createHash("sha256").update(key).digest("hex");
 
 /** SQLite has one writer: a script paging through history must not take the lock for each page. */
