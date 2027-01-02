@@ -1,19 +1,5 @@
 ## ADDED Requirements
 
-### Requirement: Key checked before the body
-
-`/api/v1` SHALL refuse a request without a working key before reading its body. An upload SHALL hold at most 25 MB, and any other body 64 KB.
-
-#### Scenario: Large body without a key
-
-- **WHEN** a request without a working key announces or sends a large body to an upload path
-- **THEN** it answers 401 and the body is not read.
-
-#### Scenario: Body over the limit
-
-- **WHEN** a request with a working key sends more than its path allows
-- **THEN** it answers 413 and nothing is recorded.
-
 ### Requirement: Categories API
 
 `/api/v1/categories` SHALL list, show and create categories with Sure's fields. The list SHALL be paginated, sorted by name, and filtered by `roots_only` and `parent_id`.
@@ -118,3 +104,29 @@
 
 - **WHEN** a script deletes an attachment of a transaction its owner can edit
 - **THEN** it answers 204, while an owner who may only annotate gets 403.
+
+## MODIFIED Requirements
+
+### Requirement: Key checked before the body
+
+`/api/v1` SHALL refuse a request without a working key before reading its body and before making it wait for another request. A body SHALL hold at most 25 MB for attachments, 10 MB for a file of merchants and 64 KB elsewhere. No answer SHALL be kept by a cache.
+
+#### Scenario: Large or slow body without a key
+
+- **WHEN** a request without a working key announces or sends a body, however large or slow
+- **THEN** it answers 401 at once.
+
+#### Scenario: Body over the limit
+
+- **WHEN** a request with a working key sends more than its path allows, announced or not
+- **THEN** it answers 413 and nothing is recorded.
+
+#### Scenario: Key revoked while waiting
+
+- **WHEN** a key is revoked while one of its requests waits for its turn
+- **THEN** that request answers 401.
+
+#### Scenario: Unreadable form
+
+- **WHEN** a request sends a form that cannot be read
+- **THEN** it answers 400 with `bad_request`.

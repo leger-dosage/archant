@@ -11,7 +11,7 @@ A script can record a transaction, but it cannot find the id of the category to 
 - `/api/v1/tags` lists, shows, creates, updates and deletes tags.
 - `/api/v1/transactions/:id/split` shows, creates, replaces and removes a split, from its parent or one of its lines. A line can carry a merchant, tags, notes and an exclusion, which the ledger does not accept yet.
 - `/api/v1/transactions/:id/attachments` adds files and deletes one. A file already attached is not added twice.
-- Uploads get their own size limit, and no body is read before the key is checked.
+- Uploads get their own size limit.
 
 ## Departures from Sure
 
@@ -19,7 +19,7 @@ A script can record a transaction, but it cannot find the id of the category to 
 - Every merchant's `type` is `FamilyMerchant`: one household shares one list.
 - Names keep the interface's rules: unique whatever their case, within its length limits.
 - A split holds 50 lines at most, and a line's amount must fit the currency's minor unit rather than be rounded.
-- One upload request holds 25 MB at most. Sure sets no total; Archant reads the body in memory. Attachments are deduplicated, so a script can send the rest in another request.
+- One upload request holds 25 MB at most. Sure sets no total; Archant reads the body in memory. A file of merchants holds 10 MB, as in Sure. Attachments are deduplicated, so a script can send the rest in another request.
 
 ## Capabilities
 
@@ -29,7 +29,7 @@ None.
 
 ### Modified Capabilities
 
-- `public-api`: categories, merchants, tags, splits and attachments; key check before the body.
+- `public-api`: categories, merchants, tags, splits and attachments; the size of a body.
 
 ## Impact
 

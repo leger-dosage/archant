@@ -1,6 +1,6 @@
 ## 1. Shared pieces
 
-- [ ] 1.1 Write the spec, then refuse an unknown, revoked or missing key before reading a body. Raise the body limit on the two upload paths only, with a spec for a body over each limit.
+- [ ] 1.1 Write the spec, then raise the body limit on the two upload paths only, with a body over each limit.
 - [ ] 1.2 Write the spec, then `domain/category-icon.ts` with Sure's keywords in Sure's order.
 
 ## 2. Categories, merchants and tags

@@ -38,11 +38,11 @@ All files of a request are attached or none. Sure compares SHA-256 digests. Arch
 
 Deletion needs the right to edit the account, as in Sure, where the interface lets an annotator delete. The route checks `edit` before calling the service.
 
-### The key before the body
+### Larger bodies on two paths
 
-`/api/v1` reads each body before taking its turn in the queue, so a slow client holds up no other. At 64 KB that was harmless without a key. Uploads raise the limit to 25 MB, which an anonymous caller must not be able to fill memory with. A first check, reading only, refuses an unknown key before any body is read; the full check stays in the queue, where it writes the last use. The larger limit applies to the two upload paths alone.
+`/api/v1` checks the key, then reads the body, then queues the request (`harden-public-api`). `readBody` takes the larger limit on the two upload paths alone: 25 MB for attachments, and the CSV reader's 10 MB for merchants. Bodies are read before the queue, so several uploads can be in memory at once; only a working key, and so an administrator's script, can send them.
 
 ## Risks / Trade-offs
 
 - **The split change touches the ledger.** The interface's, the rules' and the assistants' split specs must pass unchanged.
-- **A key is looked up twice.** The lookup reads one indexed row.
+- **Uploads are held in memory.** Several at once can reach a small machine's limit; the guide says to send them one after the other.
