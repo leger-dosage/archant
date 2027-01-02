@@ -71,7 +71,7 @@ function refuseOverLimit(count: number): void {
 	}
 }
 
-/** `file` as the list shows it lists it. */
+/** `file` as the list shows it, before it is stored. */
 const itemOf = (transactionId: string, file: NewAttachment, createdAt: number): AttachmentItem => ({
 	id: crypto.randomUUID(),
 	transactionId,

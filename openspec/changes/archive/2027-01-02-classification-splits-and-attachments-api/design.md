@@ -20,11 +20,11 @@ Sure orders by name in the database. Archant sorts with `Intl.Collator`, as its 
 
 ### A category's icon
 
-Without an icon, Sure picks one from the name. Its keyword table, 45 patterns, moves to `domain/category-icon.ts` in the same order, which decides: « credit card » reads as « car ». The fallback is `tag`, the interface's default, since it does not draw Sure's `shapes`. The keywords are English, as in Sure. An unknown icon is refused.
+Without an icon, Sure picks one from the name. Its keyword table, 46 patterns, moves to `domain/category-icon.ts` in the same order, which decides: « credit card » reads as « car ». The fallback is `tag`, the interface's default, since it does not draw Sure's `shapes`. The keywords are English, as in Sure. An unknown icon is refused.
 
 ### Merchants from a file
 
-The file is read as the interface's import of merchants reads it, by `csv-import-format.ts`, with commas alone. Sure's header names are accepted in any case. A name already known and a row with a refused value are counted as skipped, and the others are created; as in Sure, the answer does not say which. All creations share one write transaction.
+The file is read as the interface's import of merchants reads it, by `csv-import-format.ts`, with commas alone. Sure's header names are accepted in any case. A name already known or too long is counted as skipped, a colour that cannot be read gives way to one of the ten, and the others are created; as in Sure, the answer does not say which. All creations share one write transaction.
 
 ### Split lines carry what Sure's carry
 
@@ -40,7 +40,7 @@ Deletion needs the right to edit the account, as in Sure, where the interface le
 
 ### Larger bodies on two paths
 
-`/api/v1` checks the key, then reads the body, then queues the request (`harden-public-api`). `readBody` takes the larger limit on the two upload paths alone: 25 MB for attachments, and the CSV reader's 10 MB for merchants. Bodies are read before the queue, so several uploads can be in memory at once; only a working key, and so an administrator's script, can send them.
+`/api/v1` checks the key, then reads the body, then queues the request (`harden-public-api`). The scope is checked with the key, so a read-only one uploads nothing. `readBody` takes the larger limit for `multipart/form-data` on the two upload paths alone: 25 MB for attachments, and the CSV reader's 10 MB for merchants. Bodies are read before the queue, so several uploads can be in memory at once; only a working key, and so an administrator's script, can send them.
 
 ## Risks / Trade-offs
 

@@ -1,3 +1,5 @@
+import type { NormalizedTransaction } from "../domain/statement.ts";
+
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -94,8 +96,11 @@ export async function foreignAccount(permission?: "read_only" | "read_write" | "
 	return account;
 }
 
-/** A line on an account the key's owner cannot write to. */
-export async function insertLine(accountId: string): Promise<string[]> {
+/** A line written past the API, on an account the key's owner may not write to. */
+export async function insertLine(
+	accountId: string,
+	overrides: Partial<NormalizedTransaction> = {},
+): Promise<string[]> {
 	const { created } = await ingest(
 		{ db: temp.db, timeZone: "Europe/Paris" },
 		accountId,
@@ -110,6 +115,7 @@ export async function insertLine(accountId: string): Promise<string[]> {
 					reference: null,
 					currency: "EUR",
 					pending: false,
+					...overrides,
 				},
 			],
 			balance: null,

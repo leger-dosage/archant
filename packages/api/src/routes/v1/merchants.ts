@@ -53,10 +53,15 @@ async function rowsOf(file: File | string | undefined) {
 		throw refusedFile("invalid_file_type", "Invalid file type. Please upload a CSV file.");
 	}
 
-	const table = readCsv(decodeText(new Uint8Array(await file.arrayBuffer())), ",");
+	const table = readCsv(decodeText(new Uint8Array(await file.arrayBuffer())), ",", {
+		maxRows: MAX_ROWS,
+	});
 
 	if (table === null) {
-		throw refusedFile("invalid_csv", "CSV could not be parsed: a quote is never closed");
+		throw refusedFile(
+			"invalid_csv",
+			"CSV could not be parsed: a quote is misplaced or never closed",
+		);
 	}
 
 	const headers = headerLookup(table.headers);
@@ -70,7 +75,7 @@ async function rowsOf(file: File | string | undefined) {
 		throw refusedFile("missing_column", "CSV must include a 'name' column.");
 	}
 
-	if (table.rows.length > MAX_ROWS) {
+	if (table.truncated) {
 		throw refusedFile("too_many_rows", `CSV must hold at most ${MAX_ROWS} rows.`);
 	}
 

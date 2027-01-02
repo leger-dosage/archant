@@ -97,7 +97,7 @@ docker network inspect archant_default --format '{{(index .IPAM.Config 0).Gatewa
 
 The network is named after the directory holding `docker-compose.yml`. Keep the default loopback port, without the home-network override above, so no one can reach the container around the proxy and write that header themselves.
 
-Let the proxy pass a request body of at least 11 MB. A receipt or an invoice attached to a transaction is uploaded one file at a time, each up to 10 MB, a statement import up to 5 MB, and an assistant's call up to 1.5 MB, the file it carries included; the server refuses anything larger itself. Caddy sets no limit by default. nginx refuses any body over 1 MB unless told otherwise, and the interface then shows a network error rather than the size message:
+Let the proxy pass a request body of at least 11 MB. A receipt or an invoice attached to a transaction is uploaded one file at a time, each up to 10 MB, a statement import up to 5 MB, and an assistant's call up to 1.5 MB, the file it carries included. A script that attaches several files in one request of [the API](#using-the-api) may send up to 25 MB: raise the limit to 26 MB for it. The server refuses anything larger itself. Caddy sets no limit by default. nginx refuses any body over 1 MB unless told otherwise, and the interface then shows a network error rather than the size message:
 
 ```nginx
 client_max_body_size 11m;
@@ -501,7 +501,7 @@ curl https://archant.example.org/api/v1/merchants \
   -H "X-Api-Key: $ARCHANT_API_KEY" -F "file=@merchants.csv;type=text/csv"
 ```
 
-One request of attachments holds 25 MB at most, and is kept in memory while it is served: send large files one after the other. A reverse proxy may set a lower limit of its own, 1 MB for nginx by default. `curl` does not know the type of a `.csv` file, so name it as above.
+One request of attachments holds 25 MB at most, and is kept in memory while it is served: send large files one after the other. [A reverse proxy](#behind-a-reverse-proxy) may set a lower limit of its own. `curl` does not know the type of a `.csv` file, so name it as above.
 
 Over plain HTTP the key travels in clear: serve Archant over HTTPS before using it from another machine. [The security model](security-model.md#api-keys) says what a key allows.
 

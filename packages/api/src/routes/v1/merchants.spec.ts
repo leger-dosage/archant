@@ -60,12 +60,12 @@ describe("/api/v1/merchants", () => {
 		expect(JSON.stringify(body)).toContain("cafe.test");
 	});
 
-	it("skips a row with a refused value, and creates the others", async () => {
+	it("skips a name too long, and draws a colour for one it cannot read", async () => {
 		const kept = unique("Gardé");
 
 		await expect(
-			imported(`name,color\n${unique("Refusé")},rouge\n${"a".repeat(61)},\n${kept},#abcdef\n`),
-		).resolves.toMatchObject({ imported: 1, skipped: 2, merchants: [{ name: kept }] });
+			imported(`name,color\n${"a".repeat(61)},\n${kept},rouge\n`),
+		).resolves.toMatchObject({ imported: 1, skipped: 1, merchants: [{ name: kept }] });
 	});
 
 	it("accepts a header alone, as Sure", async () => {

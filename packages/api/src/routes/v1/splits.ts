@@ -141,7 +141,9 @@ function lineOf(value: unknown, parent: PublicTransaction): PublicSplitLine {
 
 /** Sure's `Entry::SplitParts.parse`. */
 async function sentLines(c: Context, parent: PublicTransaction): Promise<PublicSplitLine[]> {
-	const { splits } = fieldsOf(await bodyOf(c), "split");
+	const body = await bodyOf(c);
+	// Bare in JSON too, as Rails' `wrap_parameters`.
+	const { splits } = "split" in body ? fieldsOf(body, "split") : body;
 	// Rails numbers a form's rows in an object, which some clients send as JSON.
 	const rows: unknown[] = Array.isArray(splits)
 		? splits

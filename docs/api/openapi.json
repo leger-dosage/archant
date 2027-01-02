@@ -259,7 +259,7 @@
 						}
 					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -497,7 +497,7 @@
 						}
 					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -824,8 +824,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -1152,8 +1182,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -1791,7 +1851,7 @@
 						}
 					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -2736,8 +2796,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -3750,8 +3840,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -4337,8 +4457,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -4495,7 +4645,7 @@
 						}
 					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -5597,8 +5747,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -6233,8 +6413,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -6869,8 +7079,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -7011,7 +7251,7 @@
 						}
 					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -7257,8 +7497,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -7609,7 +7879,7 @@
 						}
 					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -7998,8 +8268,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -8462,8 +8762,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -8923,8 +9253,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -9279,8 +9639,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -9515,8 +9905,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -9890,7 +10310,7 @@
 						}
 					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -10292,8 +10712,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -10772,8 +11222,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -11076,8 +11556,38 @@
 							}
 						}
 					},
+					"413": {
+						"description": "The body is larger than the route takes.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead."
+										},
+										"message": {
+											"description": "Absent when error is a sentence.",
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
 					"422": {
-						"description": "A value is refused; errors says which.",
+						"description": "A value is refused; message says why, and errors lists each problem where Sure does.",
 						"content": {
 							"application/json": {
 								"schema": {

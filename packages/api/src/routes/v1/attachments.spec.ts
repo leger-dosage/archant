@@ -132,6 +132,19 @@ describe("/api/v1/transactions/:id/attachments", () => {
 		});
 	});
 
+	it("keeps the common limit for a body that carries no file, and refuses a read-only key unread", async () => {
+		const id = await transaction();
+		const reader = await apiKey("read");
+		const long = { text: "a".repeat(70_000) };
+
+		await expect(
+			callApi(key, "POST", `/transactions/${id}/attachments`, long),
+		).resolves.toMatchObject({ status: 413 });
+		await expect(
+			callApi(reader.key, "POST", `/transactions/${id}/attachments`, long),
+		).resolves.toMatchObject({ status: 403, body: { error: "insufficient_scope" } });
+	});
+
 	it("deletes one, and answers 404 for another transaction's", async () => {
 		const [id, other] = [await transaction(), await transaction()];
 		const [item] = await attached(id, [png(1)]);

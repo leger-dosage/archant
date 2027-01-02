@@ -109,7 +109,7 @@
 
 ### Requirement: Key checked before the body
 
-`/api/v1` SHALL refuse a request without a working key before reading its body and before making it wait for another request. A body SHALL hold at most 25 MB for attachments, 10 MB for a file of merchants and 64 KB elsewhere. No answer SHALL be kept by a cache.
+`/api/v1` SHALL refuse a request without a working key, or a write with a read-only one, before reading its body and before making it wait for another request. A body SHALL hold at most 25 MB for attachments, 10 MB for a file of merchants and 64 KB elsewhere. No answer SHALL be kept by a cache.
 
 #### Scenario: Large or slow body without a key
 

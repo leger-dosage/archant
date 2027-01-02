@@ -108,11 +108,15 @@ const refusals = (...statuses: (400 | 403 | 404 | 422)[]) => {
 		400: "The body cannot be read, or lacks its resource's key.",
 		403: "The key is read-only, or its owner may not change this resource.",
 		404: "Nothing the key's owner can read has this id.",
-		422: "A value is refused; errors says which.",
+		422: "A value is refused; message says why, and errors lists each problem where Sure does.",
 	};
 
 	return {
 		"401": json(errorSchema, "The key is missing, unknown or revoked."),
+		// A route that reads a body is one that can answer 400.
+		...(statuses.includes(400)
+			? { "413": json(errorSchema, "The body is larger than the route takes.") }
+			: {}),
 		...Object.fromEntries(
 			statuses.map((status) => [String(status), json(errorSchema, descriptions[status])]),
 		),

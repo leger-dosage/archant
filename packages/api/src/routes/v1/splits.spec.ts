@@ -143,6 +143,14 @@ describe("POST /api/v1/transactions/:id/split", () => {
 		});
 	});
 
+	it("takes the lines without the `split` key, as Rails wraps them", async () => {
+		const parent = await recorded();
+
+		await expect(
+			callApi(key, "POST", `/transactions/${parent.id}/split`, { splits: halves(parent.size) }),
+		).resolves.toMatchObject({ status: 201 });
+	});
+
 	it("refuses lines it cannot read, and changes nothing", async () => {
 		const { id, size: total } = await recorded();
 		const unknown = crypto.randomUUID();
@@ -159,7 +167,8 @@ describe("POST /api/v1/transactions/:id/split", () => {
 				line({ amount: total - 1 }),
 				`Split amounts must sum to parent amount (expected ${total}.0, got ${total - 1}.0)`,
 			],
-			[line({ category_id: unknown }), `Unknown category: ${unknown}`],
+			// A reference is refused before the sum.
+			[line({ category_id: unknown, amount: 1 }), `Unknown category: ${unknown}`],
 			[line({ merchant_id: unknown }), `Unknown merchant: ${unknown}`],
 			[line({ tag_ids: [unknown] }), `Unknown tag: ${unknown}`],
 			[line({ category_id: 3 }), "category_id must be an id"],
@@ -192,6 +201,11 @@ describe("POST /api/v1/transactions/:id/split", () => {
 		await request("PATCH", `/api/transactions/${excluded.id}`, { excluded: true });
 		await expect(call("POST", excluded.id, halves(excluded.size))).resolves.toEqual(
 			reason("Transaction is excluded"),
+		);
+
+		const [pending = ""] = await insertLine((await openAccount()).id, { pending: true });
+		await expect(call("POST", pending, [{ amount: 10 }])).resolves.toEqual(
+			reason("Transaction is pending"),
 		);
 
 		const out = await recorded();

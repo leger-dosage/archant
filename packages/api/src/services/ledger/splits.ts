@@ -140,10 +140,6 @@ async function checkLines(
 		throw invalidField("lines", "too_big");
 	}
 
-	if (lines.reduce((total, line) => total + line.amount, 0) !== parent.amount) {
-		throw invalidField("lines", "split_sum_mismatch");
-	}
-
 	await oneByOne([...lines.entries()], async ([index, line]) => {
 		if (line.categoryId !== null && !(await categoryExists(tx, line.categoryId))) {
 			throw invalidField(`lines.${index}.categoryId`);
@@ -160,6 +156,11 @@ async function checkLines(
 			}
 		});
 	});
+
+	// After the references, as Sure reads each line before it adds them up.
+	if (lines.reduce((total, line) => total + line.amount, 0) !== parent.amount) {
+		throw invalidField("lines", "split_sum_mismatch");
+	}
 }
 
 /**

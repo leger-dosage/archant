@@ -24,4 +24,4 @@
 
 - [x] 5.1 Extend the end-to-end test of the API: a script creates a tag, splits a transaction and attaches a receipt, and the interface shows the three.
 - [x] 5.2 Extend `docs/api/openapi.json`, `docs/deployment.md`, `docs/sure-parity.md`, AD-27 and, for uploads, `docs/security-model.md`.
-- [ ] 5.3 Run the verification gate of `AGENTS.md`, the self-review, then sync the specs and archive this change in its pull request.
+- [x] 5.3 Run the verification gate of `AGENTS.md`, the self-review, then sync the specs and archive this change in its pull request.
