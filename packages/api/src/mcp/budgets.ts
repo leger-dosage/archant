@@ -8,7 +8,7 @@ import type { CurrencyCode, MinorUnits } from "@archant/data/money";
 import { minorUnitsOf, parseAmount, toMinorUnits } from "@archant/data/money";
 
 import { daysBetween, today } from "../domain/dates.ts";
-import { formatMoney } from "../domain/sure-money.ts";
+import { formatMoney, sureDecimalText } from "../domain/sure-money.ts";
 import { AppError } from "../lib/errors.ts";
 import {
 	budgetInput,
@@ -20,16 +20,7 @@ import { budgetDeps } from "../services/budget-access.ts";
 import { getBudgetHistory, isBudgetableMonth, updateBudget } from "../services/budgets.ts";
 import { categoriesByRef, isUncategorisedName } from "../services/names.ts";
 import { getReportingCurrency } from "../services/settings.ts";
-import {
-	READ_ONLY,
-	REPLACES,
-	defineTool,
-	formatted,
-	percent,
-	percentage,
-	refuse,
-	sureDecimalText,
-} from "./tool.ts";
+import { READ_ONLY, REPLACES, defineTool, formatted, percent, percentage, refuse } from "./tool.ts";
 
 /** Sure's `category_status`, which `GetBudget` gives each category. */
 const BUDGET_STATUSES = [

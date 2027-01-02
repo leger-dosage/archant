@@ -1,14 +1,11 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { z } from "zod";
 
-import { accounts } from "@archant/data/schema/accounts";
 import { users } from "@archant/data/schema/auth";
-import { accountShares } from "@archant/data/schema/sharing";
 
 import { publicAccountListSchema, publicAccountSchema } from "../../schemas/v1/accounts.ts";
 import * as publicAccounts from "../../services/public-accounts.ts";
-import { apiKey, callApi } from "../../testing/api-key.ts";
+import { apiKey, callApi, foreignAccount, publicErrorSchema } from "../../testing/api-key.ts";
 import {
 	clearLogLines,
 	logLines,
@@ -20,12 +17,6 @@ import {
 import { buildTestApp, TEST_ORIGIN } from "../../testing/auth.ts";
 
 useSignedInApp();
-
-const errorSchema = z.strictObject({
-	error: z.string(),
-	message: z.string(),
-	errors: z.array(z.string()).optional(),
-});
 
 let key: string;
 let reading: string;
@@ -42,36 +33,6 @@ const list = async (query = "") => {
 	return publicAccountListSchema.parse(body);
 };
 
-/** An account of another administrator, shared with the one who holds the keys as `permission`. */
-async function foreignAccount(permission?: "read_only" | "read_write" | "full_control") {
-	const account = await openAccount({ name: `Partagé ${crypto.randomUUID()}` });
-	const ownerId = crypto.randomUUID();
-	const now = new Date();
-	const me = await temp.db
-		.select({ id: accounts.ownerId })
-		.from(accounts)
-		.where(eq(accounts.id, account.id))
-		.get();
-	await temp.db.insert(users).values({
-		id: ownerId,
-		name: "Dominique",
-		email: `${ownerId}@example.test`,
-		role: "admin",
-		createdAt: now,
-		updatedAt: now,
-	});
-	await temp.db.delete(accountShares).where(eq(accountShares.accountId, account.id));
-	await temp.db.update(accounts).set({ ownerId }).where(eq(accounts.id, account.id));
-
-	if (permission !== undefined) {
-		await temp.db
-			.insert(accountShares)
-			.values({ accountId: account.id, userId: me?.id ?? "", permission });
-	}
-
-	return account;
-}
-
 describe("the key's check", () => {
 	it.each(["/accounts", "/accounts/x", "/nope", "/"])(
 		"answers 401 on %s without a valid key, even with a session",
@@ -79,7 +40,7 @@ describe("the key's check", () => {
 			const missing = await request("GET", `/api/v1${path}`);
 
 			expect(missing.status).toBe(401);
-			expect(errorSchema.parse(missing.body).error).toBe("unauthorized");
+			expect(publicErrorSchema.parse(missing.body).error).toBe("unauthorized");
 			expect((await callApi("0".repeat(64), "GET", path)).status).toBe(401);
 		},
 	);
@@ -88,7 +49,7 @@ describe("the key's check", () => {
 		const { status, body } = await callApi(key, "GET", "/nope");
 
 		expect(status).toBe(404);
-		expect(errorSchema.parse(body).error).toBe("not_found");
+		expect(publicErrorSchema.parse(body).error).toBe("not_found");
 	});
 
 	it("opens nothing outside /api/v1", async () => {
@@ -105,7 +66,7 @@ describe("the key's check", () => {
 			const { status, body } = await callApi(reading, method, "/nope");
 
 			expect(status).toBe(403);
-			expect(errorSchema.parse(body).error).toBe("insufficient_scope");
+			expect(publicErrorSchema.parse(body).error).toBe("insufficient_scope");
 		},
 	);
 
@@ -117,7 +78,7 @@ describe("the key's check", () => {
 
 		expect(TEST_ORIGIN).not.toBe("https://elsewhere.example");
 		expect(response.status).toBe(403);
-		expect(errorSchema.parse(await response.json()).error).toBe("forbidden");
+		expect(publicErrorSchema.parse(await response.json()).error).toBe("forbidden");
 	});
 
 	it("hides an unexpected failure, and logs its name alone", async () => {
@@ -143,7 +104,7 @@ describe("the key's check", () => {
 		});
 
 		expect(status).toBe(413);
-		expect(errorSchema.parse(body).error).toBe("payload_too_large");
+		expect(publicErrorSchema.parse(body).error).toBe("payload_too_large");
 	});
 
 	it("stops when its owner is no longer an administrator", async () => {
@@ -322,7 +283,7 @@ describe("PATCH /api/v1/accounts/:id", () => {
 		});
 
 		expect(status).toBe(422);
-		const error = errorSchema.parse(body);
+		const error = publicErrorSchema.parse(body);
 		expect(error.error).toBe("validation_failed");
 		expect(error.errors?.join()).toContain(named);
 		await expect(callApi(key, "GET", `/accounts/${account.id}`)).resolves.toMatchObject({
@@ -375,7 +336,7 @@ describe("PATCH /api/v1/accounts/:id", () => {
 		const answer = await callApi(key, "PATCH", `/accounts/${account.id}`, body);
 
 		expect(answer.status).toBe(400);
-		expect(errorSchema.parse(answer.body).error).toBe("bad_request");
+		expect(publicErrorSchema.parse(answer.body).error).toBe("bad_request");
 	});
 
 	it.each(["read_only", "read_write"] as const)(
@@ -388,7 +349,7 @@ describe("PATCH /api/v1/accounts/:id", () => {
 			});
 
 			expect(status).toBe(403);
-			expect(errorSchema.parse(body).error).toBe("forbidden");
+			expect(publicErrorSchema.parse(body).error).toBe("forbidden");
 			await expect(callApi(key, "GET", `/accounts/${account.id}`)).resolves.toMatchObject({
 				body: { name: account.name },
 			});

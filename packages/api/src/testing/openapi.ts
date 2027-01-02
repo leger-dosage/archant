@@ -5,6 +5,19 @@ import {
 	publicAccountSchema,
 	publicAccountUpdateSchema,
 } from "../schemas/v1/accounts.ts";
+import {
+	publicTransactionCreateSchema,
+	publicTransactionDeletedSchema,
+	publicTransactionListSchema,
+	publicTransactionSchema,
+	publicTransactionUpdateSchema,
+} from "../schemas/v1/transactions.ts";
+import {
+	publicValuationCreateSchema,
+	publicValuationListSchema,
+	publicValuationSchema,
+	publicValuationUpdateSchema,
+} from "../schemas/v1/valuations.ts";
 
 const errorSchema = z.object({
 	error: z.string().describe("A stable code, such as validation_failed."),
@@ -76,6 +89,57 @@ const accountUpdate = {
 	},
 };
 
+const ids = (name: string, description: string) =>
+	query(`${name}[]`, z.array(z.uuid()), `${description} Any of several, repeated.`);
+
+const DATES = [
+	query("start_date", z.iso.date(), "Included."),
+	query("end_date", z.iso.date(), "Included."),
+];
+
+const TRANSACTION_FILTERS = [
+	query("account_id", z.uuid(), "An account; deactivated ones are listed."),
+	ids("account_ids", "Accounts."),
+	query("category_id", z.uuid(), "A category, without its subcategories."),
+	ids("category_ids", "Categories."),
+	query("merchant_id", z.uuid(), "A merchant."),
+	ids("merchant_ids", "Merchants."),
+	ids("tag_ids", "Tags."),
+	...DATES,
+	query("min_amount", z.number(), "Included, positive for money out, as amount_decimal."),
+	query("max_amount", z.number(), "Included, positive for money out, as amount_decimal."),
+	query("type", z.enum(["income", "expense"]), "By the amount's sign, transfers included."),
+	query("search", z.string(), "In the name, the notes and the merchant's name."),
+	query("excluded", z.boolean(), "Only those left out of reports, or only the others."),
+	query(
+		"exclude_split_parents",
+		z.boolean(),
+		"Leaves split transactions out and keeps their lines: use it to sum amounts.",
+	),
+];
+
+const transactionUpdate = {
+	tags: ["Transactions"],
+	summary: "Update a transaction; a field left out keeps its value",
+	parameters: [ID],
+	requestBody: body(publicTransactionUpdateSchema),
+	responses: {
+		"200": json(publicTransactionSchema, "The transaction as updated."),
+		...refusals(400, 403, 404, 422),
+	},
+};
+
+const valuationUpdate = {
+	tags: ["Valuations"],
+	summary: "Update a recorded balance, or its notes",
+	parameters: [ID],
+	requestBody: body(publicValuationUpdateSchema),
+	responses: {
+		"200": json(publicValuationSchema, "The balance as updated."),
+		...refusals(400, 403, 404, 422),
+	},
+};
+
 /** `/api/v1` as OpenAPI 3.1, whose schemas are the JSON Schema Zod writes. */
 export const openApiDocument = {
 	openapi: "3.1.0",
@@ -121,6 +185,86 @@ export const openApiDocument = {
 			},
 			patch: accountUpdate,
 			put: accountUpdate,
+		},
+		"/transactions": {
+			get: {
+				tags: ["Transactions"],
+				summary: "List transactions, newest first",
+				parameters: [...PAGE, ...TRANSACTION_FILTERS],
+				responses: {
+					"200": json(publicTransactionListSchema, "A page of transactions."),
+					...refusals(422),
+				},
+			},
+			post: {
+				tags: ["Transactions"],
+				summary: "Record a transaction, once per external_id",
+				requestBody: body(publicTransactionCreateSchema),
+				responses: {
+					"200": json(
+						publicTransactionSchema,
+						"external_id was already used: that transaction, unchanged.",
+					),
+					"201": json(publicTransactionSchema, "The transaction recorded."),
+					...refusals(400, 403, 404, 422),
+				},
+			},
+		},
+		"/transactions/{id}": {
+			get: {
+				tags: ["Transactions"],
+				summary: "Show a transaction",
+				parameters: [ID],
+				responses: {
+					"200": json(publicTransactionSchema, "The transaction."),
+					...refusals(404),
+				},
+			},
+			patch: transactionUpdate,
+			put: transactionUpdate,
+			delete: {
+				tags: ["Transactions"],
+				summary: "Delete a transaction, a split with its lines",
+				parameters: [ID],
+				responses: {
+					"200": json(publicTransactionDeletedSchema, "It is deleted."),
+					...refusals(403, 404, 422),
+				},
+			},
+		},
+		"/valuations": {
+			get: {
+				tags: ["Valuations"],
+				summary: "List recorded balances, newest first",
+				parameters: [...PAGE, query("account_id", z.uuid(), "An account."), ...DATES],
+				responses: {
+					"200": json(publicValuationListSchema, "A page of balances."),
+					...refusals(422),
+				},
+			},
+			post: {
+				tags: ["Valuations"],
+				summary: "Record an account's balance on a date, replacing one already there",
+				requestBody: body(publicValuationCreateSchema),
+				responses: {
+					"200": json(publicValuationSchema, "With upsert, the balance replaced."),
+					"201": json(publicValuationSchema, "The balance recorded."),
+					...refusals(400, 403, 404, 422),
+				},
+			},
+		},
+		"/valuations/{id}": {
+			get: {
+				tags: ["Valuations"],
+				summary: "Show a recorded balance",
+				parameters: [ID],
+				responses: {
+					"200": json(publicValuationSchema, "The balance."),
+					...refusals(404),
+				},
+			},
+			patch: valuationUpdate,
+			put: valuationUpdate,
 		},
 	},
 };

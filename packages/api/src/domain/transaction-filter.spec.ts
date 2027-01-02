@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { MAX_MINOR_UNITS } from "@archant/data/money";
 
-import { amountBoundsFor, escapeLike } from "./transaction-filter.ts";
+import { amountBoundsFor, escapeLike, signedBoundsFor } from "./transaction-filter.ts";
 
 const decimal = (units: bigint, scale: number) => ({ units, scale });
 
@@ -87,5 +87,35 @@ describe("escapeLike", () => {
 
 	it("leaves plain text alone", () => {
 		expect(escapeLike("Carrefour")).toBe("Carrefour");
+	});
+});
+
+describe("signedBoundsFor", () => {
+	it("keeps the sign, and rounds a bound finer than the cent inward", () => {
+		expect(signedBoundsFor(decimal(-20n, 0), decimal(-105n, 1), "EUR")).toEqual({
+			min: -2000,
+			max: -1050,
+		});
+		expect(signedBoundsFor(decimal(-20009n, 3), decimal(-10001n, 3), "EUR")).toEqual({
+			min: -2000,
+			max: -1001,
+		});
+	});
+
+	it("leaves an absent bound, or one past any amount, open", () => {
+		expect(signedBoundsFor(undefined, decimal(0n, 0), "EUR")).toEqual({ min: null, max: 0 });
+		expect(signedBoundsFor(decimal(-(10n ** 20n), 0), decimal(10n ** 20n, 0), "EUR")).toEqual({
+			min: null,
+			max: null,
+		});
+	});
+
+	it.each([
+		[decimal(5n, 0), decimal(-5n, 0)],
+		[decimal(10n ** 20n, 0), undefined],
+		[undefined, decimal(-(10n ** 20n), 0)],
+		[decimal(5n, 3), decimal(9n, 3)],
+	])("matches nothing between %o and %o", (min, max) => {
+		expect(signedBoundsFor(min, max, "EUR")).toBeNull();
 	});
 });

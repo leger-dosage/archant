@@ -62,6 +62,33 @@ export function lineKeys<Line extends KeyedLine>(
 	});
 }
 
+/** An id of a caller's own for a line, and the namespace it belongs to, as Sure's pair. */
+export type ExternalRef = { source: string; id: string };
+
+/**
+ * The key an `ExternalRef` is stored under. A colon inside the source would
+ * let two pairs share a key, so such a source is written with its length
+ * behind `ext::`, which the key of a source without one never starts with.
+ */
+export function externalRefKey({ source, id }: ExternalRef): string {
+	return source.includes(":") ? `ext::${source.length}:${source}:${id}` : `ext:${source}:${id}`;
+}
+
+/** The pair `externalRefKey` wrote. */
+export function externalRefOf(key: string): ExternalRef | null {
+	const sized = /^ext::(?<length>\d+):(?<rest>.*)$/su.exec(key)?.groups;
+
+	if (sized?.rest !== undefined) {
+		const length = Number(sized.length);
+
+		return { source: sized.rest.slice(0, length), id: sized.rest.slice(length + 1) };
+	}
+
+	const { source, id } = /^ext:(?<source>[^:]+):(?<id>.*)$/su.exec(key)?.groups ?? {};
+
+	return source === undefined || id === undefined ? null : { source, id };
+}
+
 export type PairCandidate = { id: string; date: IsoDate; amount: MinorUnits };
 
 export type Pairing =

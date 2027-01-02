@@ -148,6 +148,7 @@ export async function updateSnapshot(
 	deps: ServiceDeps,
 	id: string,
 	input: SnapshotPatchInput,
+	options: { afterToday?: boolean } = {},
 ): Promise<SnapshotRecord> {
 	await requireEntry(deps, id, "edit");
 	const current = await found(deps, id);
@@ -158,7 +159,10 @@ export async function updateSnapshot(
 		throw validationError(parsed.error);
 	}
 
-	const result = await updateLedgerSnapshot(deps, id, parsed.data, { origin: "user" });
+	const result = await updateLedgerSnapshot(deps, id, parsed.data, {
+		origin: "user",
+		afterToday: options.afterToday,
+	});
 
 	if (result.status === "rejected") {
 		throw rejectionError(result.reason);

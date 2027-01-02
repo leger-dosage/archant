@@ -9,6 +9,9 @@ export type IsoDate = string;
 
 const DAY_MS = 86_400_000;
 
+/** An instant as Ruby's `iso8601` writes it, to the second. */
+export const iso8601 = (epoch: number) => `${new Date(epoch).toISOString().slice(0, 19)}Z`;
+
 /** The calendar date it is right now in `timeZone`. */
 export function today(timeZone: string, now: Date = new Date()): IsoDate {
 	const parts = new Intl.DateTimeFormat("en-CA", {

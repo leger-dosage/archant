@@ -67,7 +67,7 @@ export type RecordSnapshotResult =
 
 export type SnapshotUpdateResult =
 	| { status: "updated" }
-	| { status: "rejected"; reason: SnapshotRejectionCode };
+	| { status: "rejected"; reason: SnapshotRejectionCode | "DATE_TOO_LATE" };
 
 function snapshotRejection(account: { openingDate: IsoDate }, date: IsoDate, timeZone: string) {
 	return snapshotRejectionFor(date, { openingDate: account.openingDate, today: today(timeZone) });
@@ -221,7 +221,7 @@ export async function updateSnapshot(
 	deps: ServiceDeps,
 	id: string,
 	patch: SnapshotPatch,
-	_options: { origin: Origin },
+	options: { origin: Origin; afterToday?: boolean | undefined },
 ): Promise<SnapshotUpdateResult> {
 	const result = await deps.db.transaction(
 		async (tx): Promise<SnapshotUpdateResult> => {
@@ -241,8 +241,15 @@ export async function updateSnapshot(
 			// A date that does not move is not checked again: `record_valuation`
 			// may have dated the snapshot after today, and its amount and notes
 			// stay editable.
-			if (reason !== null && !(reason === "DATE_IN_FUTURE" && date === current.date)) {
+			if (
+				reason !== null &&
+				!(reason === "DATE_IN_FUTURE" && (date === current.date || options.afterToday === true))
+			) {
 				return { status: "rejected", reason };
+			}
+
+			if (date !== current.date && isTooFarAhead(date, today(deps.timeZone))) {
+				return { status: "rejected", reason: "DATE_TOO_LATE" };
 			}
 
 			if ((await snapshotOn(tx, account.id, date, id)) !== undefined) {
@@ -521,6 +528,8 @@ export type ValuationFilter = {
 	accountId?: string | undefined;
 	from?: IsoDate | undefined;
 	to?: IsoDate | undefined;
+	/** Deactivated accounts' too, as Sure's API. */
+	includeInactiveAccounts?: boolean | undefined;
 };
 
 /** A valuation as Sure's `get_valuations` lists it: a snapshot or an anchor. */
@@ -535,56 +544,107 @@ export type ValuationRecord = {
 	currency: string;
 	/** Sure's `get_valuations` answers each entry's notes, the citation among them. */
 	notes: string | null;
+	accountType: AccountType;
+	createdAt: number;
+	updatedAt: number;
 };
+
+/** The valuations `filter` keeps, among those the caller can read. */
+const valuationsWhere = (deps: ServiceDeps, filter: ValuationFilter) =>
+	and(
+		eq(entries.kind, "valuation"),
+		filter.includeInactiveAccounts === true ? undefined : eq(accounts.active, true),
+		entryScope(deps),
+		filter.accountId === undefined ? undefined : eq(entries.accountId, filter.accountId),
+		filter.from === undefined ? undefined : gte(entries.date, filter.from),
+		filter.to === undefined ? undefined : lte(entries.date, filter.to),
+	);
+
+const valuationSelect = (deps: ServiceDeps) =>
+	deps.db
+		.select({
+			id: entries.id,
+			accountId: entries.accountId,
+			accountName: accounts.name,
+			accountType: accounts.type,
+			date: entries.date,
+			// Never null on a valuation: the entries check says so, the column's type cannot.
+			kind: sql<ValuationKind>`${entries.valuationKind}`,
+			balance: entries.amount,
+			currency: entries.currency,
+			notes: entries.notes,
+			createdAt: entries.createdAt,
+			updatedAt: entries.updatedAt,
+		})
+		.from(entries)
+		.innerJoin(accounts, eq(accounts.id, entries.accountId))
+		.$dynamic();
+
+/** One valuation the caller can read, anchors included, `null` when the id names none. */
+export async function findValuation(
+	deps: ServiceDeps,
+	id: string,
+): Promise<ValuationRecord | null> {
+	const row = await valuationSelect(deps)
+		.where(and(eq(entries.id, id), valuationsWhere(deps, { includeInactiveAccounts: true })))
+		.get();
+
+	return row === undefined ? null : { ...row, balance: toMinorUnits(row.balance) };
+}
+
+/** Writes an anchor's notes, and leaves its amount to the sync or the user who set it. */
+export async function annotateAnchor(
+	deps: ServiceDeps,
+	id: string,
+	notes: string | null,
+): Promise<void> {
+	await deps.db.transaction(
+		async (tx) => {
+			await requireEntry({ ...deps, db: tx }, id, "edit");
+			await tx
+				.update(entries)
+				.set({ notes, updatedAt: Date.now() })
+				.where(
+					and(
+						eq(entries.id, id),
+						inArray(entries.valuationKind, ["opening_anchor", "current_anchor"]),
+					),
+				);
+		},
+		{ behavior: "immediate" },
+	);
+}
+
+/** How many valuations `filter` keeps. */
+export async function countValuations(deps: ServiceDeps, filter: ValuationFilter): Promise<number> {
+	const totals = await deps.db
+		.select({ total: count() })
+		.from(entries)
+		.innerJoin(accounts, eq(accounts.id, entries.accountId))
+		.where(valuationsWhere(deps, filter));
+
+	return totals.reduce((sumOfRows, row) => sumOfRows + row.total, 0);
+}
 
 /**
  * A page of the valuations of active accounts, anchors included, most recent
  * first, as Sure's `get_valuations` reads `family.entries` of visible
- * accounts. A deactivated account's are left out even when named.
+ * accounts. A deactivated account's are left out even when named, unless the
+ * filter includes them.
  */
 export async function listValuations(
 	deps: ServiceDeps,
 	filter: ValuationFilter,
 	page: { page: number; pageSize: number },
 ): Promise<{ items: ValuationRecord[]; total: number }> {
-	const where = and(
-		eq(entries.kind, "valuation"),
-		eq(accounts.active, true),
-		entryScope(deps),
-		filter.accountId === undefined ? undefined : eq(entries.accountId, filter.accountId),
-		filter.from === undefined ? undefined : gte(entries.date, filter.from),
-		filter.to === undefined ? undefined : lte(entries.date, filter.to),
-	);
-	const rows = await deps.db
-		.select({
-			...snapshotColumns,
-			accountName: accounts.name,
-			// Never null on a valuation: the entries check says so, the column's type cannot.
-			kind: sql<ValuationKind>`${entries.valuationKind}`,
-		})
-		.from(entries)
-		.innerJoin(accounts, eq(accounts.id, entries.accountId))
-		.where(where)
+	const rows = await valuationSelect(deps)
+		.where(valuationsWhere(deps, filter))
 		.orderBy(desc(entries.date), desc(entries.createdAt), desc(entries.id))
 		.limit(page.pageSize)
 		.offset((page.page - 1) * page.pageSize);
-	const totals = await deps.db
-		.select({ total: count() })
-		.from(entries)
-		.innerJoin(accounts, eq(accounts.id, entries.accountId))
-		.where(where);
 
 	return {
-		items: rows.map((row) => ({
-			id: row.id,
-			accountId: row.accountId,
-			accountName: row.accountName,
-			date: row.date,
-			kind: row.kind,
-			balance: toMinorUnits(row.balance),
-			currency: row.currency,
-			notes: row.notes,
-		})),
-		total: totals.reduce((sumOfRows, row) => sumOfRows + row.total, 0),
+		items: rows.map((row) => ({ ...row, balance: toMinorUnits(row.balance) })),
+		total: await countValuations(deps, filter),
 	};
 }

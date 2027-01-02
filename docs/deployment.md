@@ -421,7 +421,7 @@ Claude Desktop, claude.ai and ChatGPT reach an MCP server from their vendor's cl
 
 ## Using the API
 
-Scripts and applications read Archant, and change it if you allow it, at `/api/v1`. The paths, fields and errors are those of [Sure's API](https://github.com/we-promise/sure/tree/main/docs/api), so a script written for Sure works with another address and key, for the routes Archant has: accounts today. [The parity page](sure-parity.md#other-areas) lists the few differences. [openapi.json](api/openapi.json) describes each of them, in the OpenAPI format most API clients import.
+Scripts and applications read Archant, and change it if you allow it, at `/api/v1`. The paths, fields and errors are those of [Sure's API](https://github.com/we-promise/sure/tree/main/docs/api), so a script written for Sure works with another address and key, for the routes Archant has: accounts, transactions and balances, which Sure calls valuations. [The parity page](sure-parity.md#other-areas) lists the few differences. [openapi.json](api/openapi.json) describes each of them, in the OpenAPI format most API clients import.
 
 An administrator creates a key in « Réglages » › « Clés API », at `/settings/api-keys`, with a name and either read-only or read and write access. The key is shown once. Send it in the `X-Api-Key` header:
 
@@ -433,10 +433,46 @@ curl -X PATCH https://archant.example.org/api/v1/accounts/<id> \
   -d '{ "account": { "name": "Compte joint" } }'
 ```
 
-- Compute with the `_cents` fields, whole numbers in the currency's minor unit. `balance` is the same amount written for a person, such as `1 234,50 €`.
+- Compute with the `_cents` fields, whole numbers in the currency's minor unit. `balance` and `amount` are written for a person, such as `1 234,50 €`.
+- A positive `amount` is money out, as in Sure. With `nature` set to `income` or `expense`, its sign no longer matters. Write it with a decimal point.
 - Lists take `page` and `per_page`, 25 by default and 100 at most, and answer `pagination` with `total_pages`.
 - An error answers `{ "error": "...", "message": "..." }`: `401` for a missing or revoked key, `403` for a read-only key that writes or an account its owner cannot edit, `404` for an account they cannot see, `422` for a refused value.
 - The key acts as you: it sees the accounts you see. Create one per script, so that revoking one leaves the others.
+
+### Feeding an account from a script
+
+For an account no bank connector covers, a script can send each new transaction, then today's balance. Create a manual account and a read and write key, take the account's id from `/api/v1/accounts`, and run this each day:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+archant=https://archant.example.org/api/v1
+account=00000000-0000-4000-8000-000000000000
+
+send() {
+  curl --silent --show-error --fail-with-body "$archant/$1" \
+    -H "X-Api-Key: $ARCHANT_API_KEY" -H "Content-Type: application/json" -d "$2"
+}
+
+send transactions '{ "transaction": {
+  "account_id": "'"$account"'",
+  "external_id": "payment-1042",
+  "source": "my-platform",
+  "date": "2027-01-02",
+  "name": "Intérêts de janvier",
+  "amount": "12.50",
+  "nature": "income"
+} }'
+
+send valuations '{ "upsert": true, "valuation": {
+  "account_id": "'"$account"'",
+  "date": "'"$(date +%F)"'",
+  "amount": "1512.50"
+} }'
+```
+
+`external_id` is the identifier your source gives the transaction. Sent again, it answers the transaction already recorded, with status `200` instead of `201`, and changes nothing, so the script can send the last few days each time. Without it, every run records the transaction again. A balance sent for a date that has one replaces it, but for the day's balance a bank gave, on an account linked to one.
 
 Over plain HTTP the key travels in clear: serve Archant over HTTPS before using it from another machine. [The security model](security-model.md#api-keys) says what a key allows.
 

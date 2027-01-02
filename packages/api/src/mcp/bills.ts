@@ -26,7 +26,7 @@ import {
 } from "../domain/recurring/frequency.ts";
 import { derivedState } from "../domain/recurring/occurrences.ts";
 import { monthlyEquivalent } from "../domain/recurring/schedule.ts";
-import { formatMoney } from "../domain/sure-money.ts";
+import { formatMoney, sureDecimalText } from "../domain/sure-money.ts";
 import { AppError } from "../lib/errors.ts";
 import {
 	billAuditInput,
@@ -55,7 +55,6 @@ import {
 	namedRef,
 	refuseNoSuchRecord,
 	refuseWithHint,
-	sureDecimalText,
 } from "./tool.ts";
 
 // Sure's `MAX_RESULTS`, `HISTORY_LIMIT` and `PRICE_CHANGE_LOOKBACK_MONTHS`.

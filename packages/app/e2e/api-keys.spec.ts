@@ -88,6 +88,46 @@ test("a key is created, shown once, reads the accounts, then is revoked", async 
 	await script.dispose();
 });
 
+test("a script records a transaction twice and a balance, and the account shows one line", async ({
+	page,
+	api,
+	playwright,
+}) => {
+	const account = await api.openAccount();
+	const created = await page.request.post("/api/api-keys", {
+		data: { name: uniqueName("Connecteur"), scope: "read_write" },
+	});
+	const { data } = z.object({ data: z.object({ key: z.string() }) }).parse(await created.json());
+	const script = await playwright.request.newContext({
+		baseURL: WEB_URL,
+		storageState: { cookies: [], origins: [] },
+		extraHTTPHeaders: { "x-api-key": data.key },
+	});
+	const name = uniqueName("Intérêts");
+	const today = new Date().toISOString().slice(0, 10);
+	const transaction = {
+		account_id: account.id,
+		external_id: "versement-1",
+		date: today,
+		name,
+		amount: "12.50",
+		nature: "income",
+	};
+
+	const first = await script.post("/api/v1/transactions", { data: { transaction } });
+	const second = await script.post("/api/v1/transactions", { data: { transaction } });
+	expect([first.status(), second.status()]).toEqual([201, 200]);
+	await expect(second.json()).resolves.toEqual(await first.json());
+	const valuation = { account_id: account.id, date: today, amount: "1512.50" };
+	expect((await script.post("/api/v1/valuations", { data: { valuation } })).status()).toBe(201);
+
+	await page.goto(`/accounts/${account.id}`);
+	await expect(page.getByText(name)).toHaveCount(1);
+	await expect(page.getByText(/1\s512,50\s€/u).first()).toBeVisible();
+
+	await script.dispose();
+});
+
 test("a member does not reach the page nor its route", async ({ api, browser }) => {
 	const { url } = await api.invite(`membre-${randomUUID().slice(0, 8)}@archant.test`, "member");
 	const context = await browser.newContext({

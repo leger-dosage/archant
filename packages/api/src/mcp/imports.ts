@@ -12,7 +12,7 @@ import {
 import type { MinorUnits } from "@archant/data/money";
 import { QIF_DATE_ORDERS } from "@archant/data/qif-options";
 
-import { formatMoney } from "../domain/sure-money.ts";
+import { decimalOf, formatMoney } from "../domain/sure-money.ts";
 import {
 	MAX_ASSISTANT_FILE_BYTES,
 	confirmImportInput,
@@ -20,16 +20,7 @@ import {
 	previewImportInput,
 } from "../schemas/assistants/imports.ts";
 import { confirmImport, createImport, previewImport } from "../services/imports.ts";
-import {
-	BANK_TEXT,
-	CREATES,
-	DESTROYS,
-	SETS,
-	decimalOf,
-	defineTool,
-	formatted,
-	pluralize,
-} from "./tool.ts";
+import { BANK_TEXT, CREATES, DESTROYS, SETS, defineTool, formatted, pluralize } from "./tool.ts";
 
 /** As many lines as Sure's `import_bank_statement` previews. */
 const PREVIEWED_LINES = 5;

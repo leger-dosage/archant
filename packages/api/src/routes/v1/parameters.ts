@@ -1,7 +1,10 @@
+import type { PageRequest, PageWithin } from "../../domain/pages.ts";
+import type { DecimalAmount } from "../../domain/transaction-filter.ts";
 import type { Context } from "hono";
 
 import { z } from "zod";
 
+import { sureDecimalText } from "../../domain/sure-money.ts";
 import { badRequest, invalid } from "./errors.ts";
 
 const DEFAULT_PER_PAGE = 25;
@@ -14,8 +17,6 @@ const leadingInteger = (text: string | undefined) => {
 	return Number.isSafeInteger(read) ? read : 0;
 };
 
-export type PageRequest = { page: number; perPage: number };
-
 /** Sure's `safe_page_param` and `safe_per_page_param`: an unreadable value is the default. */
 export function pageRequest(c: Context): PageRequest {
 	const page = leadingInteger(c.req.query("page"));
@@ -27,20 +28,13 @@ export function pageRequest(c: Context): PageRequest {
 	};
 }
 
-/**
- * `pagination` of a list of `total`, past the end answering the last page as
- * Sure's Pagy does: a script that deletes while it pages never gets an error.
- */
-export function paginationOf({ page, perPage }: PageRequest, total: number) {
-	const pages = Math.max(Math.ceil(total / perPage), 1);
-
-	return {
-		page: Math.min(page, pages),
-		per_page: perPage,
-		total_count: total,
-		total_pages: pages,
-	};
-}
+/** Sure's `pagination` of the page answered. */
+export const paginationOf = ({ page, perPage, total, pages }: PageWithin) => ({
+	page,
+	per_page: perPage,
+	total_count: total,
+	total_pages: pages,
+});
 
 const BOOLEANS = new Map([
 	["true", true],
@@ -88,6 +82,115 @@ export function readBoolean(key: string, value: unknown): boolean | undefined {
 	return read;
 }
 
+/**
+ * Sure's `read_filter`: a bare `?key` is absent, any other value must be read,
+ * an empty one too, so a misspelt filter never answers the wrong rows.
+ */
+function readFilter<Value>(
+	c: Context,
+	key: string,
+	message: string,
+	read: (text: string) => Value | null,
+): Value | undefined {
+	const value = queryValue(c, key);
+
+	if (value === undefined || value === null) {
+		return undefined;
+	}
+
+	const found = typeof value === "string" ? read(value.trim()) : null;
+
+	if (found === null) {
+		throw invalid(`${key} ${message}`);
+	}
+
+	return found;
+}
+
+/** An id as it is stored: Postgres, behind Sure, matches a UUID in any case. */
+export function canonicalId(text: string): string | null {
+	const parsed = z.guid().safeParse(text.trim());
+
+	return parsed.success ? parsed.data.toLowerCase() : null;
+}
+
+/** The path's id; one that is no UUID names nothing, and is read as it is. */
+export const pathId = (c: Context): string => {
+	const id = c.req.param("id") ?? "";
+
+	return canonicalId(id) ?? id;
+};
+
+export const idFilter = (c: Context, key: string) =>
+	readFilter(c, key, "must be a valid UUID", canonicalId);
+
+/** `key[]=a&key[]=b`, or a single `key=a`. */
+export function idListFilter(c: Context, key: string): string[] | undefined {
+	const value = queryValue(c, key);
+
+	if (value === undefined || value === null) {
+		return undefined;
+	}
+
+	return [value].flat().map((text) => {
+		const id = canonicalId(text);
+
+		if (id === null) {
+			throw invalid(`${key} must be a list of valid UUIDs`);
+		}
+
+		return id;
+	});
+}
+
+export const dateFilter = (c: Context, key: string) =>
+	readFilter(
+		c,
+		key,
+		"must be a date in YYYY-MM-DD format",
+		(text) => z.iso.date().safeParse(text).data ?? null,
+	);
+
+/** Sure's `DECIMAL_FILTER_MAX_DIGITS`. */
+const MAX_DIGITS = 20;
+
+/** Read exactly, never through a float. */
+export const decimalFilter = (c: Context, key: string) =>
+	readFilter(
+		c,
+		key,
+		`must be a number of at most ${MAX_DIGITS} digits`,
+		(text): DecimalAmount | null => {
+			const decimal = sureDecimalText(text);
+
+			if (decimal === null) {
+				return null;
+			}
+
+			const [whole = "", fraction = ""] = decimal.split(".");
+			const digits = `${whole}${fraction}`;
+
+			return digits.replace(/^-?0*/u, "").length > MAX_DIGITS
+				? null
+				: { units: BigInt(digits), scale: fraction.length };
+		},
+	);
+
+export const textFilter = (c: Context, key: string) =>
+	readFilter(c, key, "must be a string", (text) => text) || undefined;
+
+export const choiceFilter = <Choice extends string>(
+	c: Context,
+	key: string,
+	choices: readonly Choice[],
+) =>
+	readFilter(
+		c,
+		key,
+		`must be one of: ${choices.join(", ")}`,
+		(text) => choices.find((choice) => choice === text.toLowerCase()) ?? null,
+	);
+
 const record = z.record(z.string(), z.unknown());
 
 const FORM_TYPES = /^(?:application\/x-www-form-urlencoded|multipart\/form-data)\b/iu;
@@ -95,40 +198,78 @@ const FORM_TYPES = /^(?:application\/x-www-form-urlencoded|multipart\/form-data)
 /** `account[name]=x` and `transaction[tag_ids][]=x`, as Rails nests a form's fields. */
 const FORM_FIELD = /^(?<resource>[^[\]]+)\[(?<field>[^[\]]+)\](?<list>\[\])?$/u;
 
-async function formObject(c: Context, key: string): Promise<Record<string, unknown>> {
-	const fields: Record<string, unknown> = {};
+async function formBody(c: Context): Promise<Record<string, unknown>> {
+	const body: Record<string, unknown> = {};
 
 	for (const [name, value] of Object.entries(await c.req.parseBody({ all: true }))) {
 		const { resource, field, list } = FORM_FIELD.exec(name)?.groups ?? {};
+		const values = [value].flat();
 
-		if (resource === key && field !== undefined) {
-			const values = [value].flat();
-			fields[field] = list === undefined ? values.at(-1) : values;
+		if (resource === undefined || field === undefined) {
+			body[name] = values.at(-1);
+		} else {
+			body[resource] = {
+				...record.safeParse(body[resource]).data,
+				[field]: list === undefined ? values.at(-1) : values,
+			};
 		}
 	}
 
-	return fields;
+	return body;
 }
 
-/** A JSON body's resource, or the body itself without its key, as Rails' `wrap_parameters`. */
-async function jsonObject(c: Context, key: string): Promise<unknown> {
-	// Text that is not JSON throws, and reads as no object.
-	const body = record.safeParse(await c.req.json<unknown>().catch(() => null));
+/** A JSON body, no body reading as an empty one; text that is not JSON is a bad request. */
+async function jsonBody(c: Context): Promise<Record<string, unknown>> {
+	const text = await c.req.text();
 
-	return body.success && key in body.data ? body.data[key] : body.data;
+	if (text.trim() === "") {
+		return {};
+	}
+
+	let body: unknown;
+
+	try {
+		body = JSON.parse(text);
+	} catch {
+		throw badRequest();
+	}
+
+	return record.safeParse(body).data ?? {};
+}
+
+const isForm = (c: Context) => FORM_TYPES.test(c.req.header("content-type") ?? "");
+
+/** What a write sends, in JSON or as a form. */
+export const bodyOf = async (c: Context): Promise<Record<string, unknown>> =>
+	isForm(c) ? formBody(c) : jsonBody(c);
+
+/** The fields under `key`, none when it is absent. */
+export const fieldsOf = (body: Record<string, unknown>, key: string): Record<string, unknown> =>
+	record.safeParse(body[key]).data ?? {};
+
+/** The fields under `key`, Rails' `params.require`: absent or empty is a bad request. */
+export function resourceOf(body: Record<string, unknown>, key: string): Record<string, unknown> {
+	const given = fieldsOf(body, key);
+
+	if (Object.keys(given).length === 0) {
+		throw badRequest();
+	}
+
+	return given;
 }
 
 /**
- * The `fields` a write sends for its resource, in JSON or as a form. Rails'
- * `params.expect`: other keys are dropped, and none left is a bad request.
+ * The `fields` a write sends for its resource, or sends bare in JSON, as
+ * Rails' `wrap_parameters`. Its `params.expect`: other keys are dropped, and
+ * none left is a bad request.
  */
 export async function requiredObject(
 	c: Context,
 	key: string,
 	fields: readonly string[],
 ): Promise<Record<string, unknown>> {
-	const form = FORM_TYPES.test(c.req.header("content-type") ?? "");
-	const given = record.safeParse(form ? await formObject(c, key) : await jsonObject(c, key));
+	const body = await bodyOf(c);
+	const given = record.safeParse(key in body || isForm(c) ? body[key] : body);
 	const kept = Object.entries(given.data ?? {}).filter(([field]) => fields.includes(field));
 
 	if (kept.length === 0) {
@@ -137,6 +278,34 @@ export async function requiredObject(
 
 	return Object.fromEntries(kept);
 }
+
+const isScalar = (value: unknown) =>
+	typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+
+/**
+ * The `fields` Rails' `permit` keeps, as text: a list or an object where one
+ * value goes is dropped, `null` stays.
+ */
+export function permitted<Field extends string>(
+	given: Record<string, unknown>,
+	fields: readonly Field[],
+): Partial<Record<Field, string | null>> {
+	const kept: Partial<Record<Field, string | null>> = {};
+
+	for (const field of fields) {
+		const value = given[field];
+
+		if (value === null || isScalar(value)) {
+			kept[field] = value === null ? null : String(value);
+		}
+	}
+
+	return kept;
+}
+
+/** Ruby's `presence`: a blank text is absent. */
+export const presence = (text: string | null | undefined): string | undefined =>
+	text?.trim() ? text.trim() : undefined;
 
 /** A single value as text, `null` for a JSON null; a list or an object is refused, as Sure does. */
 export function readText(key: string, value: unknown): string | null | undefined {
@@ -149,4 +318,11 @@ export function readText(key: string, value: unknown): string | null | undefined
 	}
 
 	throw invalid(`${key} must be a single value, not a list or an object`);
+}
+
+/** An id a body sends. A blank one names nothing, and clears nothing, as Sure's `compact_blank`. */
+export function idOf(value: string | null | undefined): string | undefined {
+	const id = presence(value);
+
+	return id === undefined ? undefined : (canonicalId(id) ?? id);
 }

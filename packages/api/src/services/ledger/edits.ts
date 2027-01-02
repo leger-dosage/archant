@@ -96,7 +96,15 @@ export async function updateTransaction(
 	deps: ServiceDeps,
 	entryId: string,
 	patch: TransactionPatch,
-	options: { accountAccess?: AccountAccess; origin: Origin },
+	options: {
+		accountAccess?: AccountAccess;
+		origin: Origin;
+		/**
+		 * Refuses a new amount on a side of a transfer, as Sure's API, where the
+		 * sheet unpairs the two lines: a script would undo the transfer unaware.
+		 */
+		keepTransfer?: boolean | undefined;
+	},
 ): Promise<UpdateResult> {
 	return deps.db.transaction(
 		async (tx): Promise<UpdateResult> => {
@@ -123,6 +131,14 @@ export async function updateTransaction(
 
 			if (changed.some((field) => SPLIT_LINE_FIELDS.has(field))) {
 				await refuseSplit(tx, [entryId], isSplitChild);
+			}
+
+			if (
+				options.keepTransfer === true &&
+				changed.includes("amount") &&
+				(await tx.$count(transfers, transferOf([entryId]))) > 0
+			) {
+				throw invalidField("amount", "transfer_amount");
 			}
 
 			if (

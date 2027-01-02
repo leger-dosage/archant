@@ -7,10 +7,10 @@ import { CLASSIFICATIONS } from "@archant/data/account-types";
 
 import { SURE_INTERVALS } from "../domain/balances/sure-periods.ts";
 import { today } from "../domain/dates.ts";
-import { formatMoney } from "../domain/sure-money.ts";
+import { decimalOf, formatMoney } from "../domain/sure-money.ts";
 import { getAccountsInput } from "../schemas/assistants/accounts.ts";
 import { listAssistantAccounts } from "../services/balances.ts";
-import { BANK_TEXT, READ_ONLY, decimalOf, defineTool } from "./tool.ts";
+import { BANK_TEXT, READ_ONLY, defineTool } from "./tool.ts";
 
 /** Sure's `accountable_type` for each of Archant's account types. */
 const SURE_TYPES = {

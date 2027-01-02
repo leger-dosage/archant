@@ -24,6 +24,71 @@ export class PublicApiError extends Error {
 export const invalid = (message: string, errors: string[] = [message]) =>
 	new PublicApiError(422, "validation_failed", message, errors);
 
+/** A refused write's problems, by the path and code a service names them with. */
+export type Refusals = { message: string; fields: Record<string, string> };
+
+/** Rails' ends of sentence for the codes of `schemas/`, after the field's name. */
+const PROBLEMS: Record<string, string> = {
+	required: "can't be blank",
+	too_small: "can't be blank",
+	too_big: "is too long",
+	invalid_format: "must be a date in YYYY-MM-DD format",
+	invalid_amount: "is not a valid amount in the account's currency",
+	date_too_early: "is too early",
+	date_too_late: "is more than a year ahead",
+	snapshot_exists: "has already been taken",
+	opening_date: "of the opening balance cannot change",
+	bank_balance: "cannot be changed",
+};
+
+/**
+ * Runs `write`, answering a refused value as Sure's `errors.full_messages`:
+ * `fields` names each path as the caller sent it.
+ */
+export async function savedOr<Saved>(
+	{ message, fields }: Refusals,
+	write: () => Promise<Saved>,
+): Promise<Saved> {
+	try {
+		return await write();
+	} catch (error) {
+		if (!(error instanceof AppError) || error.code !== "VALIDATION_ERROR") {
+			throw error;
+		}
+
+		throw invalid(
+			message,
+			(error.fields ?? []).map(
+				({ path, code }) => `${fields[path] ?? path} ${PROBLEMS[code] ?? "is invalid"}`,
+			),
+		);
+	}
+}
+
+/** `read`, answering what the caller cannot see as `unknown`, and what it may not do as `denied`. */
+export async function reachedOr<Found>(
+	unknown: PublicApiError,
+	read: () => Promise<Found>,
+	denied?: PublicApiError,
+): Promise<Found> {
+	try {
+		return await read();
+	} catch (error) {
+		if (error instanceof AppError && error.code === "NOT_FOUND") {
+			throw unknown;
+		}
+
+		throw denied !== undefined && error instanceof AppError && error.code === "FORBIDDEN"
+			? denied
+			: error;
+	}
+}
+
+export const forbidden = (message: string) => new PublicApiError(403, "forbidden", message);
+
+/** A refusal Sure words without `errors`. */
+export const refused = (message: string) => new PublicApiError(422, "validation_failed", message);
+
 export const notFound = (resource: string) =>
 	new PublicApiError(404, "not_found", `${resource} not found`);
 

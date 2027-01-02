@@ -821,3 +821,31 @@ export async function seedReportLock(
 ) {
 	await serviceDeps.db.insert(costBasisLocks).values(lock);
 }
+
+/** The balance a sync would anchor the account to, without a bank. */
+export async function insertBankBalance(db: TempDatabase["db"], accountId: string) {
+	await db.insert(entries).values({
+		id: crypto.randomUUID(),
+		accountId,
+		kind: "valuation",
+		valuationKind: "current_anchor",
+		date: "2026-09-20",
+		amount: 500,
+		currency: "EUR",
+		createdAt: 1,
+		updatedAt: 1,
+	});
+}
+
+/** The reference a sync would keep of a line the bank gave. */
+export async function insertBankKey(
+	db: TempDatabase["db"],
+	{ entryId, accountId, reference }: { entryId: string; accountId: string; reference: string },
+) {
+	await db.insert(entryKeys).values({
+		entryId,
+		accountId,
+		source: "enable-banking",
+		key: `ext:${reference}`,
+	});
+}

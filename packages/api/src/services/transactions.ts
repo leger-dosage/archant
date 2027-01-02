@@ -1,4 +1,5 @@
 import type { IsoDate } from "../domain/dates.ts";
+import type { ExternalRef } from "../domain/keys.ts";
 import type { RejectionCode } from "../domain/statement.ts";
 import type { FieldError } from "../lib/errors.ts";
 import type { ConvertTradeInput } from "../schemas/trades.ts";
@@ -35,6 +36,7 @@ import type { BankConnectorId } from "@archant/data/schema/bank-connections";
 import type { FileSourceId } from "@archant/data/schema/imports";
 
 import { today } from "../domain/dates.ts";
+import { externalRefKey } from "../domain/keys.ts";
 import { normalizeLabel } from "../domain/normalize-label.ts";
 import { amountBoundsFor } from "../domain/transaction-filter.ts";
 import { AppError } from "../lib/errors.ts";
@@ -572,7 +574,7 @@ export type CreateTransactionOptions = {
 	categoryId?: string | null | undefined;
 	merchantId?: string | null | undefined;
 	tagIds?: readonly string[] | undefined;
-	externalId?: { source: string; id: string } | undefined;
+	externalId?: ExternalRef | undefined;
 };
 
 /** A transaction recorded, or for an assistant's id already used, the one it names. */
@@ -623,9 +625,7 @@ export async function createTransaction(
 				tagIds: options.tagIds ?? [],
 			},
 			assistantKey:
-				options.externalId === undefined
-					? undefined
-					: `ext:${options.externalId.source}:${options.externalId.id}`,
+				options.externalId === undefined ? undefined : externalRefKey(options.externalId),
 		},
 		{ origin: "user" },
 	);
@@ -655,6 +655,7 @@ export async function updateTransaction(
 	deps: ServiceDeps,
 	id: string,
 	input: TransactionPatchInput,
+	options: { keepTransfer?: boolean } = {},
 ): Promise<TransactionItem> {
 	const accountAccess = Object.entries(input).some(
 		([key, value]) =>
@@ -675,6 +676,7 @@ export async function updateTransaction(
 	const result = await updateLedgerTransaction(deps, id, parsed.data, {
 		origin: "user",
 		accountAccess,
+		keepTransfer: options.keepTransfer,
 	});
 
 	if (result.status === "rejected") {

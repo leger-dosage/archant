@@ -6,9 +6,6 @@ import type { ZodObject, ZodType } from "zod";
 
 import { z } from "zod";
 
-import type { Money } from "@archant/data/money";
-import { toDecimalString } from "@archant/data/money";
-
 import { AppError } from "../lib/errors.ts";
 
 /**
@@ -323,23 +320,6 @@ export function percentDecimal(part: number, whole: number, digits: number): str
 }
 
 /**
- * An amount as Rails writes a `BigDecimal` to JSON, `BigDecimal#to_s` in its
- * `F` format: trailing zeros dropped, one decimal kept, so `"125.5"`,
- * `"125.0"`, `"0.0"`.
- */
-export function decimalOf(money: Money): string {
-	const exact = toDecimalString(money);
-
-	if (!exact.includes(".")) {
-		return `${exact}.0`;
-	}
-
-	const trimmed = exact.replace(/0+$/u, "");
-
-	return trimmed.endsWith(".") ? `${trimmed}0` : trimmed;
-}
-
-/**
  * Rails' `ActiveModel::Type::Boolean::FALSE_VALUES`, which `update_bill`
  * assigns through and `set_opening_balance` casts `dry_run` with: any other
  * value is true.
@@ -359,27 +339,4 @@ export const RAILS_FALSE = new Set<unknown>([
 /** Rails' `pluralize(count, word)`: « 1 transaction », « 0 transactions ». */
 export function pluralize(count: number, word: string): string {
 	return `${count} ${count === 1 ? word : `${word}s`}`;
-}
-
-/** A decimal text as Sure's `BigDecimal(value.to_s)` reads it: a sign, digits, a fraction. */
-const DECIMAL_TEXT = /^([+-]?)(\d*)(?:\.(\d+))?$/u;
-
-/**
- * Sure's `amount`, a JSON number read through `String(number)` or a decimal
- * string, as a plain decimal text: `"-12.5"`, `"0.5"`, `"175000"`. Built
- * from the digits, never through a float. `null` for anything Sure would not
- * read as a number.
- */
-export function sureDecimalText(value: string | number): string | null {
-	const match = DECIMAL_TEXT.exec(String(value).trim());
-	const [, sign = "", integer = "", fraction = ""] = match ?? [];
-
-	if (match === null || (integer === "" && fraction === "")) {
-		return null;
-	}
-
-	const kept = fraction.replace(/0+$/u, "");
-	const digits = `${integer.replace(/^0+(?=\d)/u, "") || "0"}${kept === "" ? "" : `.${kept}`}`;
-
-	return sign === "-" && !/^[0.]+$/u.test(digits) ? `-${digits}` : digits;
 }

@@ -11,6 +11,7 @@ import {
 	gte,
 	inArray,
 	isNull,
+	lt,
 	lte,
 	not,
 	notInArray,
@@ -21,6 +22,7 @@ import {
 import type { ReconciliationStatus } from "@archant/data/reconciliation";
 import { accounts } from "@archant/data/schema/accounts";
 import { entries } from "@archant/data/schema/entries";
+import { merchants } from "@archant/data/schema/merchants";
 import { taggings } from "@archant/data/schema/taggings";
 import { transactions } from "@archant/data/schema/transactions";
 import { transfers } from "@archant/data/schema/transfers";
@@ -73,6 +75,16 @@ export type TransactionFilter = {
 	/** Only the lines a bank has not booked yet when `true`, only booked ones when `false`. */
 	pending?: boolean | undefined;
 	reconciliationStatus?: readonly ReconciliationStatus[] | undefined;
+	/** Only the rows left out of reports when `true`, only the others when `false`. */
+	excluded?: boolean | undefined;
+	/** Money in or money out by the sign alone, transfers included, unlike `direction`. */
+	flow?: "in" | "out" | undefined;
+	/** As `amounts`, on the signed amount. */
+	signedAmounts?: readonly ({ currency: string } & AmountRange)[] | undefined;
+	/** `q` also matches the merchant's name, as Sure's API. */
+	searchMerchants?: boolean | undefined;
+	/** Also list split parents, beside their lines (AD-20): never for a count of money. */
+	includeSplitParents?: boolean | undefined;
 };
 
 /** Whether the filter reads `transactions`, so the count and the sum must join it. */
@@ -82,7 +94,8 @@ export function needsTransactionColumns(filter: TransactionFilter): boolean {
 		filter.categoryIds !== undefined ||
 		filter.uncategorised === true ||
 		filter.merchantIds !== undefined ||
-		filter.pending !== undefined
+		filter.pending !== undefined ||
+		filter.excluded !== undefined
 	);
 }
 
@@ -201,6 +214,7 @@ export function filterCondition(
 	if (
 		accountIds?.length === 0 ||
 		amounts?.length === 0 ||
+		filter.signedAmounts?.length === 0 ||
 		merchantIds?.length === 0 ||
 		tagIds?.length === 0 ||
 		direction?.length === 0 ||
@@ -219,7 +233,7 @@ export function filterCondition(
 
 	return and(
 		eq(kind, "transaction"),
-		notSplitParent,
+		filter.includeSplitParents === true ? undefined : notSplitParent,
 		accountIds === undefined ? undefined : inArray(accountId, [...accountIds]),
 		filter.includeInactiveAccounts === true
 			? undefined
@@ -235,10 +249,34 @@ export function filterCondition(
 				),
 		q === undefined
 			? undefined
-			: or(contains(transactions.label, q), contains(transactions.notes, q)),
+			: or(
+					contains(transactions.label, q),
+					contains(transactions.notes, q),
+					filter.searchMerchants === true
+						? sql`${transactions.merchantId} in (select ${merchants.id} from ${merchants} where ${contains(merchants.name, q)})`
+						: undefined,
+				),
 		category,
 		merchantIds === undefined ? undefined : inArray(transactions.merchantId, [...merchantIds]),
 		filter.pending === undefined ? undefined : eq(transactions.pending, filter.pending),
+		filter.excluded === undefined ? undefined : eq(transactions.excluded, filter.excluded),
+		// `+`, as in `transferSideOf`: a sign matches most rows.
+		filter.flow === undefined
+			? undefined
+			: filter.flow === "in"
+				? gt(sql`+${entries.amount}`, 0)
+				: lt(sql`+${entries.amount}`, 0),
+		filter.signedAmounts === undefined
+			? undefined
+			: or(
+					...filter.signedAmounts.map(({ currency, min, max }) =>
+						and(
+							eq(entries.currency, currency),
+							min === null ? undefined : gte(entries.amount, min),
+							max === null ? undefined : lte(entries.amount, max),
+						),
+					),
+				),
 		filter.reconciliationStatus === undefined
 			? undefined
 			: and(

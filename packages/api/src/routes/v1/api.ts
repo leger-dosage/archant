@@ -10,6 +10,8 @@ import { createMiddleware } from "hono/factory";
 import { authenticateApiKey } from "../../services/api-keys.ts";
 import { publicAccountsRoutes } from "./accounts.ts";
 import { PublicApiError, publicErrorOf } from "./errors.ts";
+import { publicTransactionsRoutes } from "./transactions.ts";
+import { publicValuationsRoutes } from "./valuations.ts";
 
 export type PublicApiDeps = BankConnectionDeps & { logger: Logger };
 
@@ -60,6 +62,29 @@ function requireApiKey(deps: PublicApiDeps, requestActor: AsyncLocalStorage<Acco
 	});
 }
 
+/**
+ * One request at a time, a script often sending its lines all at once. SQLite
+ * has one writer, and waiting for it blocks the thread: a second write begun
+ * during a first would keep that one from ever finishing, then fail after
+ * five seconds. Every request, since the key's check writes its last use.
+ */
+function oneAtATime(): MiddlewareHandler {
+	let last: Promise<unknown> = Promise.resolve();
+
+	return async (c, next) => {
+		// Read before taking a turn, and kept by Hono: a slow client holds up no other.
+		await c.req.arrayBuffer();
+		const previous = last;
+		const serve = async () => {
+			await previous;
+			await next();
+		};
+		const turn = serve();
+		last = turn.catch(() => undefined);
+		await turn;
+	};
+}
+
 /** Sure's public REST API: its paths, fields and errors, outside Archant's envelope and `AppType`. */
 export function publicApi(
 	deps: PublicApiDeps,
@@ -68,9 +93,12 @@ export function publicApi(
 ) {
 	return new Hono()
 		.onError((error, c) => publicApiErrorResponse(deps.logger, error, c))
+		.use("*", oneAtATime())
 		.use("*", requireApiKey(deps, requestActor))
 		.use("*", inHouseholdTimeZone)
 		.route("/accounts", publicAccountsRoutes(deps))
+		.route("/transactions", publicTransactionsRoutes(deps))
+		.route("/valuations", publicValuationsRoutes(deps))
 		.all("*", () => {
 			throw new PublicApiError(404, "not_found", "The requested resource was not found");
 		});
