@@ -485,7 +485,10 @@ export async function listTransactionsById(
  * text search or the category or merchant filter needs its columns, so the
  * unfiltered count reads one index.
  */
-async function countTransactions(deps: ServiceDeps, filter: TransactionFilter): Promise<number> {
+export async function countTransactions(
+	deps: ServiceDeps,
+	filter: TransactionFilter,
+): Promise<number> {
 	const where = filterCondition(filter, joinedTransferSide);
 
 	if (where === null) {

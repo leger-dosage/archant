@@ -101,7 +101,7 @@ Labels, notes and merchant names are written by banks and by whoever sends money
 
 ## API keys
 
-A key created in « Réglages » › « Clés API » opens `/api/v1` and nothing else: no key reads the interface's routes, manages keys or members, reaches a bank connection or downloads the archive. It acts as the administrator who created it, on the accounts they can read, and edits only those they can edit. A read-only key is refused every write before the route runs.
+A key created in « Réglages » › « Clés API » opens `/api/v1` and nothing else: no key reads the interface's routes, manages keys or members, reaches a bank connection or downloads the archive. It acts as the administrator who created it, on the accounts they can read, and records, changes or deletes transactions and balances only on those they can edit. A read-only key is refused every write before the route runs.
 
 The key holds 32 random bytes and is shown once. The database stores only its SHA-256, so neither a copy of the file nor a backup gives a working key. Whoever holds a key needs no password and no second factor: keep it as you would a password, prefer read only, and watch its last use, to the minute, on the settings page.
 

@@ -4,10 +4,11 @@ import { z } from "zod";
 
 import { toMinorUnits } from "@archant/data/money";
 
+import { decimalOf, sureDecimalText } from "../domain/sure-money.ts";
 import { AppError } from "../lib/errors.ts";
 import { setOpeningBalanceInput } from "../schemas/assistants/opening-balance.ts";
 import { getAccount, setAccountOpeningBalance } from "../services/accounts.ts";
-import { RAILS_FALSE, REPLACES, decimalOf, defineTool, refuse, sureDecimalText } from "./tool.ts";
+import { RAILS_FALSE, REPLACES, defineTool, refuse } from "./tool.ts";
 
 /** Sure's `{ date, balance }` of the opening balance, its balance as Sure's decimal text. */
 const point = z.object({

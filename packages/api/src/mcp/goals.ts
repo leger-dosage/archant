@@ -7,7 +7,7 @@ import { sampleCategoryColor } from "@archant/data/category-presets";
 import { GOAL_KINDS } from "@archant/data/goals";
 import type { MinorUnits } from "@archant/data/money";
 
-import { formatMoney } from "../domain/sure-money.ts";
+import { formatMoney, sureDecimalText } from "../domain/sure-money.ts";
 import { AppError } from "../lib/errors.ts";
 import { listPageInput } from "../schemas/assistants/fields.ts";
 import { createGoalInput } from "../schemas/assistants/goals.ts";
@@ -22,7 +22,6 @@ import {
 	pageOf,
 	pageOutput,
 	refuse,
-	sureDecimalText,
 } from "./tool.ts";
 
 /** The goal's page in Archant, as Sure's `absolute_url_for`. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { toMinorUnits } from "@archant/data/money";
 
-import { formatMoney } from "./sure-money.ts";
+import { decimalOf, formatMoney } from "./sure-money.ts";
 
 const money = (amount: number, currency: string) => ({ amount: toMinorUnits(amount), currency });
 
@@ -21,5 +21,16 @@ describe("formatMoney", () => {
 		expect(formatMoney(money(1050, "USD"))).toBe("10,50 $");
 		expect(formatMoney(money(1500, "USN"))).toBe("15,00 USN");
 		expect(formatMoney(money(1500, "XYZ"))).toBe("15,00 XYZ");
+	});
+});
+
+describe("decimalOf", () => {
+	it("writes a BigDecimal as Rails' JSON does, one decimal kept", () => {
+		expect(decimalOf(money(12_550, "EUR"))).toBe("125.5");
+		expect(decimalOf(money(12_500, "EUR"))).toBe("125.0");
+		expect(decimalOf(money(0, "EUR"))).toBe("0.0");
+		expect(decimalOf(money(-1234, "EUR"))).toBe("-12.34");
+		expect(decimalOf(money(1500, "TND"))).toBe("1.5");
+		expect(decimalOf(money(1235, "JPY"))).toBe("1235.0");
 	});
 });

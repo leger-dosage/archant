@@ -84,6 +84,11 @@ export function updateSnapshotSchema(currency: CurrencyCode) {
 		});
 }
 
+/** An anchor's notes, changed without its balance. */
+export const valuationNotesSchema = z
+	.object({ notes })
+	.transform(({ notes: written }) => notesOf(written));
+
 /** What the interface's form holds: the text typed, before the schema parses it. */
 export type SnapshotFormInput = z.input<ReturnType<typeof createSnapshotSchema>>;
 

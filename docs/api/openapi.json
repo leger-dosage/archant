@@ -1184,6 +1184,4798 @@
 					}
 				}
 			}
+		},
+		"/transactions": {
+			"get": {
+				"tags": [
+					"Transactions"
+				],
+				"summary": "List transactions, newest first",
+				"parameters": [
+					{
+						"name": "page",
+						"in": "query",
+						"description": "1 by default; past the end, the last page is answered.",
+						"schema": {
+							"type": "integer",
+							"minimum": -9007199254740991,
+							"maximum": 9007199254740991
+						}
+					},
+					{
+						"name": "per_page",
+						"in": "query",
+						"description": "25 by default, 100 at most.",
+						"schema": {
+							"type": "integer",
+							"minimum": -9007199254740991,
+							"maximum": 9007199254740991
+						}
+					},
+					{
+						"name": "account_id",
+						"in": "query",
+						"description": "An account; deactivated ones are listed.",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						}
+					},
+					{
+						"name": "account_ids[]",
+						"in": "query",
+						"description": "Accounts. Any of several, repeated.",
+						"schema": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							}
+						}
+					},
+					{
+						"name": "category_id",
+						"in": "query",
+						"description": "A category, without its subcategories.",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						}
+					},
+					{
+						"name": "category_ids[]",
+						"in": "query",
+						"description": "Categories. Any of several, repeated.",
+						"schema": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							}
+						}
+					},
+					{
+						"name": "merchant_id",
+						"in": "query",
+						"description": "A merchant.",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						}
+					},
+					{
+						"name": "merchant_ids[]",
+						"in": "query",
+						"description": "Merchants. Any of several, repeated.",
+						"schema": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							}
+						}
+					},
+					{
+						"name": "tag_ids[]",
+						"in": "query",
+						"description": "Tags. Any of several, repeated.",
+						"schema": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"format": "uuid",
+								"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+							}
+						}
+					},
+					{
+						"name": "start_date",
+						"in": "query",
+						"description": "Included.",
+						"schema": {
+							"type": "string",
+							"format": "date",
+							"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+						}
+					},
+					{
+						"name": "end_date",
+						"in": "query",
+						"description": "Included.",
+						"schema": {
+							"type": "string",
+							"format": "date",
+							"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+						}
+					},
+					{
+						"name": "min_amount",
+						"in": "query",
+						"description": "Included, positive for money out, as amount_decimal.",
+						"schema": {
+							"type": "number"
+						}
+					},
+					{
+						"name": "max_amount",
+						"in": "query",
+						"description": "Included, positive for money out, as amount_decimal.",
+						"schema": {
+							"type": "number"
+						}
+					},
+					{
+						"name": "type",
+						"in": "query",
+						"description": "By the amount's sign, transfers included.",
+						"schema": {
+							"type": "string",
+							"enum": [
+								"income",
+								"expense"
+							]
+						}
+					},
+					{
+						"name": "search",
+						"in": "query",
+						"description": "In the name, the notes and the merchant's name.",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "excluded",
+						"in": "query",
+						"description": "Only those left out of reports, or only the others.",
+						"schema": {
+							"type": "boolean"
+						}
+					},
+					{
+						"name": "exclude_split_parents",
+						"in": "query",
+						"description": "Leaves split transactions out and keeps their lines: use it to sum amounts.",
+						"schema": {
+							"type": "boolean"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "A page of transactions.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"transactions": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string"
+													},
+													"entry_id": {
+														"type": "string",
+														"description": "The same as id."
+													},
+													"date": {
+														"type": "string",
+														"format": "date",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+													},
+													"amount": {
+														"type": "string",
+														"description": "The amount as text, positive for money out, such as \"12,50 €\". Compute with signed_amount_cents."
+													},
+													"amount_cents": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "The amount without its sign, in the minor unit."
+													},
+													"signed_amount_cents": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "In the currency's minor unit, positive for money in, negative for money out."
+													},
+													"amount_decimal": {
+														"type": "string",
+														"description": "Positive for money out, such as \"12.5\"."
+													},
+													"currency": {
+														"type": "string",
+														"description": "ISO 4217 code, always the account's."
+													},
+													"name": {
+														"type": "string"
+													},
+													"notes": {
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"external_id": {
+														"description": "The identifier given at creation, or the bank's when it gives one.",
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"source": {
+														"description": "Who gave external_id, such as \"api\".",
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"user_modified": {
+														"type": "boolean",
+														"description": "Whether a person or a script set a field since."
+													},
+													"classification": {
+														"type": "string",
+														"enum": [
+															"income",
+															"expense"
+														]
+													},
+													"kind": {
+														"type": "string",
+														"enum": [
+															"standard",
+															"funds_movement",
+															"cc_payment",
+															"loan_payment",
+															"investment_contribution",
+															"one_time"
+														],
+														"description": "How budgets and reports count it: a confirmed transfer's side is not standard."
+													},
+													"investment_activity_label": {
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"provider_type": {
+														"type": "null",
+														"description": "Always null: Archant does not store it."
+													},
+													"security_id": {
+														"type": "null",
+														"description": "Always null: Archant does not store it."
+													},
+													"exchange_rate": {
+														"type": "null",
+														"description": "Always null: a transaction is in its account's currency."
+													},
+													"amount_currency": {
+														"type": "string",
+														"description": "The same as currency."
+													},
+													"excluded": {
+														"type": "boolean",
+														"description": "Left out of budgets and reports."
+													},
+													"split_parent": {
+														"type": "boolean",
+														"description": "Its split lines carry its amount: leave it out of a sum that counts them."
+													},
+													"account": {
+														"type": "object",
+														"properties": {
+															"id": {
+																"type": "string"
+															},
+															"name": {
+																"type": "string"
+															},
+															"account_type": {
+																"type": "string",
+																"enum": [
+																	"depository",
+																	"credit_card",
+																	"loan",
+																	"investment",
+																	"crypto",
+																	"property",
+																	"vehicle",
+																	"other_asset",
+																	"other_liability"
+																]
+															}
+														},
+														"required": [
+															"id",
+															"name",
+															"account_type"
+														],
+														"additionalProperties": false
+													},
+													"category": {
+														"anyOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"name": {
+																		"type": "string"
+																	},
+																	"color": {
+																		"type": "string"
+																	},
+																	"icon": {
+																		"type": "string"
+																	}
+																},
+																"required": [
+																	"id",
+																	"name",
+																	"color",
+																	"icon"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"merchant": {
+														"anyOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"name": {
+																		"type": "string"
+																	},
+																	"logo_url": {
+																		"type": "null",
+																		"description": "Always null: Archant stores no logo."
+																	}
+																},
+																"required": [
+																	"id",
+																	"name",
+																	"logo_url"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"tags": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"name": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "string"
+																}
+															},
+															"required": [
+																"id",
+																"name",
+																"color"
+															],
+															"additionalProperties": false
+														}
+													},
+													"transfer": {
+														"anyOf": [
+															{
+																"type": "object",
+																"properties": {
+																	"id": {
+																		"type": "string"
+																	},
+																	"amount": {
+																		"type": "string",
+																		"description": "Without a sign, as text."
+																	},
+																	"currency": {
+																		"type": "string"
+																	},
+																	"other_account": {
+																		"anyOf": [
+																			{
+																				"type": "object",
+																				"properties": {
+																					"id": {
+																						"type": "string"
+																					},
+																					"name": {
+																						"type": "string"
+																					},
+																					"account_type": {
+																						"type": "string",
+																						"enum": [
+																							"depository",
+																							"credit_card",
+																							"loan",
+																							"investment",
+																							"crypto",
+																							"property",
+																							"vehicle",
+																							"other_asset",
+																							"other_liability"
+																						]
+																					}
+																				},
+																				"required": [
+																					"id",
+																					"name",
+																					"account_type"
+																				],
+																				"additionalProperties": false
+																			},
+																			{
+																				"type": "null"
+																			}
+																		],
+																		"description": "Null when it is hidden from the key's owner."
+																	}
+																},
+																"required": [
+																	"id",
+																	"amount",
+																	"currency",
+																	"other_account"
+																],
+																"additionalProperties": false
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"created_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													},
+													"updated_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													}
+												},
+												"required": [
+													"id",
+													"entry_id",
+													"date",
+													"amount",
+													"amount_cents",
+													"signed_amount_cents",
+													"amount_decimal",
+													"currency",
+													"name",
+													"notes",
+													"external_id",
+													"source",
+													"user_modified",
+													"classification",
+													"kind",
+													"investment_activity_label",
+													"provider_type",
+													"security_id",
+													"exchange_rate",
+													"amount_currency",
+													"excluded",
+													"split_parent",
+													"account",
+													"category",
+													"merchant",
+													"tags",
+													"transfer",
+													"created_at",
+													"updated_at"
+												],
+												"additionalProperties": false
+											}
+										},
+										"pagination": {
+											"type": "object",
+											"properties": {
+												"page": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												},
+												"per_page": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												},
+												"total_count": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												},
+												"total_pages": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												}
+											},
+											"required": [
+												"page",
+												"per_page",
+												"total_count",
+												"total_pages"
+											],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"transactions",
+										"pagination"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"post": {
+				"tags": [
+					"Transactions"
+				],
+				"summary": "Record a transaction, once per external_id",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"transaction": {
+										"type": "object",
+										"properties": {
+											"date": {
+												"type": "string",
+												"format": "date",
+												"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+											},
+											"amount": {
+												"description": "Positive for money out, unless nature says otherwise. A decimal point, such as \"12.50\".",
+												"type": [
+													"string",
+													"number"
+												]
+											},
+											"nature": {
+												"type": "string",
+												"enum": [
+													"income",
+													"expense",
+													"inflow",
+													"outflow"
+												],
+												"description": "The direction; only the amount's magnitude then counts."
+											},
+											"name": {
+												"type": "string"
+											},
+											"description": {
+												"type": "string",
+												"description": "Read when name is absent."
+											},
+											"notes": {
+												"type": [
+													"string",
+													"null"
+												]
+											},
+											"category_id": {
+												"type": "string"
+											},
+											"merchant_id": {
+												"type": "string"
+											},
+											"tag_ids": {
+												"type": "array",
+												"items": {
+													"type": "string"
+												}
+											},
+											"user_modified": {
+												"type": "boolean",
+												"description": "Accepted for Sure's clients: every field sent is already kept from syncs and rules."
+											},
+											"currency": {
+												"type": "string",
+												"description": "The account's, when given."
+											},
+											"external_id": {
+												"type": "string",
+												"description": "Your own identifier. Sent again for the same account and source, it answers the transaction already recorded, unchanged; without one, a retry records a second transaction."
+											},
+											"source": {
+												"type": "string",
+												"description": "The namespace of external_id, \"api\" by default."
+											},
+											"account_id": {
+												"type": "string"
+											}
+										},
+										"required": [
+											"date",
+											"amount",
+											"name",
+											"account_id"
+										],
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"transaction"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "external_id was already used: that transaction, unchanged.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"entry_id": {
+											"type": "string",
+											"description": "The same as id."
+										},
+										"date": {
+											"type": "string",
+											"format": "date",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+										},
+										"amount": {
+											"type": "string",
+											"description": "The amount as text, positive for money out, such as \"12,50 €\". Compute with signed_amount_cents."
+										},
+										"amount_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "The amount without its sign, in the minor unit."
+										},
+										"signed_amount_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "In the currency's minor unit, positive for money in, negative for money out."
+										},
+										"amount_decimal": {
+											"type": "string",
+											"description": "Positive for money out, such as \"12.5\"."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code, always the account's."
+										},
+										"name": {
+											"type": "string"
+										},
+										"notes": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"external_id": {
+											"description": "The identifier given at creation, or the bank's when it gives one.",
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"source": {
+											"description": "Who gave external_id, such as \"api\".",
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"user_modified": {
+											"type": "boolean",
+											"description": "Whether a person or a script set a field since."
+										},
+										"classification": {
+											"type": "string",
+											"enum": [
+												"income",
+												"expense"
+											]
+										},
+										"kind": {
+											"type": "string",
+											"enum": [
+												"standard",
+												"funds_movement",
+												"cc_payment",
+												"loan_payment",
+												"investment_contribution",
+												"one_time"
+											],
+											"description": "How budgets and reports count it: a confirmed transfer's side is not standard."
+										},
+										"investment_activity_label": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"provider_type": {
+											"type": "null",
+											"description": "Always null: Archant does not store it."
+										},
+										"security_id": {
+											"type": "null",
+											"description": "Always null: Archant does not store it."
+										},
+										"exchange_rate": {
+											"type": "null",
+											"description": "Always null: a transaction is in its account's currency."
+										},
+										"amount_currency": {
+											"type": "string",
+											"description": "The same as currency."
+										},
+										"excluded": {
+											"type": "boolean",
+											"description": "Left out of budgets and reports."
+										},
+										"split_parent": {
+											"type": "boolean",
+											"description": "Its split lines carry its amount: leave it out of a sum that counts them."
+										},
+										"account": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string"
+												},
+												"name": {
+													"type": "string"
+												},
+												"account_type": {
+													"type": "string",
+													"enum": [
+														"depository",
+														"credit_card",
+														"loan",
+														"investment",
+														"crypto",
+														"property",
+														"vehicle",
+														"other_asset",
+														"other_liability"
+													]
+												}
+											},
+											"required": [
+												"id",
+												"name",
+												"account_type"
+											],
+											"additionalProperties": false
+										},
+										"category": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"name": {
+															"type": "string"
+														},
+														"color": {
+															"type": "string"
+														},
+														"icon": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"id",
+														"name",
+														"color",
+														"icon"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"merchant": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"name": {
+															"type": "string"
+														},
+														"logo_url": {
+															"type": "null",
+															"description": "Always null: Archant stores no logo."
+														}
+													},
+													"required": [
+														"id",
+														"name",
+														"logo_url"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"tags": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string"
+													},
+													"name": {
+														"type": "string"
+													},
+													"color": {
+														"type": "string"
+													}
+												},
+												"required": [
+													"id",
+													"name",
+													"color"
+												],
+												"additionalProperties": false
+											}
+										},
+										"transfer": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"amount": {
+															"type": "string",
+															"description": "Without a sign, as text."
+														},
+														"currency": {
+															"type": "string"
+														},
+														"other_account": {
+															"anyOf": [
+																{
+																	"type": "object",
+																	"properties": {
+																		"id": {
+																			"type": "string"
+																		},
+																		"name": {
+																			"type": "string"
+																		},
+																		"account_type": {
+																			"type": "string",
+																			"enum": [
+																				"depository",
+																				"credit_card",
+																				"loan",
+																				"investment",
+																				"crypto",
+																				"property",
+																				"vehicle",
+																				"other_asset",
+																				"other_liability"
+																			]
+																		}
+																	},
+																	"required": [
+																		"id",
+																		"name",
+																		"account_type"
+																	],
+																	"additionalProperties": false
+																},
+																{
+																	"type": "null"
+																}
+															],
+															"description": "Null when it is hidden from the key's owner."
+														}
+													},
+													"required": [
+														"id",
+														"amount",
+														"currency",
+														"other_account"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"entry_id",
+										"date",
+										"amount",
+										"amount_cents",
+										"signed_amount_cents",
+										"amount_decimal",
+										"currency",
+										"name",
+										"notes",
+										"external_id",
+										"source",
+										"user_modified",
+										"classification",
+										"kind",
+										"investment_activity_label",
+										"provider_type",
+										"security_id",
+										"exchange_rate",
+										"amount_currency",
+										"excluded",
+										"split_parent",
+										"account",
+										"category",
+										"merchant",
+										"tags",
+										"transfer",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"201": {
+						"description": "The transaction recorded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"entry_id": {
+											"type": "string",
+											"description": "The same as id."
+										},
+										"date": {
+											"type": "string",
+											"format": "date",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+										},
+										"amount": {
+											"type": "string",
+											"description": "The amount as text, positive for money out, such as \"12,50 €\". Compute with signed_amount_cents."
+										},
+										"amount_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "The amount without its sign, in the minor unit."
+										},
+										"signed_amount_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "In the currency's minor unit, positive for money in, negative for money out."
+										},
+										"amount_decimal": {
+											"type": "string",
+											"description": "Positive for money out, such as \"12.5\"."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code, always the account's."
+										},
+										"name": {
+											"type": "string"
+										},
+										"notes": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"external_id": {
+											"description": "The identifier given at creation, or the bank's when it gives one.",
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"source": {
+											"description": "Who gave external_id, such as \"api\".",
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"user_modified": {
+											"type": "boolean",
+											"description": "Whether a person or a script set a field since."
+										},
+										"classification": {
+											"type": "string",
+											"enum": [
+												"income",
+												"expense"
+											]
+										},
+										"kind": {
+											"type": "string",
+											"enum": [
+												"standard",
+												"funds_movement",
+												"cc_payment",
+												"loan_payment",
+												"investment_contribution",
+												"one_time"
+											],
+											"description": "How budgets and reports count it: a confirmed transfer's side is not standard."
+										},
+										"investment_activity_label": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"provider_type": {
+											"type": "null",
+											"description": "Always null: Archant does not store it."
+										},
+										"security_id": {
+											"type": "null",
+											"description": "Always null: Archant does not store it."
+										},
+										"exchange_rate": {
+											"type": "null",
+											"description": "Always null: a transaction is in its account's currency."
+										},
+										"amount_currency": {
+											"type": "string",
+											"description": "The same as currency."
+										},
+										"excluded": {
+											"type": "boolean",
+											"description": "Left out of budgets and reports."
+										},
+										"split_parent": {
+											"type": "boolean",
+											"description": "Its split lines carry its amount: leave it out of a sum that counts them."
+										},
+										"account": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string"
+												},
+												"name": {
+													"type": "string"
+												},
+												"account_type": {
+													"type": "string",
+													"enum": [
+														"depository",
+														"credit_card",
+														"loan",
+														"investment",
+														"crypto",
+														"property",
+														"vehicle",
+														"other_asset",
+														"other_liability"
+													]
+												}
+											},
+											"required": [
+												"id",
+												"name",
+												"account_type"
+											],
+											"additionalProperties": false
+										},
+										"category": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"name": {
+															"type": "string"
+														},
+														"color": {
+															"type": "string"
+														},
+														"icon": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"id",
+														"name",
+														"color",
+														"icon"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"merchant": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"name": {
+															"type": "string"
+														},
+														"logo_url": {
+															"type": "null",
+															"description": "Always null: Archant stores no logo."
+														}
+													},
+													"required": [
+														"id",
+														"name",
+														"logo_url"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"tags": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string"
+													},
+													"name": {
+														"type": "string"
+													},
+													"color": {
+														"type": "string"
+													}
+												},
+												"required": [
+													"id",
+													"name",
+													"color"
+												],
+												"additionalProperties": false
+											}
+										},
+										"transfer": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"amount": {
+															"type": "string",
+															"description": "Without a sign, as text."
+														},
+														"currency": {
+															"type": "string"
+														},
+														"other_account": {
+															"anyOf": [
+																{
+																	"type": "object",
+																	"properties": {
+																		"id": {
+																			"type": "string"
+																		},
+																		"name": {
+																			"type": "string"
+																		},
+																		"account_type": {
+																			"type": "string",
+																			"enum": [
+																				"depository",
+																				"credit_card",
+																				"loan",
+																				"investment",
+																				"crypto",
+																				"property",
+																				"vehicle",
+																				"other_asset",
+																				"other_liability"
+																			]
+																		}
+																	},
+																	"required": [
+																		"id",
+																		"name",
+																		"account_type"
+																	],
+																	"additionalProperties": false
+																},
+																{
+																	"type": "null"
+																}
+															],
+															"description": "Null when it is hidden from the key's owner."
+														}
+													},
+													"required": [
+														"id",
+														"amount",
+														"currency",
+														"other_account"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"entry_id",
+										"date",
+										"amount",
+										"amount_cents",
+										"signed_amount_cents",
+										"amount_decimal",
+										"currency",
+										"name",
+										"notes",
+										"external_id",
+										"source",
+										"user_modified",
+										"classification",
+										"kind",
+										"investment_activity_label",
+										"provider_type",
+										"security_id",
+										"exchange_rate",
+										"amount_currency",
+										"excluded",
+										"split_parent",
+										"account",
+										"category",
+										"merchant",
+										"tags",
+										"transfer",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/transactions/{id}": {
+			"get": {
+				"tags": [
+					"Transactions"
+				],
+				"summary": "Show a transaction",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The transaction.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"entry_id": {
+											"type": "string",
+											"description": "The same as id."
+										},
+										"date": {
+											"type": "string",
+											"format": "date",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+										},
+										"amount": {
+											"type": "string",
+											"description": "The amount as text, positive for money out, such as \"12,50 €\". Compute with signed_amount_cents."
+										},
+										"amount_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "The amount without its sign, in the minor unit."
+										},
+										"signed_amount_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "In the currency's minor unit, positive for money in, negative for money out."
+										},
+										"amount_decimal": {
+											"type": "string",
+											"description": "Positive for money out, such as \"12.5\"."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code, always the account's."
+										},
+										"name": {
+											"type": "string"
+										},
+										"notes": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"external_id": {
+											"description": "The identifier given at creation, or the bank's when it gives one.",
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"source": {
+											"description": "Who gave external_id, such as \"api\".",
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"user_modified": {
+											"type": "boolean",
+											"description": "Whether a person or a script set a field since."
+										},
+										"classification": {
+											"type": "string",
+											"enum": [
+												"income",
+												"expense"
+											]
+										},
+										"kind": {
+											"type": "string",
+											"enum": [
+												"standard",
+												"funds_movement",
+												"cc_payment",
+												"loan_payment",
+												"investment_contribution",
+												"one_time"
+											],
+											"description": "How budgets and reports count it: a confirmed transfer's side is not standard."
+										},
+										"investment_activity_label": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"provider_type": {
+											"type": "null",
+											"description": "Always null: Archant does not store it."
+										},
+										"security_id": {
+											"type": "null",
+											"description": "Always null: Archant does not store it."
+										},
+										"exchange_rate": {
+											"type": "null",
+											"description": "Always null: a transaction is in its account's currency."
+										},
+										"amount_currency": {
+											"type": "string",
+											"description": "The same as currency."
+										},
+										"excluded": {
+											"type": "boolean",
+											"description": "Left out of budgets and reports."
+										},
+										"split_parent": {
+											"type": "boolean",
+											"description": "Its split lines carry its amount: leave it out of a sum that counts them."
+										},
+										"account": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string"
+												},
+												"name": {
+													"type": "string"
+												},
+												"account_type": {
+													"type": "string",
+													"enum": [
+														"depository",
+														"credit_card",
+														"loan",
+														"investment",
+														"crypto",
+														"property",
+														"vehicle",
+														"other_asset",
+														"other_liability"
+													]
+												}
+											},
+											"required": [
+												"id",
+												"name",
+												"account_type"
+											],
+											"additionalProperties": false
+										},
+										"category": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"name": {
+															"type": "string"
+														},
+														"color": {
+															"type": "string"
+														},
+														"icon": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"id",
+														"name",
+														"color",
+														"icon"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"merchant": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"name": {
+															"type": "string"
+														},
+														"logo_url": {
+															"type": "null",
+															"description": "Always null: Archant stores no logo."
+														}
+													},
+													"required": [
+														"id",
+														"name",
+														"logo_url"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"tags": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string"
+													},
+													"name": {
+														"type": "string"
+													},
+													"color": {
+														"type": "string"
+													}
+												},
+												"required": [
+													"id",
+													"name",
+													"color"
+												],
+												"additionalProperties": false
+											}
+										},
+										"transfer": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"amount": {
+															"type": "string",
+															"description": "Without a sign, as text."
+														},
+														"currency": {
+															"type": "string"
+														},
+														"other_account": {
+															"anyOf": [
+																{
+																	"type": "object",
+																	"properties": {
+																		"id": {
+																			"type": "string"
+																		},
+																		"name": {
+																			"type": "string"
+																		},
+																		"account_type": {
+																			"type": "string",
+																			"enum": [
+																				"depository",
+																				"credit_card",
+																				"loan",
+																				"investment",
+																				"crypto",
+																				"property",
+																				"vehicle",
+																				"other_asset",
+																				"other_liability"
+																			]
+																		}
+																	},
+																	"required": [
+																		"id",
+																		"name",
+																		"account_type"
+																	],
+																	"additionalProperties": false
+																},
+																{
+																	"type": "null"
+																}
+															],
+															"description": "Null when it is hidden from the key's owner."
+														}
+													},
+													"required": [
+														"id",
+														"amount",
+														"currency",
+														"other_account"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"entry_id",
+										"date",
+										"amount",
+										"amount_cents",
+										"signed_amount_cents",
+										"amount_decimal",
+										"currency",
+										"name",
+										"notes",
+										"external_id",
+										"source",
+										"user_modified",
+										"classification",
+										"kind",
+										"investment_activity_label",
+										"provider_type",
+										"security_id",
+										"exchange_rate",
+										"amount_currency",
+										"excluded",
+										"split_parent",
+										"account",
+										"category",
+										"merchant",
+										"tags",
+										"transfer",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"patch": {
+				"tags": [
+					"Transactions"
+				],
+				"summary": "Update a transaction; a field left out keeps its value",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"transaction": {
+										"type": "object",
+										"properties": {
+											"date": {
+												"type": "string",
+												"format": "date",
+												"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+											},
+											"amount": {
+												"description": "Positive for money out, unless nature says otherwise. A decimal point, such as \"12.50\".",
+												"type": [
+													"string",
+													"number"
+												]
+											},
+											"nature": {
+												"type": "string",
+												"enum": [
+													"income",
+													"expense",
+													"inflow",
+													"outflow"
+												],
+												"description": "The direction; only the amount's magnitude then counts."
+											},
+											"name": {
+												"type": "string"
+											},
+											"description": {
+												"type": "string",
+												"description": "Read when name is absent."
+											},
+											"notes": {
+												"type": "string",
+												"description": "An empty text clears them; null leaves them."
+											},
+											"category_id": {
+												"type": "string"
+											},
+											"merchant_id": {
+												"type": "string"
+											},
+											"tag_ids": {
+												"type": "array",
+												"items": {
+													"type": "string"
+												},
+												"description": "Replaces every tag; an empty list clears them."
+											},
+											"user_modified": {
+												"type": "boolean",
+												"description": "Accepted for Sure's clients: every field sent is already kept from syncs and rules."
+											}
+										},
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"transaction"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The transaction as updated.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"entry_id": {
+											"type": "string",
+											"description": "The same as id."
+										},
+										"date": {
+											"type": "string",
+											"format": "date",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+										},
+										"amount": {
+											"type": "string",
+											"description": "The amount as text, positive for money out, such as \"12,50 €\". Compute with signed_amount_cents."
+										},
+										"amount_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "The amount without its sign, in the minor unit."
+										},
+										"signed_amount_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "In the currency's minor unit, positive for money in, negative for money out."
+										},
+										"amount_decimal": {
+											"type": "string",
+											"description": "Positive for money out, such as \"12.5\"."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code, always the account's."
+										},
+										"name": {
+											"type": "string"
+										},
+										"notes": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"external_id": {
+											"description": "The identifier given at creation, or the bank's when it gives one.",
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"source": {
+											"description": "Who gave external_id, such as \"api\".",
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"user_modified": {
+											"type": "boolean",
+											"description": "Whether a person or a script set a field since."
+										},
+										"classification": {
+											"type": "string",
+											"enum": [
+												"income",
+												"expense"
+											]
+										},
+										"kind": {
+											"type": "string",
+											"enum": [
+												"standard",
+												"funds_movement",
+												"cc_payment",
+												"loan_payment",
+												"investment_contribution",
+												"one_time"
+											],
+											"description": "How budgets and reports count it: a confirmed transfer's side is not standard."
+										},
+										"investment_activity_label": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"provider_type": {
+											"type": "null",
+											"description": "Always null: Archant does not store it."
+										},
+										"security_id": {
+											"type": "null",
+											"description": "Always null: Archant does not store it."
+										},
+										"exchange_rate": {
+											"type": "null",
+											"description": "Always null: a transaction is in its account's currency."
+										},
+										"amount_currency": {
+											"type": "string",
+											"description": "The same as currency."
+										},
+										"excluded": {
+											"type": "boolean",
+											"description": "Left out of budgets and reports."
+										},
+										"split_parent": {
+											"type": "boolean",
+											"description": "Its split lines carry its amount: leave it out of a sum that counts them."
+										},
+										"account": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string"
+												},
+												"name": {
+													"type": "string"
+												},
+												"account_type": {
+													"type": "string",
+													"enum": [
+														"depository",
+														"credit_card",
+														"loan",
+														"investment",
+														"crypto",
+														"property",
+														"vehicle",
+														"other_asset",
+														"other_liability"
+													]
+												}
+											},
+											"required": [
+												"id",
+												"name",
+												"account_type"
+											],
+											"additionalProperties": false
+										},
+										"category": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"name": {
+															"type": "string"
+														},
+														"color": {
+															"type": "string"
+														},
+														"icon": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"id",
+														"name",
+														"color",
+														"icon"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"merchant": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"name": {
+															"type": "string"
+														},
+														"logo_url": {
+															"type": "null",
+															"description": "Always null: Archant stores no logo."
+														}
+													},
+													"required": [
+														"id",
+														"name",
+														"logo_url"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"tags": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string"
+													},
+													"name": {
+														"type": "string"
+													},
+													"color": {
+														"type": "string"
+													}
+												},
+												"required": [
+													"id",
+													"name",
+													"color"
+												],
+												"additionalProperties": false
+											}
+										},
+										"transfer": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"amount": {
+															"type": "string",
+															"description": "Without a sign, as text."
+														},
+														"currency": {
+															"type": "string"
+														},
+														"other_account": {
+															"anyOf": [
+																{
+																	"type": "object",
+																	"properties": {
+																		"id": {
+																			"type": "string"
+																		},
+																		"name": {
+																			"type": "string"
+																		},
+																		"account_type": {
+																			"type": "string",
+																			"enum": [
+																				"depository",
+																				"credit_card",
+																				"loan",
+																				"investment",
+																				"crypto",
+																				"property",
+																				"vehicle",
+																				"other_asset",
+																				"other_liability"
+																			]
+																		}
+																	},
+																	"required": [
+																		"id",
+																		"name",
+																		"account_type"
+																	],
+																	"additionalProperties": false
+																},
+																{
+																	"type": "null"
+																}
+															],
+															"description": "Null when it is hidden from the key's owner."
+														}
+													},
+													"required": [
+														"id",
+														"amount",
+														"currency",
+														"other_account"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"entry_id",
+										"date",
+										"amount",
+										"amount_cents",
+										"signed_amount_cents",
+										"amount_decimal",
+										"currency",
+										"name",
+										"notes",
+										"external_id",
+										"source",
+										"user_modified",
+										"classification",
+										"kind",
+										"investment_activity_label",
+										"provider_type",
+										"security_id",
+										"exchange_rate",
+										"amount_currency",
+										"excluded",
+										"split_parent",
+										"account",
+										"category",
+										"merchant",
+										"tags",
+										"transfer",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"put": {
+				"tags": [
+					"Transactions"
+				],
+				"summary": "Update a transaction; a field left out keeps its value",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"transaction": {
+										"type": "object",
+										"properties": {
+											"date": {
+												"type": "string",
+												"format": "date",
+												"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+											},
+											"amount": {
+												"description": "Positive for money out, unless nature says otherwise. A decimal point, such as \"12.50\".",
+												"type": [
+													"string",
+													"number"
+												]
+											},
+											"nature": {
+												"type": "string",
+												"enum": [
+													"income",
+													"expense",
+													"inflow",
+													"outflow"
+												],
+												"description": "The direction; only the amount's magnitude then counts."
+											},
+											"name": {
+												"type": "string"
+											},
+											"description": {
+												"type": "string",
+												"description": "Read when name is absent."
+											},
+											"notes": {
+												"type": "string",
+												"description": "An empty text clears them; null leaves them."
+											},
+											"category_id": {
+												"type": "string"
+											},
+											"merchant_id": {
+												"type": "string"
+											},
+											"tag_ids": {
+												"type": "array",
+												"items": {
+													"type": "string"
+												},
+												"description": "Replaces every tag; an empty list clears them."
+											},
+											"user_modified": {
+												"type": "boolean",
+												"description": "Accepted for Sure's clients: every field sent is already kept from syncs and rules."
+											}
+										},
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"transaction"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The transaction as updated.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"entry_id": {
+											"type": "string",
+											"description": "The same as id."
+										},
+										"date": {
+											"type": "string",
+											"format": "date",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+										},
+										"amount": {
+											"type": "string",
+											"description": "The amount as text, positive for money out, such as \"12,50 €\". Compute with signed_amount_cents."
+										},
+										"amount_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "The amount without its sign, in the minor unit."
+										},
+										"signed_amount_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "In the currency's minor unit, positive for money in, negative for money out."
+										},
+										"amount_decimal": {
+											"type": "string",
+											"description": "Positive for money out, such as \"12.5\"."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code, always the account's."
+										},
+										"name": {
+											"type": "string"
+										},
+										"notes": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"external_id": {
+											"description": "The identifier given at creation, or the bank's when it gives one.",
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"source": {
+											"description": "Who gave external_id, such as \"api\".",
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"user_modified": {
+											"type": "boolean",
+											"description": "Whether a person or a script set a field since."
+										},
+										"classification": {
+											"type": "string",
+											"enum": [
+												"income",
+												"expense"
+											]
+										},
+										"kind": {
+											"type": "string",
+											"enum": [
+												"standard",
+												"funds_movement",
+												"cc_payment",
+												"loan_payment",
+												"investment_contribution",
+												"one_time"
+											],
+											"description": "How budgets and reports count it: a confirmed transfer's side is not standard."
+										},
+										"investment_activity_label": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"provider_type": {
+											"type": "null",
+											"description": "Always null: Archant does not store it."
+										},
+										"security_id": {
+											"type": "null",
+											"description": "Always null: Archant does not store it."
+										},
+										"exchange_rate": {
+											"type": "null",
+											"description": "Always null: a transaction is in its account's currency."
+										},
+										"amount_currency": {
+											"type": "string",
+											"description": "The same as currency."
+										},
+										"excluded": {
+											"type": "boolean",
+											"description": "Left out of budgets and reports."
+										},
+										"split_parent": {
+											"type": "boolean",
+											"description": "Its split lines carry its amount: leave it out of a sum that counts them."
+										},
+										"account": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string"
+												},
+												"name": {
+													"type": "string"
+												},
+												"account_type": {
+													"type": "string",
+													"enum": [
+														"depository",
+														"credit_card",
+														"loan",
+														"investment",
+														"crypto",
+														"property",
+														"vehicle",
+														"other_asset",
+														"other_liability"
+													]
+												}
+											},
+											"required": [
+												"id",
+												"name",
+												"account_type"
+											],
+											"additionalProperties": false
+										},
+										"category": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"name": {
+															"type": "string"
+														},
+														"color": {
+															"type": "string"
+														},
+														"icon": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"id",
+														"name",
+														"color",
+														"icon"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"merchant": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"name": {
+															"type": "string"
+														},
+														"logo_url": {
+															"type": "null",
+															"description": "Always null: Archant stores no logo."
+														}
+													},
+													"required": [
+														"id",
+														"name",
+														"logo_url"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"tags": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string"
+													},
+													"name": {
+														"type": "string"
+													},
+													"color": {
+														"type": "string"
+													}
+												},
+												"required": [
+													"id",
+													"name",
+													"color"
+												],
+												"additionalProperties": false
+											}
+										},
+										"transfer": {
+											"anyOf": [
+												{
+													"type": "object",
+													"properties": {
+														"id": {
+															"type": "string"
+														},
+														"amount": {
+															"type": "string",
+															"description": "Without a sign, as text."
+														},
+														"currency": {
+															"type": "string"
+														},
+														"other_account": {
+															"anyOf": [
+																{
+																	"type": "object",
+																	"properties": {
+																		"id": {
+																			"type": "string"
+																		},
+																		"name": {
+																			"type": "string"
+																		},
+																		"account_type": {
+																			"type": "string",
+																			"enum": [
+																				"depository",
+																				"credit_card",
+																				"loan",
+																				"investment",
+																				"crypto",
+																				"property",
+																				"vehicle",
+																				"other_asset",
+																				"other_liability"
+																			]
+																		}
+																	},
+																	"required": [
+																		"id",
+																		"name",
+																		"account_type"
+																	],
+																	"additionalProperties": false
+																},
+																{
+																	"type": "null"
+																}
+															],
+															"description": "Null when it is hidden from the key's owner."
+														}
+													},
+													"required": [
+														"id",
+														"amount",
+														"currency",
+														"other_account"
+													],
+													"additionalProperties": false
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"entry_id",
+										"date",
+										"amount",
+										"amount_cents",
+										"signed_amount_cents",
+										"amount_decimal",
+										"currency",
+										"name",
+										"notes",
+										"external_id",
+										"source",
+										"user_modified",
+										"classification",
+										"kind",
+										"investment_activity_label",
+										"provider_type",
+										"security_id",
+										"exchange_rate",
+										"amount_currency",
+										"excluded",
+										"split_parent",
+										"account",
+										"category",
+										"merchant",
+										"tags",
+										"transfer",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"delete": {
+				"tags": [
+					"Transactions"
+				],
+				"summary": "Delete a transaction, a split with its lines",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "It is deleted.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"message": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/valuations": {
+			"get": {
+				"tags": [
+					"Valuations"
+				],
+				"summary": "List recorded balances, newest first",
+				"parameters": [
+					{
+						"name": "page",
+						"in": "query",
+						"description": "1 by default; past the end, the last page is answered.",
+						"schema": {
+							"type": "integer",
+							"minimum": -9007199254740991,
+							"maximum": 9007199254740991
+						}
+					},
+					{
+						"name": "per_page",
+						"in": "query",
+						"description": "25 by default, 100 at most.",
+						"schema": {
+							"type": "integer",
+							"minimum": -9007199254740991,
+							"maximum": 9007199254740991
+						}
+					},
+					{
+						"name": "account_id",
+						"in": "query",
+						"description": "An account.",
+						"schema": {
+							"type": "string",
+							"format": "uuid",
+							"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+						}
+					},
+					{
+						"name": "start_date",
+						"in": "query",
+						"description": "Included.",
+						"schema": {
+							"type": "string",
+							"format": "date",
+							"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+						}
+					},
+					{
+						"name": "end_date",
+						"in": "query",
+						"description": "Included.",
+						"schema": {
+							"type": "string",
+							"format": "date",
+							"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "A page of balances.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"valuations": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string"
+													},
+													"date": {
+														"type": "string",
+														"format": "date",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+													},
+													"amount": {
+														"type": "string",
+														"description": "The balance as text, such as \"1 234,50 €\", positive for what a liability owes. Sure gives no minor units here."
+													},
+													"currency": {
+														"type": "string",
+														"description": "ISO 4217 code."
+													},
+													"notes": {
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"kind": {
+														"type": "string",
+														"enum": [
+															"opening_anchor",
+															"reconciliation",
+															"current_anchor"
+														],
+														"description": "opening_anchor starts the account; current_anchor is the bank's balance."
+													},
+													"account": {
+														"type": "object",
+														"properties": {
+															"id": {
+																"type": "string"
+															},
+															"name": {
+																"type": "string"
+															},
+															"account_type": {
+																"type": "string",
+																"enum": [
+																	"depository",
+																	"credit_card",
+																	"loan",
+																	"investment",
+																	"crypto",
+																	"property",
+																	"vehicle",
+																	"other_asset",
+																	"other_liability"
+																]
+															}
+														},
+														"required": [
+															"id",
+															"name",
+															"account_type"
+														],
+														"additionalProperties": false
+													},
+													"created_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													},
+													"updated_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													}
+												},
+												"required": [
+													"id",
+													"date",
+													"amount",
+													"currency",
+													"notes",
+													"kind",
+													"account",
+													"created_at",
+													"updated_at"
+												],
+												"additionalProperties": false
+											}
+										},
+										"pagination": {
+											"type": "object",
+											"properties": {
+												"page": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												},
+												"per_page": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												},
+												"total_count": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												},
+												"total_pages": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												}
+											},
+											"required": [
+												"page",
+												"per_page",
+												"total_count",
+												"total_pages"
+											],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"valuations",
+										"pagination"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"post": {
+				"tags": [
+					"Valuations"
+				],
+				"summary": "Record an account's balance on a date, replacing one already there",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"valuation": {
+										"type": "object",
+										"properties": {
+											"account_id": {
+												"type": "string"
+											},
+											"date": {
+												"type": "string",
+												"format": "date",
+												"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+												"description": "Up to a year ahead."
+											},
+											"amount": {
+												"description": "The balance at the end of the day, with a decimal point, such as \"1234.50\".",
+												"type": [
+													"string",
+													"number"
+												]
+											},
+											"notes": {
+												"type": [
+													"string",
+													"null"
+												]
+											}
+										},
+										"required": [
+											"account_id",
+											"date",
+											"amount"
+										],
+										"additionalProperties": false
+									},
+									"upsert": {
+										"description": "True answers 200 rather than 201 when a balance on that date was replaced.",
+										"type": "boolean"
+									}
+								},
+								"required": [
+									"valuation"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "With upsert, the balance replaced.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"date": {
+											"type": "string",
+											"format": "date",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+										},
+										"amount": {
+											"type": "string",
+											"description": "The balance as text, such as \"1 234,50 €\", positive for what a liability owes. Sure gives no minor units here."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code."
+										},
+										"notes": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"kind": {
+											"type": "string",
+											"enum": [
+												"opening_anchor",
+												"reconciliation",
+												"current_anchor"
+											],
+											"description": "opening_anchor starts the account; current_anchor is the bank's balance."
+										},
+										"account": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string"
+												},
+												"name": {
+													"type": "string"
+												},
+												"account_type": {
+													"type": "string",
+													"enum": [
+														"depository",
+														"credit_card",
+														"loan",
+														"investment",
+														"crypto",
+														"property",
+														"vehicle",
+														"other_asset",
+														"other_liability"
+													]
+												}
+											},
+											"required": [
+												"id",
+												"name",
+												"account_type"
+											],
+											"additionalProperties": false
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"date",
+										"amount",
+										"currency",
+										"notes",
+										"kind",
+										"account",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"201": {
+						"description": "The balance recorded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"date": {
+											"type": "string",
+											"format": "date",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+										},
+										"amount": {
+											"type": "string",
+											"description": "The balance as text, such as \"1 234,50 €\", positive for what a liability owes. Sure gives no minor units here."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code."
+										},
+										"notes": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"kind": {
+											"type": "string",
+											"enum": [
+												"opening_anchor",
+												"reconciliation",
+												"current_anchor"
+											],
+											"description": "opening_anchor starts the account; current_anchor is the bank's balance."
+										},
+										"account": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string"
+												},
+												"name": {
+													"type": "string"
+												},
+												"account_type": {
+													"type": "string",
+													"enum": [
+														"depository",
+														"credit_card",
+														"loan",
+														"investment",
+														"crypto",
+														"property",
+														"vehicle",
+														"other_asset",
+														"other_liability"
+													]
+												}
+											},
+											"required": [
+												"id",
+												"name",
+												"account_type"
+											],
+											"additionalProperties": false
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"date",
+										"amount",
+										"currency",
+										"notes",
+										"kind",
+										"account",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/valuations/{id}": {
+			"get": {
+				"tags": [
+					"Valuations"
+				],
+				"summary": "Show a recorded balance",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The balance.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"date": {
+											"type": "string",
+											"format": "date",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+										},
+										"amount": {
+											"type": "string",
+											"description": "The balance as text, such as \"1 234,50 €\", positive for what a liability owes. Sure gives no minor units here."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code."
+										},
+										"notes": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"kind": {
+											"type": "string",
+											"enum": [
+												"opening_anchor",
+												"reconciliation",
+												"current_anchor"
+											],
+											"description": "opening_anchor starts the account; current_anchor is the bank's balance."
+										},
+										"account": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string"
+												},
+												"name": {
+													"type": "string"
+												},
+												"account_type": {
+													"type": "string",
+													"enum": [
+														"depository",
+														"credit_card",
+														"loan",
+														"investment",
+														"crypto",
+														"property",
+														"vehicle",
+														"other_asset",
+														"other_liability"
+													]
+												}
+											},
+											"required": [
+												"id",
+												"name",
+												"account_type"
+											],
+											"additionalProperties": false
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"date",
+										"amount",
+										"currency",
+										"notes",
+										"kind",
+										"account",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"patch": {
+				"tags": [
+					"Valuations"
+				],
+				"summary": "Update a recorded balance, or its notes",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"valuation": {
+										"type": "object",
+										"properties": {
+											"date": {
+												"type": "string",
+												"format": "date",
+												"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+											},
+											"amount": {
+												"description": "The balance at the end of the day, with a decimal point, such as \"1234.50\".",
+												"type": [
+													"string",
+													"number"
+												]
+											},
+											"notes": {
+												"type": [
+													"string",
+													"null"
+												]
+											}
+										},
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"valuation"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The balance as updated.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"date": {
+											"type": "string",
+											"format": "date",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+										},
+										"amount": {
+											"type": "string",
+											"description": "The balance as text, such as \"1 234,50 €\", positive for what a liability owes. Sure gives no minor units here."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code."
+										},
+										"notes": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"kind": {
+											"type": "string",
+											"enum": [
+												"opening_anchor",
+												"reconciliation",
+												"current_anchor"
+											],
+											"description": "opening_anchor starts the account; current_anchor is the bank's balance."
+										},
+										"account": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string"
+												},
+												"name": {
+													"type": "string"
+												},
+												"account_type": {
+													"type": "string",
+													"enum": [
+														"depository",
+														"credit_card",
+														"loan",
+														"investment",
+														"crypto",
+														"property",
+														"vehicle",
+														"other_asset",
+														"other_liability"
+													]
+												}
+											},
+											"required": [
+												"id",
+												"name",
+												"account_type"
+											],
+											"additionalProperties": false
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"date",
+										"amount",
+										"currency",
+										"notes",
+										"kind",
+										"account",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"put": {
+				"tags": [
+					"Valuations"
+				],
+				"summary": "Update a recorded balance, or its notes",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"valuation": {
+										"type": "object",
+										"properties": {
+											"date": {
+												"type": "string",
+												"format": "date",
+												"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+											},
+											"amount": {
+												"description": "The balance at the end of the day, with a decimal point, such as \"1234.50\".",
+												"type": [
+													"string",
+													"number"
+												]
+											},
+											"notes": {
+												"type": [
+													"string",
+													"null"
+												]
+											}
+										},
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"valuation"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The balance as updated.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"date": {
+											"type": "string",
+											"format": "date",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+										},
+										"amount": {
+											"type": "string",
+											"description": "The balance as text, such as \"1 234,50 €\", positive for what a liability owes. Sure gives no minor units here."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code."
+										},
+										"notes": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"kind": {
+											"type": "string",
+											"enum": [
+												"opening_anchor",
+												"reconciliation",
+												"current_anchor"
+											],
+											"description": "opening_anchor starts the account; current_anchor is the bank's balance."
+										},
+										"account": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string"
+												},
+												"name": {
+													"type": "string"
+												},
+												"account_type": {
+													"type": "string",
+													"enum": [
+														"depository",
+														"credit_card",
+														"loan",
+														"investment",
+														"crypto",
+														"property",
+														"vehicle",
+														"other_asset",
+														"other_liability"
+													]
+												}
+											},
+											"required": [
+												"id",
+												"name",
+												"account_type"
+											],
+											"additionalProperties": false
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"date",
+										"amount",
+										"currency",
+										"notes",
+										"kind",
+										"account",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			}
 		}
 	}
 }

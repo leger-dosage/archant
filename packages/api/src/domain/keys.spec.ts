@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { toMinorUnits } from "@archant/data/money";
 
 import {
+	externalRefKey,
+	externalRefOf,
 	fingerprintOf,
 	lineKeys as keyLines,
 	pairLines as pairWithLines,
@@ -214,5 +216,34 @@ describe("previewDigest", () => {
 		expect(previewDigest([{ group: "matched", ref: "0", entryId: "e2" }])).not.toBe(
 			previewDigest([{ group: "matched", ref: "0", entryId: "e1" }]),
 		);
+	});
+});
+
+describe("externalRefKey", () => {
+	it("keeps the key an assistant's line already has", () => {
+		expect(externalRefKey({ source: "mcp", id: "order:12" })).toBe("ext:mcp:order:12");
+	});
+
+	it("tells apart two pairs a colon in the source would join", () => {
+		expect(externalRefKey({ source: "a:b", id: "c" })).not.toBe(
+			externalRefKey({ source: "a", id: "b:c" }),
+		);
+		expect(externalRefKey({ source: "1:a", id: "b" })).not.toBe(
+			externalRefKey({ source: "1", id: "a:b" }),
+		);
+	});
+
+	it.each([
+		{ source: "api", id: "1" },
+		{ source: "api", id: "a:b\nc" },
+		{ source: "a:b", id: ":c:" },
+		{ source: ":", id: "1:2" },
+		{ source: "🏦:é", id: "x" },
+	])("reads %j back", (ref) => {
+		expect(externalRefOf(externalRefKey(ref))).toEqual(ref);
+	});
+
+	it("reads nothing in another key", () => {
+		expect(externalRefOf("fp:abc")).toBeNull();
 	});
 });

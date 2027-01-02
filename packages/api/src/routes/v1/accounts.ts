@@ -7,25 +7,23 @@ import type { z } from "zod";
 
 import { Hono } from "hono";
 
+import { iso8601 } from "../../domain/dates.ts";
 import { formatMoney } from "../../domain/sure-money.ts";
-import { AppError } from "../../lib/errors.ts";
 import { updateAccountSchema } from "../../schemas/accounts.ts";
 import { publicAccountUpdateSchema } from "../../schemas/v1/accounts.ts";
 import { requireAccount } from "../../services/account-access.ts";
 import { updateAccount } from "../../services/accounts.ts";
 import { getPublicAccount, listPublicAccounts } from "../../services/public-accounts.ts";
-import { invalid, notFound } from "./errors.ts";
+import { invalid, notFound, reachedOr } from "./errors.ts";
 import {
 	pageRequest,
 	paginationOf,
+	pathId,
 	queryValue,
 	readBoolean,
 	readText,
 	requiredObject,
 } from "./parameters.ts";
-
-/** Ruby's `iso8601`: to the second. */
-const timestamp = (epoch: number) => `${new Date(epoch).toISOString().slice(0, 19)}Z`;
 
 function accountOf(account: PublicAccount): z.input<typeof publicAccountSchema> {
 	const { balance, cashBalance, currency } = account;
@@ -45,18 +43,9 @@ function accountOf(account: PublicAccount): z.input<typeof publicAccountSchema> 
 		exclude_from_reports: account.excludedFromReports,
 		institution_name: account.institutionName,
 		institution_domain: account.institutionDomain,
-		created_at: timestamp(account.createdAt),
-		updated_at: timestamp(account.updatedAt),
+		created_at: iso8601(account.createdAt),
+		updated_at: iso8601(account.updatedAt),
 	};
-}
-
-/** Sure's message for a resource the caller cannot see, whether it exists or not. */
-async function orNotFound<Found>(read: () => Promise<Found>): Promise<Found> {
-	try {
-		return await read();
-	} catch (error) {
-		throw error instanceof AppError && error.code === "NOT_FOUND" ? notFound("Account") : error;
-	}
 }
 
 /** Each field Sure's update takes, by its name in `updateAccount`. */
@@ -106,30 +95,22 @@ export function publicAccountsRoutes(deps: PublicApiDeps) {
 	return new Hono()
 		.get("/", async (c) => {
 			const includeDisabled = includeDisabledOf(c);
-			const found = await listPublicAccounts(deps, { includeDisabled });
-			const pagination = paginationOf(pageRequest(c), found.length);
-			const start = (pagination.page - 1) * pagination.per_page;
+			const { items, page } = await listPublicAccounts(deps, { includeDisabled }, pageRequest(c));
 
-			return c.json(
-				{
-					accounts: found.slice(start, start + pagination.per_page).map(accountOf),
-					pagination,
-				},
-				200,
-			);
+			return c.json({ accounts: items.map(accountOf), pagination: paginationOf(page) }, 200);
 		})
 		.get("/:id", async (c) => {
 			const includeDisabled = includeDisabledOf(c);
-			const account = await orNotFound(async () =>
-				getPublicAccount(deps, c.req.param("id"), { includeDisabled }),
+			const account = await reachedOr(notFound("Account"), async () =>
+				getPublicAccount(deps, pathId(c), { includeDisabled }),
 			);
 
 			return c.json(accountOf(account), 200);
 		})
 		.on(["PATCH", "PUT"], "/:id", async (c) => {
-			const id = c.req.param("id");
+			const id = pathId(c);
 			// Before the body is read, as Sure: who cannot write learns nothing of what is valid.
-			await orNotFound(async () => requireAccount(deps, id, "edit"));
+			await reachedOr(notFound("Account"), async () => requireAccount(deps, id, "edit"));
 			const patch = patchOf(await requiredObject(c, "account", UPDATABLE_FIELDS));
 
 			const parsed = updateAccountSchema.safeParse(patch);

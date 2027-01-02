@@ -11,7 +11,7 @@ import { isCurrencyCode, toMinorUnits } from "@archant/data/money";
 import { BANK_CONNECTOR_IDS } from "@archant/data/schema/bank-connections";
 import { TRANSFER_KINDS, TRANSFER_STATUSES } from "@archant/data/transfer-kinds";
 
-import { formatMoney } from "../domain/sure-money.ts";
+import { decimalOf, formatMoney, ledgerAmount } from "../domain/sure-money.ts";
 import { AppError } from "../lib/errors.ts";
 import {
 	bulkUpdateTransactionsInput,
@@ -39,7 +39,6 @@ import {
 	DESTROYS,
 	READ_ONLY,
 	REPLACES,
-	decimalOf,
 	defineTool,
 	namedRef,
 	pageFieldsOf,
@@ -47,7 +46,6 @@ import {
 	pageOutput,
 	pluralize,
 	refuse,
-	sureDecimalText,
 } from "./tool.ts";
 
 /** Sure's `entry.classification`: money in is income, anything else an expense. */
@@ -462,32 +460,6 @@ export const bulkUpdateTransactionsTool = defineTool({
 		};
 	},
 });
-
-/**
- * An amount in Sure's sign, positive for money out, as the ledger's decimal
- * text (AD-5): negated, or with `type`, its magnitude signed as `type` says.
- * `null` for anything Sure would not read as a number.
- */
-function ledgerAmount(
-	value: string | number,
-	type?: z.output<typeof createTransactionInput>["type"],
-): string | null {
-	const text = sureDecimalText(value);
-
-	if (text === null) {
-		return null;
-	}
-
-	const digits = text.replace(/^-/u, "");
-	const moneyIn =
-		type === "income" || type === "inflow"
-			? true
-			: type === "expense" || type === "outflow"
-				? false
-				: text.startsWith("-");
-
-	return moneyIn || /^[0.]+$/u.test(digits) ? digits : `-${digits}`;
-}
 
 /** What a ledger amount is in Sure's sign, positive for money out. */
 const sureSigned = (item: TransactionRecord) => ({

@@ -62,6 +62,41 @@ export function amountBoundsFor(
 	};
 }
 
+/**
+ * The signed bounds `min` and `max` in minor units of `currency`, inclusive.
+ * A bound finer than the minor unit rounds inward, and bounds that leave no
+ * value between them give `null`, as `amountBoundsFor`.
+ */
+export function signedBoundsFor(
+	min: DecimalAmount | undefined,
+	max: DecimalAmount | undefined,
+	currency: CurrencyCode,
+): AmountRange | null {
+	const decimals = minorUnitsOf(currency);
+	const low = min === undefined ? null : toMinorSigned(min, decimals, true);
+	const high = max === undefined ? null : toMinorSigned(max, decimals, false);
+
+	if (
+		(low !== null && low > MAX) ||
+		(high !== null && high < -MAX) ||
+		(low !== null && high !== null && low > high)
+	) {
+		return null;
+	}
+
+	return {
+		min: low === null || low < -MAX ? null : toMinorUnits(Number(low)),
+		max: high === null || high > MAX ? null : toMinorUnits(Number(high)),
+	};
+}
+
+/** `toMinor` for a value of either sign: a division of a `BigInt` rounds toward zero. */
+function toMinorSigned(value: DecimalAmount, decimals: number, up: boolean): bigint {
+	return value.units < 0n
+		? -toMinor({ ...value, units: -value.units }, decimals, !up)
+		: toMinor(value, decimals, up);
+}
+
 /** The character `escapeLike` prefixes, for the query's `escape` clause. */
 export const LIKE_ESCAPE = "\\";
 

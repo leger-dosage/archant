@@ -27,9 +27,9 @@ import { formatMicros } from "@archant/data/micros";
 import type { MinorUnits, Money } from "@archant/data/money";
 import { toDecimalString, toMinorUnits } from "@archant/data/money";
 import type { RuleActionType } from "@archant/data/rules";
-import type { TransferKind } from "@archant/data/transfer-kinds";
 
 import { daysBetween, today } from "../domain/dates.ts";
+import { SURE_OUTFLOW_KINDS } from "../domain/sure-kinds.ts";
 import { typeOf } from "../domain/trades.ts";
 import { HAND_TRANSFER_WINDOW_DAYS, TRANSFER_WINDOW_DAYS } from "../domain/transfer-matching.ts";
 import { AppError } from "../lib/errors.ts";
@@ -95,18 +95,6 @@ const SURE_ACCOUNTABLE_TYPES = {
 } as const satisfies Record<AccountType, string>;
 
 type SureAccountableType = (typeof SURE_ACCOUNTABLE_TYPES)[AccountType];
-
-/**
- * Sure's `Transaction#kind` of each side of a transfer: its outflow says what
- * the movement is, as `Transfer.kind_for_account` decides it, and its inflow
- * is always `funds_movement`, as `Family::DataImporter` writes it.
- */
-const SURE_OUTFLOW_KINDS = {
-	internal_move: "funds_movement",
-	credit_card_payment: "cc_payment",
-	loan_payment: "loan_payment",
-	investment_contribution: "investment_contribution",
-} as const satisfies Record<TransferKind, string>;
 
 /** Which valuation of a day Sure keeps, `SureImport::Preflight` refusing two. */
 const VALUATION_PRECEDENCE: Record<ValuationKind, number> = {

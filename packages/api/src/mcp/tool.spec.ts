@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toMinorUnits } from "@archant/data/money";
-
-import { decimalOf, percentage, percentDecimal } from "./tool.ts";
-
-const money = (amount: number, currency: string) => ({ amount: toMinorUnits(amount), currency });
+import { percentage, percentDecimal } from "./tool.ts";
 
 describe("percentage", () => {
 	it("writes Rails' French number_to_percentage, rounded half up", () => {
@@ -33,16 +29,5 @@ describe("percentDecimal", () => {
 		expect(percentDecimal(-3, 100, 1)).toBe("-3.0");
 		expect(percentDecimal(5, 5, 1)).toBe("100.0");
 		expect(percentDecimal(-1, 3, 1)).toBe("-33.3");
-	});
-});
-
-describe("decimalOf", () => {
-	it("writes a BigDecimal as Rails' JSON does, one decimal kept", () => {
-		expect(decimalOf(money(12_550, "EUR"))).toBe("125.5");
-		expect(decimalOf(money(12_500, "EUR"))).toBe("125.0");
-		expect(decimalOf(money(0, "EUR"))).toBe("0.0");
-		expect(decimalOf(money(-1234, "EUR"))).toBe("-12.34");
-		expect(decimalOf(money(1500, "TND"))).toBe("1.5");
-		expect(decimalOf(money(1235, "JPY"))).toBe("1235.0");
 	});
 });
