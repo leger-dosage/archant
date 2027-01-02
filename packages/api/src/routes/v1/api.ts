@@ -8,10 +8,18 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 
-import { MAX_BODY_BYTES } from "../../lib/body-limit.ts";
-import { authenticateApiKey, isWorkingApiKey } from "../../services/api-keys.ts";
+import type { ApiKeyScope } from "@archant/data/api-key-scopes";
+
+import { MAX_ATTACHMENTS_BODY_BYTES, MAX_BODY_BYTES } from "../../lib/body-limit.ts";
+import { MAX_CSV_BYTES } from "../../schemas/csv-imports.ts";
+import { authenticateApiKey, scopeOfWorkingKey } from "../../services/api-keys.ts";
 import { publicAccountsRoutes } from "./accounts.ts";
+import { publicAttachmentsRoutes } from "./attachments.ts";
+import { publicCategoriesRoutes } from "./categories.ts";
 import { PublicApiError, badRequest, publicErrorOf } from "./errors.ts";
+import { publicMerchantsRoutes } from "./merchants.ts";
+import { publicSplitsRoutes } from "./splits.ts";
+import { publicTagsRoutes } from "./tags.ts";
 import { publicTransactionsRoutes } from "./transactions.ts";
 import { publicValuationsRoutes } from "./valuations.ts";
 
@@ -43,7 +51,17 @@ const unauthorized = () =>
 	new PublicApiError(401, "unauthorized", "API key is invalid, revoked, or missing");
 
 /**
- * Refuses a request without a working key before its body is read and before
+ * The method decides the scope, not the route: a write added later is refused
+ * to a read-only key without anyone thinking of it.
+ */
+function requireScope(scope: ApiKeyScope, method: string): void {
+	if (scope === "read" && !READING_METHODS.has(method)) {
+		throw new PublicApiError(403, "insufficient_scope", "This action requires the 'write' scope");
+	}
+}
+
+/**
+ * Refuses a request its key does not allow before its body is read and before
  * it takes a turn, so nobody without one fills the memory or the queue. It
  * reads alone: `requireApiKey` checks again within the turn, where a key
  * revoked meanwhile is refused.
@@ -52,13 +70,42 @@ function refuseUnknownKey(deps: PublicApiDeps): MiddlewareHandler {
 	return async (c, next) => {
 		const key = c.req.header("x-api-key");
 
-		if (key === undefined || !(await isWorkingApiKey(deps, key))) {
+		const scope = key === undefined ? null : await scopeOfWorkingKey(deps, key);
+
+		if (scope === null) {
 			throw unauthorized();
 		}
+
+		requireScope(scope, c.req.method);
 
 		await next();
 	};
 }
+
+/** The two writes that send files, as `multipart/form-data`; any other body holds 64 KB. */
+const UPLOADS = [
+	// The file's own 10 MB are checked once the form is read.
+	{ path: /\/merchants$/u, maxSize: MAX_CSV_BYTES + MAX_BODY_BYTES, size: "10 MB" },
+	{
+		path: /\/transactions\/[^/]+\/attachments$/u,
+		maxSize: MAX_ATTACHMENTS_BODY_BYTES,
+		size: "25 MB",
+	},
+];
+
+const MULTIPART = /^multipart\/form-data\b/iu;
+
+const limitOf = ({ maxSize, size }: { maxSize: number; size: string }) =>
+	bodyLimit({
+		maxSize,
+		onError: () => {
+			throw new PublicApiError(
+				413,
+				"payload_too_large",
+				`The request body is larger than ${size}.`,
+			);
+		},
+	});
 
 /**
  * Reads the whole body, which Hono keeps, before the request takes its turn: a
@@ -66,14 +113,15 @@ function refuseUnknownKey(deps: PublicApiDeps): MiddlewareHandler {
  * not a failure to log.
  */
 function readBody(): MiddlewareHandler {
-	const limit = bodyLimit({
-		maxSize: MAX_BODY_BYTES,
-		onError: () => {
-			throw new PublicApiError(413, "payload_too_large", "The request body is larger than 64 KB.");
-		},
-	});
+	const common = limitOf({ maxSize: MAX_BODY_BYTES, size: "64 KB" });
+	const uploads = UPLOADS.map((upload) => ({ path: upload.path, limit: limitOf(upload) }));
 
 	return async (c, next) => {
+		const upload =
+			c.req.method === "POST" && MULTIPART.test(c.req.header("content-type") ?? "")
+				? uploads.find(({ path }) => path.test(c.req.path))
+				: undefined;
+		const limit = upload?.limit ?? common;
 		let read = false;
 
 		try {
@@ -90,9 +138,7 @@ function readBody(): MiddlewareHandler {
 
 /**
  * The one check in front of `/api/v1` (AD-27), unknown paths included, so an
- * answer reveals nothing without a key. The method decides the scope, not the
- * route: a write added later is refused to a read-only key without anyone
- * thinking of it. What the key's owner may do to an account is then theirs,
+ * answer reveals nothing without a key. What the key's owner may do to an account is then theirs,
  * through the same services as the interface.
  */
 function requireApiKey(deps: PublicApiDeps, requestActor: AsyncLocalStorage<AccountActor>) {
@@ -104,9 +150,7 @@ function requireApiKey(deps: PublicApiDeps, requestActor: AsyncLocalStorage<Acco
 			throw unauthorized();
 		}
 
-		if (caller.scope === "read" && !READING_METHODS.has(c.req.method)) {
-			throw new PublicApiError(403, "insufficient_scope", "This action requires the 'write' scope");
-		}
+		requireScope(caller.scope, c.req.method);
 
 		// `authenticateApiKey` answers an administrator's key only.
 		await requestActor.run({ id: caller.userId, role: "admin" }, next);
@@ -154,7 +198,12 @@ export function publicApi(
 		.use("*", inHouseholdTimeZone)
 		.route("/accounts", publicAccountsRoutes(deps))
 		.route("/transactions", publicTransactionsRoutes(deps))
+		.route("/transactions", publicSplitsRoutes(deps))
+		.route("/transactions", publicAttachmentsRoutes(deps))
 		.route("/valuations", publicValuationsRoutes(deps))
+		.route("/categories", publicCategoriesRoutes(deps))
+		.route("/merchants", publicMerchantsRoutes(deps))
+		.route("/tags", publicTagsRoutes(deps))
 		.all("*", () => {
 			throw new PublicApiError(404, "not_found", "The requested resource was not found");
 		});

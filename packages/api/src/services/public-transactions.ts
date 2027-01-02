@@ -213,6 +213,16 @@ export async function getPublicTransaction(
 	return found;
 }
 
+/** Those of `ids` the caller can read, in that order. */
+export async function getPublicTransactions(
+	deps: ServiceDeps,
+	ids: readonly string[],
+): Promise<PublicTransaction[]> {
+	const found = byId(await withReferences(deps, await listTransactionsById(deps, ids)));
+
+	return ids.flatMap((id) => found.get(id) ?? []);
+}
+
 /** The transaction already recorded under `ref`, `null` when it is new. */
 export async function findPublicTransactionByRef(
 	deps: ServiceDeps,

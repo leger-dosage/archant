@@ -101,11 +101,11 @@ Labels, notes and merchant names are written by banks and by whoever sends money
 
 ## API keys
 
-A key created in « Réglages » › « Clés API » opens `/api/v1` and nothing else: no key reads the interface's routes, manages keys or members, reaches a bank connection or downloads the archive. It acts as the administrator who created it, on the accounts they can read, and records, changes or deletes transactions and balances only on those they can edit. A read-only key is refused every write before the route runs.
+A key created in « Réglages » › « Clés API » opens `/api/v1` and nothing else: no key reads the interface's routes, manages keys or members, reaches a bank connection or downloads the archive. It acts as the administrator who created it, on the accounts they can read, and records, changes or deletes transactions, splits and balances only on those they can edit; it attaches a file where they can annotate. It also creates categories, merchants and tags, and changes or deletes tags, which the household shares. A read-only key is refused every write before the route runs.
 
 The key holds 32 random bytes and is shown once. The database stores only its SHA-256, so neither a copy of the file nor a backup gives a working key. Whoever holds a key needs no password and no second factor: keep it as you would a password, prefer read only, and watch its last use, to the minute, on the settings page.
 
-A key has no expiry date, and a change of password keeps it, where the same change disconnects assistants: a script would otherwise stop without a word. After a stolen password, revoke the keys too. Revoking one applies to its next request. Demoting or removing its owner revokes it, and a later promotion does not restore it. An unknown, revoked or missing key gets the same `401` on every path, whether the path exists or not, before the body is read. No cache keeps an answer. There is no rate limit, as in a self-hosted Sure; 256 random bits leave nothing to guess.
+A key has no expiry date, and a change of password keeps it, where the same change disconnects assistants: a script would otherwise stop without a word. After a stolen password, revoke the keys too. Revoking one applies to its next request. Demoting or removing its owner revokes it, and a later promotion does not restore it. An unknown, revoked or missing key gets the same `401` on every path, whether the path exists or not, before the body is read. An upload, 25 MB at most, is read into memory and its type taken from its first bytes, as the interface's. No cache keeps an answer. There is no rate limit, as in a self-hosted Sure; 256 random bits leave nothing to guess.
 
 ## Invitations
 

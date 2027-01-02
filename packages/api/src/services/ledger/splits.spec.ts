@@ -294,6 +294,74 @@ describe("splitTransaction", () => {
 		await expect(transactionCount(account.id)).resolves.toBe(1);
 	});
 
+	it("gives a line its own merchant, tags, notes and exclusion, and locks what was set", async () => {
+		const account = await openChecking({ name: "Détaillée" });
+		const { id: parent, amount } = await expense(account.id);
+		const [shop, market] = [await newMerchant("Enseigne"), await newMerchant("Marché")];
+		await updateTransaction(deps(), parent, { merchantId: shop }, asUser);
+		const tags = [await newTag("Détail A"), await newTag("Détail B")];
+
+		const split = await splitTransaction(
+			deps(),
+			parent,
+			[
+				{
+					label: "Fruits",
+					amount: toMinorUnits(-6_000),
+					categoryId: null,
+					merchantId: market,
+					tagIds: tags,
+					notes: "Au poids",
+					excluded: true,
+				},
+				{ label: "Reste", amount: toMinorUnits(amount + 6_000), categoryId: null, tagIds: [] },
+			],
+			asUser,
+		);
+		const [fruits = "", rest = ""] = split.childIds;
+
+		await expect(childRow(fruits)).resolves.toMatchObject({ notes: "Au poids", excluded: true });
+		await expect(merchantOf(fruits)).resolves.toBe(market);
+		await expect(tagsOf(fruits)).resolves.toEqual(tags.toSorted());
+		await expect(lockedFields(fruits)).resolves.toEqual([
+			"date",
+			"amount",
+			"label",
+			"excluded",
+			"merchant",
+			"tags",
+			"notes",
+		]);
+		await expect(merchantOf(rest)).resolves.toBe(shop);
+		await expect(childRow(rest)).resolves.toMatchObject({ notes: null, excluded: false });
+		await expect(lockedFields(rest)).resolves.toEqual(["date", "amount", "label", "excluded"]);
+
+		// The lines go with what they carried, a tag's link included.
+		await unsplitTransaction(deps(), parent, asUser);
+		await expect(transactionCount(account.id)).resolves.toBe(1);
+	});
+
+	it("refuses an unknown merchant or tag on its line, writing nothing", async () => {
+		const account = await openChecking({ name: "Références" });
+		const { id, amount } = await expense(account.id);
+		const tag = await newTag("Connue");
+		const attempt = async (line: Record<string, unknown>) =>
+			splitTransaction(
+				deps(),
+				id,
+				[{ label: "Tout", amount: toMinorUnits(amount), categoryId: null, ...line }],
+				asUser,
+			);
+
+		await expect(attempt({ merchantId: "inconnu" })).rejects.toMatchObject(
+			invalid("lines.0.merchantId"),
+		);
+		await expect(attempt({ tagIds: [tag, "inconnue"] })).rejects.toMatchObject(
+			invalid("lines.0.tagIds.1"),
+		);
+		await expect(transactionCount(account.id)).resolves.toBe(1);
+	});
+
 	it.each([
 		["pending", { pending: true }],
 		["excluded", { excluded: true }],

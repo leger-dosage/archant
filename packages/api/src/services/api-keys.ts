@@ -138,9 +138,11 @@ async function workingKey(deps: ApiKeyDeps, key: string) {
 		.get();
 }
 
-/** Whether `key` works now; reads alone, so it may run beside a write. */
-export const isWorkingApiKey = async (deps: ApiKeyDeps, key: string): Promise<boolean> =>
-	(await workingKey(deps, key)) !== undefined;
+/** What `key` may do, `null` when it does not work; reads alone, so it may run beside a write. */
+export const scopeOfWorkingKey = async (
+	deps: ApiKeyDeps,
+	key: string,
+): Promise<ApiKeyScope | null> => (await workingKey(deps, key))?.scope ?? null;
 
 /** Who `key` acts as, `null` when it does not work; notes its use. */
 export async function authenticateApiKey(

@@ -5,18 +5,23 @@ import { HTTPException } from "hono/http-exception";
 
 import { AppError } from "../../lib/errors.ts";
 
-export type PublicErrorBody = { error: string; message: string; errors?: string[] };
+/** `message` is left out by the controllers of Sure that write a sentence in `error`. */
+export type PublicErrorBody = { error: string; message?: string; errors?: string[] };
 
 /** A failure of `/api/v1` in Sure's shape, which its `render_json` answers. */
 export class PublicApiError extends Error {
 	readonly status: ContentfulStatusCode;
 	readonly body: PublicErrorBody;
 
-	constructor(status: ContentfulStatusCode, error: string, message: string, errors?: string[]) {
-		super(message);
+	constructor(status: ContentfulStatusCode, error: string, message?: string, errors?: string[]) {
+		super(message ?? error);
 		this.name = "PublicApiError";
 		this.status = status;
-		this.body = { error, message, ...(errors === undefined ? {} : { errors }) };
+		this.body = {
+			error,
+			...(message === undefined ? {} : { message }),
+			...(errors === undefined ? {} : { errors }),
+		};
 	}
 }
 
@@ -37,9 +42,20 @@ const PROBLEMS: Record<string, string> = {
 	date_too_early: "is too early",
 	date_too_late: "is more than a year ahead",
 	snapshot_exists: "has already been taken",
+	name_taken: "has already been taken",
+	invalid_parent: "can't have more than 2 levels of subcategories",
 	opening_date: "of the opening balance cannot change",
 	bank_balance: "cannot be changed",
 };
+
+/** Sure's `errors.full_messages` of a refused value, `null` for any other failure. */
+function problemsOf(error: unknown, fields: Refusals["fields"]): string[] | null {
+	return error instanceof AppError && error.code === "VALIDATION_ERROR"
+		? (error.fields ?? []).map(
+				({ path, code }) => `${fields[path] ?? path} ${PROBLEMS[code] ?? "is invalid"}`,
+			)
+		: null;
+}
 
 /**
  * Runs `write`, answering a refused value as Sure's `errors.full_messages`:
@@ -49,19 +65,21 @@ export async function savedOr<Saved>(
 	{ message, fields }: Refusals,
 	write: () => Promise<Saved>,
 ): Promise<Saved> {
+	return savedOrAs(fields, (problems) => invalid(message, problems), write);
+}
+
+/** `savedOr` for the controllers whose refusal has a shape of its own. */
+export async function savedOrAs<Saved>(
+	fields: Refusals["fields"],
+	refusal: (problems: string[]) => PublicApiError,
+	write: () => Promise<Saved>,
+): Promise<Saved> {
 	try {
 		return await write();
 	} catch (error) {
-		if (!(error instanceof AppError) || error.code !== "VALIDATION_ERROR") {
-			throw error;
-		}
+		const problems = problemsOf(error, fields);
 
-		throw invalid(
-			message,
-			(error.fields ?? []).map(
-				({ path, code }) => `${fields[path] ?? path} ${PROBLEMS[code] ?? "is invalid"}`,
-			),
-		);
+		throw problems === null ? error : refusal(problems);
 	}
 }
 

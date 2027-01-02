@@ -22,6 +22,7 @@ Use `pnpm exec openspec list` for current status. For work beyond the archived p
 
 ## Completed changes
 
+- [Add Sure's categories, merchants, tags, splits and attachments API](changes/archive/2027-01-02-classification-splits-and-attachments-api/proposal.md).
 - [Harden the public API after its security review](changes/archive/2027-01-02-harden-public-api/proposal.md).
 - [Add Sure's transactions and valuations API](changes/archive/2027-01-02-transactions-and-valuations-api/proposal.md).
 - [Add API keys and Sure's accounts API](changes/archive/2027-01-02-api-keys-and-accounts-api/proposal.md).

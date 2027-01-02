@@ -6,6 +6,28 @@ import {
 	publicAccountUpdateSchema,
 } from "../schemas/v1/accounts.ts";
 import {
+	publicAttachmentListSchema,
+	publicAttachmentUploadSchema,
+} from "../schemas/v1/attachments.ts";
+import {
+	publicCategoryCreateSchema,
+	publicCategoryListSchema,
+	publicCategorySchema,
+} from "../schemas/v1/categories.ts";
+import {
+	publicMerchantImportSchema,
+	publicMerchantImportedSchema,
+	publicMerchantListSchema,
+	publicMerchantSchema,
+} from "../schemas/v1/merchants.ts";
+import { publicSplitSchema, publicSplitWriteSchema } from "../schemas/v1/splits.ts";
+import {
+	publicTagCreateSchema,
+	publicTagListSchema,
+	publicTagSchema,
+	publicTagUpdateSchema,
+} from "../schemas/v1/tags.ts";
+import {
 	publicTransactionCreateSchema,
 	publicTransactionDeletedSchema,
 	publicTransactionListSchema,
@@ -20,8 +42,12 @@ import {
 } from "../schemas/v1/valuations.ts";
 
 const errorSchema = z.object({
-	error: z.string().describe("A stable code, such as validation_failed."),
-	message: z.string(),
+	error: z
+		.string()
+		.describe(
+			"A stable code, such as validation_failed. For tags, and a merchant not found, a sentence instead.",
+		),
+	message: z.string().optional().describe("Absent when error is a sentence."),
 	errors: z.array(z.string()).optional(),
 });
 
@@ -41,6 +67,12 @@ const body = (schema: z.ZodType) => ({
 	content: { "application/json": { schema: schemaOf(schema) } },
 });
 
+/** A body that carries files. */
+const form = (schema: z.ZodType) => ({
+	required: true,
+	content: { "multipart/form-data": { schema: schemaOf(schema) } },
+});
+
 const query = (name: string, schema: z.ZodType, description: string) => ({
 	name,
 	in: "query",
@@ -55,6 +87,15 @@ const PAGE = [
 	query("per_page", z.number().int(), "25 by default, 100 at most."),
 ];
 
+const ATTACHMENT_ID = {
+	name: "attachmentId",
+	in: "path",
+	required: true,
+	schema: { type: "string" },
+};
+
+const NO_CONTENT = { description: "It is deleted." };
+
 const INCLUDE_DISABLED = query(
 	"include_disabled",
 	z.boolean(),
@@ -64,14 +105,18 @@ const INCLUDE_DISABLED = query(
 /** The answers every route shares: the key's check, and its owner's permissions. */
 const refusals = (...statuses: (400 | 403 | 404 | 422)[]) => {
 	const descriptions = {
-		400: "The body is not JSON, or lacks its resource's key.",
+		400: "The body cannot be read, or lacks its resource's key.",
 		403: "The key is read-only, or its owner may not change this resource.",
 		404: "Nothing the key's owner can read has this id.",
-		422: "A value is refused; errors says which.",
+		422: "A value is refused; message says why, and errors lists each problem where Sure does.",
 	};
 
 	return {
 		"401": json(errorSchema, "The key is missing, unknown or revoked."),
+		// A route that reads a body is one that can answer 400.
+		...(statuses.includes(400)
+			? { "413": json(errorSchema, "The body is larger than the route takes.") }
+			: {}),
 		...Object.fromEntries(
 			statuses.map((status) => [String(status), json(errorSchema, descriptions[status])]),
 		),
@@ -125,6 +170,28 @@ const transactionUpdate = {
 	requestBody: body(publicTransactionUpdateSchema),
 	responses: {
 		"200": json(publicTransactionSchema, "The transaction as updated."),
+		...refusals(400, 403, 404, 422),
+	},
+};
+
+const splitUpdate = {
+	tags: ["Splits"],
+	summary: "Replace every line of a split, named by the transaction or one of its lines",
+	parameters: [ID],
+	requestBody: body(publicSplitWriteSchema),
+	responses: {
+		"200": json(publicSplitSchema, "The split as replaced."),
+		...refusals(400, 403, 404, 422),
+	},
+};
+
+const tagUpdate = {
+	tags: ["Tags"],
+	summary: "Rename or recolour a tag",
+	parameters: [ID],
+	requestBody: body(publicTagUpdateSchema),
+	responses: {
+		"200": json(publicTagSchema, "The tag as updated."),
 		...refusals(400, 403, 404, 422),
 	},
 };
@@ -230,6 +297,169 @@ export const openApiDocument = {
 					"200": json(publicTransactionDeletedSchema, "It is deleted."),
 					...refusals(403, 404, 422),
 				},
+			},
+		},
+		"/transactions/{id}/split": {
+			get: {
+				tags: ["Splits"],
+				summary: "Show a split, named by the transaction or one of its lines",
+				parameters: [ID],
+				responses: {
+					"200": json(publicSplitSchema, "The split."),
+					...refusals(404),
+				},
+			},
+			post: {
+				tags: ["Splits"],
+				summary: "Split a transaction into lines that sum to it",
+				parameters: [ID],
+				requestBody: body(publicSplitWriteSchema),
+				responses: {
+					"201": json(publicSplitSchema, "The split."),
+					...refusals(400, 403, 404, 422),
+				},
+			},
+			patch: splitUpdate,
+			put: splitUpdate,
+			delete: {
+				tags: ["Splits"],
+				summary: "Delete a split's lines; the transaction counts again",
+				parameters: [ID],
+				responses: { "204": NO_CONTENT, ...refusals(403, 404, 422) },
+			},
+		},
+		"/transactions/{id}/attachments": {
+			post: {
+				tags: ["Attachments"],
+				summary: "Attach files, all or none; one already attached is not added again",
+				parameters: [ID],
+				requestBody: form(publicAttachmentUploadSchema),
+				responses: {
+					"200": json(publicAttachmentListSchema, "The attachment of each distinct file sent."),
+					...refusals(400, 403, 404, 422),
+				},
+			},
+		},
+		"/transactions/{id}/attachments/{attachmentId}": {
+			delete: {
+				tags: ["Attachments"],
+				summary: "Delete an attachment",
+				parameters: [ID, ATTACHMENT_ID],
+				responses: { "204": NO_CONTENT, ...refusals(403, 404) },
+			},
+		},
+		"/categories": {
+			get: {
+				tags: ["Categories"],
+				summary: "List categories by name",
+				parameters: [
+					...PAGE,
+					query("roots_only", z.boolean(), "Only the top-level ones."),
+					query("parent_id", z.uuid(), "Only this category's subcategories."),
+				],
+				responses: {
+					"200": json(publicCategoryListSchema, "A page of categories."),
+					...refusals(422),
+				},
+			},
+			post: {
+				tags: ["Categories"],
+				summary: "Create a category",
+				requestBody: body(publicCategoryCreateSchema),
+				responses: {
+					"201": json(publicCategorySchema, "The category created."),
+					...refusals(400, 403, 422),
+				},
+			},
+		},
+		"/categories/{id}": {
+			get: {
+				tags: ["Categories"],
+				summary: "Show a category",
+				parameters: [ID],
+				responses: {
+					"200": json(publicCategorySchema, "The category."),
+					...refusals(404),
+				},
+			},
+		},
+		"/merchants": {
+			get: {
+				tags: ["Merchants"],
+				summary: "List every merchant by name",
+				responses: {
+					"200": json(publicMerchantListSchema, "The merchants, without pages."),
+					...refusals(),
+				},
+			},
+			post: {
+				tags: ["Merchants"],
+				summary: "Create the merchants of a CSV file",
+				requestBody: form(publicMerchantImportSchema),
+				responses: {
+					"201": json(publicMerchantImportedSchema, "What the file added."),
+					...refusals(400, 403, 422),
+				},
+			},
+		},
+		"/merchants/{id}": {
+			get: {
+				tags: ["Merchants"],
+				summary: "Show a merchant",
+				parameters: [ID],
+				responses: {
+					"200": json(publicMerchantSchema, "The merchant."),
+					...refusals(404),
+				},
+			},
+		},
+		"/merchants/{id}/logo": {
+			get: {
+				tags: ["Merchants"],
+				summary: "Sure's logo of a merchant; Archant stores none",
+				parameters: [ID],
+				responses: {
+					...refusals(),
+					"404": { description: "Always, without a body." },
+				},
+			},
+		},
+		"/tags": {
+			get: {
+				tags: ["Tags"],
+				summary: "List every tag by name",
+				responses: {
+					"200": json(publicTagListSchema, "The tags, without pages."),
+					...refusals(),
+				},
+			},
+			post: {
+				tags: ["Tags"],
+				summary: "Create a tag",
+				requestBody: body(publicTagCreateSchema),
+				responses: {
+					"201": json(publicTagSchema, "The tag created."),
+					...refusals(400, 403, 422),
+				},
+			},
+		},
+		"/tags/{id}": {
+			get: {
+				tags: ["Tags"],
+				summary: "Show a tag",
+				parameters: [ID],
+				responses: {
+					"200": json(publicTagSchema, "The tag."),
+					...refusals(404),
+				},
+			},
+			patch: tagUpdate,
+			put: tagUpdate,
+			delete: {
+				tags: ["Tags"],
+				summary: "Delete a tag; the transactions that carry it lose it",
+				parameters: [ID],
+				responses: { "204": NO_CONTENT, ...refusals(403, 404) },
 			},
 		},
 		"/valuations": {

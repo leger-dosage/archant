@@ -85,11 +85,11 @@ export async function createTag(deps: ServiceDeps, input: TagRequest): Promise<T
 	return getTag(deps, id);
 }
 
-/** Renames a tag, and recolours it when given; every transaction carrying it shows both. */
+/** Renames a tag, recolours it, or both, each when given; every transaction carrying it shows both. */
 export async function updateTag(
 	deps: ServiceDeps,
 	id: string,
-	input: TagRequest,
+	input: { [Field in keyof TagRequest]?: TagRequest[Field] | undefined },
 ): Promise<TagSummary> {
 	await deps.db.transaction(
 		async (tx) => {
@@ -97,11 +97,14 @@ export async function updateTag(
 				throw notFound();
 			}
 
-			await assertNameFree(tx, tags, input.name, id);
+			if (input.name !== undefined) {
+				await assertNameFree(tx, tags, input.name, id);
+			}
+
 			await tx
 				.update(tags)
 				.set({
-					name: input.name,
+					...(input.name === undefined ? {} : { name: input.name }),
 					...(input.color === undefined ? {} : { color: input.color }),
 					updatedAt: Date.now(),
 				})

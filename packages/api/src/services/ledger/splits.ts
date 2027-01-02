@@ -6,6 +6,7 @@ import { QueryBuilder, alias } from "drizzle-orm/sqlite-core";
 
 import type { MinorUnits } from "@archant/data/money";
 import { entries } from "@archant/data/schema/entries";
+import { taggings } from "@archant/data/schema/taggings";
 import type { LockableField } from "@archant/data/schema/transactions";
 import { transactions } from "@archant/data/schema/transactions";
 
@@ -13,7 +14,7 @@ import { AppError } from "../../lib/errors.ts";
 import { MAX_SPLIT_LINES } from "../../schemas/transactions.ts";
 import { accountIds, requireEntry } from "../account-access.ts";
 import { accountWithOpeningDate, recomputeBalances } from "./balances.ts";
-import { categoryExists, categoryOriginOf } from "./patch.ts";
+import { categoryExists, categoryOriginOf, merchantExists, tagsExist } from "./patch.ts";
 import {
 	deleteTransactionRows,
 	inAnyTransfer,
@@ -33,12 +34,21 @@ const convertedIds = new QueryBuilder()
 	.from(convertedTrade)
 	.where(and(isNotNull(convertedTrade.parentEntryId), eq(convertedTrade.kind, "trade")));
 
-/** One line of a split, as Sure's `split_params`: a name, an amount and a category. */
+/**
+ * One line of a split, as Sure's `split_params`: a name, an amount and a
+ * category, and what its public API alone adds, absent from the interface's.
+ */
 export type SplitLine = {
 	label: string;
 	amount: MinorUnits;
 	/** `null` leaves the line « Sans catégorie ». */
 	categoryId: string | null;
+	/** The parent's when absent. */
+	merchantId?: string | undefined;
+	/** Without repeats; none when absent. */
+	tagIds?: readonly string[] | undefined;
+	notes?: string | undefined;
+	excluded?: boolean | undefined;
 };
 
 /** A split: its parent and its children, oldest first. */
@@ -114,8 +124,8 @@ async function childIdsOf(db: Pick<Transaction, "select">, parentId: string): Pr
 
 /**
  * Refuses `lines` for `parent`, before any write: 1 to `MAX_SPLIT_LINES`
- * lines summing exactly to the parent's amount, each category known. Zero
- * and mixed signs pass, as Sure.
+ * lines summing exactly to the parent's amount, each category, merchant and
+ * tag known. Zero and mixed signs pass, as Sure.
  */
 async function checkLines(
 	tx: Transaction,
@@ -130,23 +140,35 @@ async function checkLines(
 		throw invalidField("lines", "too_big");
 	}
 
-	if (lines.reduce((total, line) => total + line.amount, 0) !== parent.amount) {
-		throw invalidField("lines", "split_sum_mismatch");
-	}
-
 	await oneByOne([...lines.entries()], async ([index, line]) => {
 		if (line.categoryId !== null && !(await categoryExists(tx, line.categoryId))) {
 			throw invalidField(`lines.${index}.categoryId`);
 		}
+
+		if (line.merchantId !== undefined && !(await merchantExists(tx, line.merchantId))) {
+			throw invalidField(`lines.${index}.merchantId`);
+		}
+
+		// One by one, so the refusal names the tag.
+		await oneByOne([...(line.tagIds ?? []).entries()], async ([position, tagId]) => {
+			if (!(await tagsExist(tx, [tagId]))) {
+				throw invalidField(`lines.${index}.tagIds.${position}`);
+			}
+		});
 	});
+
+	// After the references, as Sure reads each line before it adds them up.
+	if (lines.reduce((total, line) => total + line.amount, 0) !== parent.amount) {
+		throw invalidField("lines", "split_sum_mismatch");
+	}
 }
 
 /**
- * Inserts `lines` as children of `parent`: its account, date, currency and
- * merchant, never pending, excluded, flagged, imported or keyed, so no
- * import, sync or revert ever takes one for a bank line (AD-20). A user's
+ * Inserts `lines` as children of `parent`: its account, date, currency and,
+ * unless the line names one, merchant; never pending, flagged, imported or
+ * keyed, so no import, sync or revert ever takes one for a bank line (AD-20). A user's
  * line locks what a manual entry locks: its date, amount and label, and its
- * category when set; and its exclusion, which only the split
+ * category, merchant, tags and notes when set; and its exclusion, which only the split
  * changes, so a rule never excludes a line the user could not include again.
  * One millisecond apart, so they keep the order they came in, as Sure orders
  * them by creation.
@@ -160,12 +182,16 @@ async function insertChildren(
 ): Promise<void> {
 	await oneByOne([...lines.entries()], async ([index, line]) => {
 		const id = crypto.randomUUID();
+		const tagIds = line.tagIds ?? [];
 		const filled: LockableField[] = [
 			"date",
 			"amount",
 			"label",
 			"excluded",
 			...(line.categoryId === null ? [] : ["category" as const]),
+			...(line.merchantId === undefined ? [] : ["merchant" as const]),
+			...(tagIds.length === 0 ? [] : ["tags" as const]),
+			...(line.notes === undefined ? [] : ["notes" as const]),
 		];
 
 		await tx.insert(entries).values({
@@ -182,13 +208,19 @@ async function insertChildren(
 		await tx.insert(transactions).values({
 			entryId: id,
 			label: line.label,
+			notes: line.notes ?? null,
+			excluded: line.excluded ?? false,
 			// Sure's `Entry#split!` gives each child the parent's kind, `one_time` included.
 			oneTime: parent.oneTime,
-			merchantId: parent.merchantId,
+			merchantId: line.merchantId ?? parent.merchantId,
 			categoryId: line.categoryId,
 			categoryOrigin: line.categoryId === null ? null : categoryOriginOf(origin),
 			lockedFields: lockedBy(origin, {}, filled, now),
 		});
+
+		if (tagIds.length > 0) {
+			await tx.insert(taggings).values(tagIds.map((tagId) => ({ transactionId: id, tagId })));
+		}
 	});
 }
 

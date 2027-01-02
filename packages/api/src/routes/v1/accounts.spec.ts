@@ -164,10 +164,10 @@ describe("the key's check", () => {
 
 	it("refuses a key revoked while the request waited", async () => {
 		const other = await apiKey("read");
-		const check = vi.spyOn(apiKeys, "isWorkingApiKey").mockImplementationOnce(async () => {
+		const check = vi.spyOn(apiKeys, "scopeOfWorkingKey").mockImplementationOnce(async () => {
 			await temp.db.update(apiKeysTable).set({ revokedAt: 1 }).where(eq(apiKeysTable.id, other.id));
 
-			return true;
+			return "read";
 		});
 
 		expect((await callApi(other.key, "GET", "/accounts")).status).toBe(401);

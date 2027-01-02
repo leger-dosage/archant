@@ -128,6 +128,67 @@ test("a script records a transaction twice and a balance, and the account shows 
 	await script.dispose();
 });
 
+test("a script tags, splits and attaches a receipt, and the sheet shows the three", async ({
+	page,
+	api,
+	playwright,
+}) => {
+	const account = await api.openAccount();
+	const created = await page.request.post("/api/api-keys", {
+		data: { name: uniqueName("Tickets"), scope: "read_write" },
+	});
+	const { data } = z.object({ data: z.object({ key: z.string() }) }).parse(await created.json());
+	const script = await playwright.request.newContext({
+		baseURL: WEB_URL,
+		storageState: { cookies: [], origins: [] },
+		extraHTTPHeaders: { "x-api-key": data.key },
+	});
+	const withId = z.object({ id: z.string() });
+	const [tag, fruits, soap] = [uniqueName("Bio"), uniqueName("Fruits"), uniqueName("Savon")];
+
+	const tagged = await script.post("/api/v1/tags", { data: { tag: { name: tag } } });
+	const { id: tagId } = withId.parse(await tagged.json());
+	// Cents of its own: another test's line of the opposite amount would pair with it.
+	const transaction = {
+		account_id: account.id,
+		date: new Date().toISOString().slice(0, 10),
+		name: uniqueName("Hyper"),
+		amount: "37.41",
+	};
+	const recorded = await script.post("/api/v1/transactions", { data: { transaction } });
+	const { id } = withId.parse(await recorded.json());
+	const split = await script.post(`/api/v1/transactions/${id}/split`, {
+		data: {
+			split: {
+				splits: [
+					{ name: fruits, amount: "27.13", tag_ids: [tagId] },
+					{ name: soap, amount: "10.28" },
+				],
+			},
+		},
+	});
+	expect(split.status()).toBe(201);
+	const { children } = z.object({ children: z.array(withId) }).parse(await split.json());
+	const receipt = {
+		name: "ticket.pdf",
+		mimeType: "application/pdf",
+		buffer: Buffer.from("%PDF-1.7\n"),
+	};
+	const attached = await script.post(`/api/v1/transactions/${children[0]?.id}/attachments`, {
+		multipart: { "attachments[]": receipt },
+	});
+	expect(attached.status()).toBe(200);
+
+	await page.goto(`/accounts/${account.id}`);
+	await expect(page.getByText(soap)).toBeVisible();
+	await page.getByText(fruits).click();
+	const sheet = page.getByRole("dialog");
+	await expect(sheet.getByText(tag)).toBeVisible();
+	await expect(sheet.getByText("ticket.pdf")).toBeVisible();
+
+	await script.dispose();
+});
+
 test("a member does not reach the page nor its route", async ({ api, browser }) => {
 	const { url } = await api.invite(`membre-${randomUUID().slice(0, 8)}@archant.test`, "member");
 	const context = await browser.newContext({

@@ -7,6 +7,7 @@ import {
 	headerLookup,
 	normalizeHeader,
 	parseCsv,
+	readCsv,
 	sanitizeNumber,
 	splitTags,
 	strptime,
@@ -39,6 +40,14 @@ describe("parseCsv", () => {
 		['a\n"1', "an unclosed quote"],
 	])("refuses %j, %s", (text) => {
 		expect(parseCsv(text, ",")).toBeNull();
+	});
+});
+
+describe("readCsv", () => {
+	it("stops past the most rows asked, whether or not the file holds a quote", () => {
+		expect(readCsv("a\n1\n2", ",", { maxRows: 2 })?.truncated).toBe(false);
+		expect(readCsv("a\n1\n2\n3\n4", ",", { maxRows: 2 })?.truncated).toBe(true);
+		expect(readCsv('a\n"1"\n2\n3', ",", { maxRows: 2 })?.truncated).toBe(true);
 	});
 });
 
