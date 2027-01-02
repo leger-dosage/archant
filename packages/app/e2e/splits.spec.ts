@@ -478,14 +478,20 @@ test("a line's sheet names its parent, keeps its label and category, and « Annu
 	await expect(rowButton(page, prefix)).toBeFocused();
 });
 
+/** Minor units as the forms read them, `1234` as `12,34`. */
+const amountText = (minor: number) =>
+	`${String(Math.floor(minor / 100))},${String(minor % 100).padStart(2, "0")}`;
+
 test("a split's lines may mix signs, as Sure's, when they sum to the transaction", async ({
 	page,
 	api,
 }) => {
 	const prefix = uniqueName("Remise");
 	const { account } = await hundred(api, prefix);
-	// A refund of its own, so no other test's row is its transfer candidate.
-	const refund = randomInt(11, 99);
+	// Odd cents, so neither line is another test's transfer candidate: a refund
+	// of 20,00 left a line of -120,00, paired with the income of
+	// `transactions.spec.ts`.
+	const refund = randomInt(11, 99) * 100 + 43;
 
 	await page.goto(`/accounts/${account.id}`);
 	await rowButton(page, prefix).click();
@@ -493,23 +499,23 @@ test("a split's lines may mix signs, as Sure's, when they sum to the transaction
 	const dialog = splitDialog(page);
 	await line(dialog, 1)
 		.getByRole("textbox", { name: "Montant de la ligne 1" })
-		.fill(`-${String(100 + refund)}`);
+		.fill(`-${amountText(10_000 + refund)}`);
 	await dialog.getByRole("button", { name: "Ajouter une ligne" }).click();
 	await line(dialog, 2)
 		.getByRole("textbox", { name: "Libellé de la ligne 2" })
 		.fill(`${prefix} bon`);
 	await line(dialog, 2)
 		.getByRole("textbox", { name: "Montant de la ligne 2" })
-		.fill(String(refund));
+		.fill(amountText(refund));
 	await expect(remaining(dialog).getByText(euros(0))).toBeVisible();
 	await dialog.getByRole("button", { name: "Diviser" }).click();
 
 	await expect(toast(page, "Opération divisée")).toBeVisible();
 	await expect(linesOf(page, prefix).getByRole("listitem")).toHaveCount(2);
 	await expect(linesOf(page, prefix).getByRole("listitem").nth(0)).toContainText(
-		euros(-(100 + refund) * 100),
+		euros(-(10_000 + refund)),
 	);
-	await expect(rowButton(page, `${prefix} bon`)).toContainText(euros(refund * 100));
+	await expect(rowButton(page, `${prefix} bon`)).toContainText(euros(refund));
 });
 
 test("« Grouper les opérations divisées » turned off lists each line as its own row, and back on groups them", async ({
@@ -554,10 +560,6 @@ test("« Grouper les opérations divisées » turned off lists each line as its 
 		await api.setSplitGrouped(true);
 	}
 });
-
-/** Minor units as the forms read them, `1234` as `12,34`. */
-const amountText = (minor: number) =>
-	`${String(Math.floor(minor / 100))},${String(minor % 100).padStart(2, "0")}`;
 
 test("a split's line is matched as a transfer side, opens the transfer's drawer, and is offered to the other side's picker", async ({
 	page,
