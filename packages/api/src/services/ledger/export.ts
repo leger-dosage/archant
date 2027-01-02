@@ -381,6 +381,7 @@ export const LEFT_OUT = {
 		bankAccountId: "The link to a bank connection, which is never exported.",
 		ownerId: "Ownership references a user of this instance and is kept by database backups.",
 	},
+	api_keys: SECRETS,
 	assistant_calls: "The log of what assistants did, with their client ids: not money.",
 	auth_accounts: SECRETS,
 	bank_accounts:

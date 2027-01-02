@@ -8,9 +8,10 @@ import { RECURRING_STATUSES } from "@archant/data/schema/recurring-transactions"
 
 import { today } from "../domain/dates.ts";
 import { displayName } from "../domain/recurring/bills.ts";
+import { formatMoney } from "../domain/sure-money.ts";
 import { recurringInput } from "../schemas/assistants/recurring.ts";
 import { listRecurring } from "../services/recurring/series.ts";
-import { BANK_TEXT, READ_ONLY, defineTool, formatMoney, formatted, namedRef } from "./tool.ts";
+import { BANK_TEXT, READ_ONLY, defineTool, formatted, namedRef } from "./tool.ts";
 
 // Sure's `MAX_RESULTS`.
 const MAX_RECURRING = 200;

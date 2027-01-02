@@ -52,6 +52,7 @@ Everything below works without a bank connection except the last line. [docs/sur
 - An export of every figure as one ZIP, in Sure's export format.
 - Members: an administrator created on first launch, others invited by a link in any of the three roles, two-factor sign-in, and a password reset from the server's shell.
 - An AI assistant connected over MCP, the Model Context Protocol, which reads your finances and, if you allow it, writes rules, classifies, records, imports or deletes transactions, records balances, pairs transfers, sets budgets and bills, and creates one-off savings goals backed by depository accounts.
+- A REST API that follows Sure's, with keys an administrator creates and revokes, which lists and updates accounts for now.
 - Bank synchronisation through Enable Banking: connect a bank, choose how far back the first sync reads, up to two years, link its accounts, sync transactions and balances on a schedule or on demand, keep pending card payments, renew or disconnect, and merge or dismiss a possible duplicate.
 
 ## Structure

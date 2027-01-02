@@ -3564,6 +3564,7 @@
 			"tags": "Étiquettes",
 			"recurring": "Transactions récurrentes",
 			"assistants": "Assistants IA",
+			"apiKeys": "Clés API",
 			"imports": "Importations",
 			"data": "Données",
 			"members": "Membres",
@@ -3627,6 +3628,53 @@
 			"description": "L'adresse de ce serveur est en HTTP. Servez Archant en HTTPS, par exemple avec Tailscale, puis redémarrez-le."
 		}
 	},
+	"apiKeys": {
+		"title": "Clés API",
+		"description": "Laissez vos scripts et vos applications lire vos comptes, ou les modifier si vous l'autorisez.",
+		"create": "Nouvelle clé API",
+		"list": "Clés actives",
+		"scopes": {
+			"read": "Lecture seule",
+			"read_write": "Lecture et écriture"
+		},
+		"scopeHelp": {
+			"read": "Consulte les comptes que vous voyez.",
+			"read_write": "Consulte les comptes que vous voyez et modifie ceux que vous gérez."
+		},
+		"createdAt": "créée le {{date}}",
+		"lastUsedAt": "utilisée le {{date}}",
+		"neverUsed": "jamais utilisée",
+		"revoke": "Révoquer",
+		"revokeNamed": "Révoquer {{name}}",
+		"revoked": "La clé {{name}} est révoquée.",
+		"revokeDialog": {
+			"title": "Révoquer {{name}} ?",
+			"description": "Toute application qui utilise cette clé perdra aussitôt l'accès."
+		},
+		"empty": {
+			"title": "Aucune clé API",
+			"description": "Créez une clé pour accéder à vos données depuis un script ou une application."
+		},
+		"usage": {
+			"title": "Utiliser une clé",
+			"description": "Envoyez la clé dans l'en-tête X-Api-Key de chaque requête :",
+			"lifetime": "Une clé n'expire pas et reste valable après un changement de mot de passe. Révoquez-la si vous la perdez.",
+			"guide": "Voir le guide de l'API"
+		},
+		"createDialog": {
+			"title": "Créer une clé API",
+			"description": "Donnez-lui un nom qui vous aidera à la reconnaître.",
+			"name": "Nom",
+			"namePlaceholder": "Ex. : tableau de bord",
+			"nameTaken": "Une de vos clés actives porte déjà ce nom.",
+			"scope": "Autorisations",
+			"submit": "Créer la clé",
+			"keyTitle": "Clé {{name}}",
+			"keyOnce": "Cette clé ne sera plus affichée. Copiez-la maintenant et gardez-la en lieu sûr : elle donne accès à vos données.",
+			"copy": "Copier la clé API",
+			"done": "Terminé"
+		}
+	},
 	"members": {
 		"title": "Membres",
 		"description": "Les personnes qui ont accès à Archant. Une personne invitée choisit son propre mot de passe depuis le lien que vous lui envoyez.",
@@ -3654,7 +3702,7 @@
 				"done": "{{name}} est maintenant invité."
 			}
 		},
-		"revokesAdminAccess": "Ses assistants connectés et ses invitations en attente seront supprimés.",
+		"revokesAdminAccess": "Ses assistants connectés, ses clés API et ses invitations en attente seront supprimés.",
 		"removeDialog": {
 			"title": "Retirer {{name}} ?",
 			"description": "{{name}} n'aura plus accès à Archant : ses sessions seront fermées sur tous ses appareils. Les comptes et les opérations du foyer restent."

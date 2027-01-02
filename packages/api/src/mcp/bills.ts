@@ -26,6 +26,7 @@ import {
 } from "../domain/recurring/frequency.ts";
 import { derivedState } from "../domain/recurring/occurrences.ts";
 import { monthlyEquivalent } from "../domain/recurring/schedule.ts";
+import { formatMoney } from "../domain/sure-money.ts";
 import { AppError } from "../lib/errors.ts";
 import {
 	billAuditInput,
@@ -50,7 +51,6 @@ import {
 	SETS,
 	UUID,
 	defineTool,
-	formatMoney,
 	formatted,
 	namedRef,
 	refuseNoSuchRecord,

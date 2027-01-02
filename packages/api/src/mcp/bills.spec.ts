@@ -11,6 +11,7 @@ import {
 } from "@archant/data/schema/recurring-occurrences";
 import { recurringTransactions } from "@archant/data/schema/recurring-transactions";
 
+import { formatMoney } from "../domain/sure-money.ts";
 import { createLogger } from "../lib/logger.ts";
 import { findTransaction } from "../services/ledger/queries.ts";
 import { oneByOne } from "../services/ledger/shared.ts";
@@ -30,7 +31,6 @@ import {
 } from "../testing/app.ts";
 import { READ_WRITE, callTool, connect, mcp, registerClient } from "../testing/assistant.ts";
 import { buildTestApp, createTestAuth, withSession } from "../testing/auth.ts";
-import { formatMoney } from "./tool.ts";
 
 useSignedInApp();
 

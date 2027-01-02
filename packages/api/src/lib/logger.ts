@@ -12,7 +12,10 @@ export type { Logger };
 export function createLogger(level: string, destination?: DestinationStream): Logger {
 	const options = {
 		level,
-		redact: { paths: ["req.headers.authorization", "req.headers.cookie"], censor: "[redacted]" },
+		redact: {
+			paths: ["req.headers.authorization", "req.headers.cookie", 'req.headers["x-api-key"]'],
+			censor: "[redacted]",
+		},
 	};
 
 	return destination === undefined ? pino(options) : pino(options, destination);

@@ -34,6 +34,7 @@ import {
 import { AppError } from "./lib/errors.ts";
 import { mcpHandler } from "./mcp/server.ts";
 import { accountsRoutes } from "./routes/accounts.ts";
+import { apiKeysRoutes } from "./routes/api-keys.ts";
 import { assistantsRoutes } from "./routes/assistants.ts";
 import { attachmentsRoutes } from "./routes/attachments.ts";
 import { bankConnectionsRoutes } from "./routes/bank-connections.ts";
@@ -70,6 +71,7 @@ import { tagsRoutes } from "./routes/tags.ts";
 import { tradesRoutes } from "./routes/trades.ts";
 import { transactionsRoutes } from "./routes/transactions.ts";
 import { transfersRoutes } from "./routes/transfers.ts";
+import { publicApi, publicApiErrorResponse } from "./routes/v1/api.ts";
 import { versionRoutes } from "./routes/version.ts";
 import { assistantsAvailable } from "./services/auth.ts";
 import {
@@ -291,6 +293,7 @@ function createApi(deps: AppDeps) {
 		.route("/merchants", merchantsRoutes(deps))
 		.route("/tags", tagsRoutes(deps))
 		.route("/rules", rulesRoutes(deps))
+		.route("/api-keys", apiKeysRoutes(deps))
 		.route("/assistants", assistantsRoutes(deps))
 		.route("/invitations", invitationsRoutes(deps))
 		.route("/members", membersRoutes(deps))
@@ -473,8 +476,16 @@ export function createApp(defaults: AppDeps) {
 			// requests are forms from no origin too, from a command-line client,
 			// and carry the client's own proof: a code verifier or a refresh
 			// token. `/api/mcp` takes a bearer token and has its own origin check.
+			// `/api/v1` takes a key in a header and reads no cookie.
 			except(
-				["/api/sync", "/api/mcp", "/api/auth/oauth2/token", "/api/auth/oauth2/revoke"],
+				[
+					"/api/sync",
+					"/api/mcp",
+					"/api/v1",
+					"/api/v1/*",
+					"/api/auth/oauth2/token",
+					"/api/auth/oauth2/revoke",
+				],
 				csrf({ origin: new URL(deps.trustedOrigin).origin }),
 			),
 		)
@@ -518,6 +529,8 @@ export function createApp(defaults: AppDeps) {
 		// then the token check and the tools.
 		.use("/api/mcp", sameOrigin(deps, { strict: true }))
 		.all("/api/mcp", async (c) => (mcp === null ? notFound(c) : mcp(c.req.raw)))
+		// A key there and never a session (AD-27), with Sure's answers, its 404 included.
+		.route("/api/v1", publicApi(deps, requestActor, inHouseholdTimeZone))
 		.use("/api/*", requireSession(deps.auth))
 		// Before the day's sync and every route: a guest's write is refused
 		// before anything reads it, and their reads still start the sync.
@@ -567,6 +580,11 @@ export function createApp(defaults: AppDeps) {
 	app.notFound(notFound);
 
 	app.onError((error, c) => {
+		// A body too large or a foreign origin, refused before the key is read.
+		if (/^\/api\/v1(?:\/|$)/u.test(c.req.path)) {
+			return publicApiErrorResponse(deps.logger, error, c);
+		}
+
 		if (error instanceof AppError) {
 			return c.json(error.toJSON(), error.status);
 		}

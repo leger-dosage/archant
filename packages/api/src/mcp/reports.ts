@@ -7,13 +7,13 @@ import type { MinorUnits } from "@archant/data/money";
 import { toDecimalString, toMinorUnits } from "@archant/data/money";
 
 import { SURE_INTERVALS } from "../domain/balances/sure-periods.ts";
+import { formatMoney } from "../domain/sure-money.ts";
 import { AppError } from "../lib/errors.ts";
 import { balanceSheetInput, incomeStatementInput } from "../schemas/assistants/reports.ts";
 import { getBalanceSheet, getIncomeStatement } from "../services/reports.ts";
 import {
 	READ_ONLY,
 	defineTool,
-	formatMoney,
 	formatted,
 	percent,
 	percentDecimal,

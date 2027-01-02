@@ -8,6 +8,7 @@ import type { CurrencyCode, MinorUnits } from "@archant/data/money";
 import { minorUnitsOf, parseAmount, toMinorUnits } from "@archant/data/money";
 
 import { daysBetween, today } from "../domain/dates.ts";
+import { formatMoney } from "../domain/sure-money.ts";
 import { AppError } from "../lib/errors.ts";
 import {
 	budgetInput,
@@ -23,7 +24,6 @@ import {
 	READ_ONLY,
 	REPLACES,
 	defineTool,
-	formatMoney,
 	formatted,
 	percent,
 	percentage,

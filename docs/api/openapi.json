@@ -1,0 +1,1189 @@
+{
+	"openapi": "3.1.0",
+	"info": {
+		"title": "Archant API",
+		"version": "v1",
+		"description": "Archant's public API, which follows Sure's. Generated from the server's schemas by packages/api/src/routes/v1/openapi.spec.ts."
+	},
+	"servers": [
+		{
+			"url": "/api/v1"
+		}
+	],
+	"security": [
+		{
+			"apiKey": []
+		}
+	],
+	"components": {
+		"securitySchemes": {
+			"apiKey": {
+				"type": "apiKey",
+				"name": "X-Api-Key",
+				"in": "header",
+				"description": "An API key, created in « Réglages › Clés API »."
+			}
+		}
+	},
+	"paths": {
+		"/accounts": {
+			"get": {
+				"tags": [
+					"Accounts"
+				],
+				"summary": "List accounts by name",
+				"parameters": [
+					{
+						"name": "page",
+						"in": "query",
+						"description": "1 by default; past the end, the last page is answered.",
+						"schema": {
+							"type": "integer",
+							"minimum": -9007199254740991,
+							"maximum": 9007199254740991
+						}
+					},
+					{
+						"name": "per_page",
+						"in": "query",
+						"description": "25 by default, 100 at most.",
+						"schema": {
+							"type": "integer",
+							"minimum": -9007199254740991,
+							"maximum": 9007199254740991
+						}
+					},
+					{
+						"name": "include_disabled",
+						"in": "query",
+						"description": "Deactivated accounts too; left out by default.",
+						"schema": {
+							"type": "boolean"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "A page of accounts.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"accounts": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string"
+													},
+													"name": {
+														"type": "string"
+													},
+													"balance": {
+														"type": "string",
+														"description": "Today's balance as text, such as \"1 234,50 €\". Compute with balance_cents."
+													},
+													"balance_cents": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "Today's balance in the currency's minor unit, such as 123450 for 1 234,50 €. Positive for what a liability owes."
+													},
+													"cash_balance": {
+														"type": "string",
+														"description": "The part not invested, as text."
+													},
+													"cash_balance_cents": {
+														"type": "integer",
+														"minimum": -9007199254740991,
+														"maximum": 9007199254740991,
+														"description": "The part not invested, in the minor unit."
+													},
+													"currency": {
+														"type": "string",
+														"description": "ISO 4217 code."
+													},
+													"classification": {
+														"type": "string",
+														"enum": [
+															"asset",
+															"liability"
+														]
+													},
+													"account_type": {
+														"type": "string",
+														"enum": [
+															"depository",
+															"credit_card",
+															"loan",
+															"investment",
+															"crypto",
+															"property",
+															"vehicle",
+															"other_asset",
+															"other_liability"
+														]
+													},
+													"subtype": {
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"status": {
+														"type": "string",
+														"enum": [
+															"active",
+															"disabled"
+														]
+													},
+													"exclude_from_reports": {
+														"type": "boolean"
+													},
+													"institution_name": {
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"institution_domain": {
+														"type": [
+															"string",
+															"null"
+														]
+													},
+													"created_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													},
+													"updated_at": {
+														"type": "string",
+														"format": "date-time",
+														"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+													}
+												},
+												"required": [
+													"id",
+													"name",
+													"balance",
+													"balance_cents",
+													"cash_balance",
+													"cash_balance_cents",
+													"currency",
+													"classification",
+													"account_type",
+													"subtype",
+													"status",
+													"exclude_from_reports",
+													"institution_name",
+													"institution_domain",
+													"created_at",
+													"updated_at"
+												],
+												"additionalProperties": false
+											}
+										},
+										"pagination": {
+											"type": "object",
+											"properties": {
+												"page": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												},
+												"per_page": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												},
+												"total_count": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												},
+												"total_pages": {
+													"type": "integer",
+													"minimum": -9007199254740991,
+													"maximum": 9007199254740991
+												}
+											},
+											"required": [
+												"page",
+												"per_page",
+												"total_count",
+												"total_pages"
+											],
+											"additionalProperties": false
+										}
+									},
+									"required": [
+										"accounts",
+										"pagination"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/accounts/{id}": {
+			"get": {
+				"tags": [
+					"Accounts"
+				],
+				"summary": "Show an account",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "include_disabled",
+						"in": "query",
+						"description": "Deactivated accounts too; left out by default.",
+						"schema": {
+							"type": "boolean"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The account.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"name": {
+											"type": "string"
+										},
+										"balance": {
+											"type": "string",
+											"description": "Today's balance as text, such as \"1 234,50 €\". Compute with balance_cents."
+										},
+										"balance_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "Today's balance in the currency's minor unit, such as 123450 for 1 234,50 €. Positive for what a liability owes."
+										},
+										"cash_balance": {
+											"type": "string",
+											"description": "The part not invested, as text."
+										},
+										"cash_balance_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "The part not invested, in the minor unit."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code."
+										},
+										"classification": {
+											"type": "string",
+											"enum": [
+												"asset",
+												"liability"
+											]
+										},
+										"account_type": {
+											"type": "string",
+											"enum": [
+												"depository",
+												"credit_card",
+												"loan",
+												"investment",
+												"crypto",
+												"property",
+												"vehicle",
+												"other_asset",
+												"other_liability"
+											]
+										},
+										"subtype": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"status": {
+											"type": "string",
+											"enum": [
+												"active",
+												"disabled"
+											]
+										},
+										"exclude_from_reports": {
+											"type": "boolean"
+										},
+										"institution_name": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"institution_domain": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"name",
+										"balance",
+										"balance_cents",
+										"cash_balance",
+										"cash_balance_cents",
+										"currency",
+										"classification",
+										"account_type",
+										"subtype",
+										"status",
+										"exclude_from_reports",
+										"institution_name",
+										"institution_domain",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"patch": {
+				"tags": [
+					"Accounts"
+				],
+				"summary": "Update an account's name, institution or exclusion from reports",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"account": {
+										"type": "object",
+										"properties": {
+											"name": {
+												"type": "string"
+											},
+											"institution_name": {
+												"type": [
+													"string",
+													"null"
+												]
+											},
+											"institution_domain": {
+												"type": [
+													"string",
+													"null"
+												]
+											},
+											"exclude_from_reports": {
+												"type": "boolean"
+											}
+										},
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"account"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The account as updated.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"name": {
+											"type": "string"
+										},
+										"balance": {
+											"type": "string",
+											"description": "Today's balance as text, such as \"1 234,50 €\". Compute with balance_cents."
+										},
+										"balance_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "Today's balance in the currency's minor unit, such as 123450 for 1 234,50 €. Positive for what a liability owes."
+										},
+										"cash_balance": {
+											"type": "string",
+											"description": "The part not invested, as text."
+										},
+										"cash_balance_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "The part not invested, in the minor unit."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code."
+										},
+										"classification": {
+											"type": "string",
+											"enum": [
+												"asset",
+												"liability"
+											]
+										},
+										"account_type": {
+											"type": "string",
+											"enum": [
+												"depository",
+												"credit_card",
+												"loan",
+												"investment",
+												"crypto",
+												"property",
+												"vehicle",
+												"other_asset",
+												"other_liability"
+											]
+										},
+										"subtype": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"status": {
+											"type": "string",
+											"enum": [
+												"active",
+												"disabled"
+											]
+										},
+										"exclude_from_reports": {
+											"type": "boolean"
+										},
+										"institution_name": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"institution_domain": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"name",
+										"balance",
+										"balance_cents",
+										"cash_balance",
+										"cash_balance_cents",
+										"currency",
+										"classification",
+										"account_type",
+										"subtype",
+										"status",
+										"exclude_from_reports",
+										"institution_name",
+										"institution_domain",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			},
+			"put": {
+				"tags": [
+					"Accounts"
+				],
+				"summary": "Update an account's name, institution or exclusion from reports",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"account": {
+										"type": "object",
+										"properties": {
+											"name": {
+												"type": "string"
+											},
+											"institution_name": {
+												"type": [
+													"string",
+													"null"
+												]
+											},
+											"institution_domain": {
+												"type": [
+													"string",
+													"null"
+												]
+											},
+											"exclude_from_reports": {
+												"type": "boolean"
+											}
+										},
+										"additionalProperties": false
+									}
+								},
+								"required": [
+									"account"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The account as updated.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"name": {
+											"type": "string"
+										},
+										"balance": {
+											"type": "string",
+											"description": "Today's balance as text, such as \"1 234,50 €\". Compute with balance_cents."
+										},
+										"balance_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "Today's balance in the currency's minor unit, such as 123450 for 1 234,50 €. Positive for what a liability owes."
+										},
+										"cash_balance": {
+											"type": "string",
+											"description": "The part not invested, as text."
+										},
+										"cash_balance_cents": {
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991,
+											"description": "The part not invested, in the minor unit."
+										},
+										"currency": {
+											"type": "string",
+											"description": "ISO 4217 code."
+										},
+										"classification": {
+											"type": "string",
+											"enum": [
+												"asset",
+												"liability"
+											]
+										},
+										"account_type": {
+											"type": "string",
+											"enum": [
+												"depository",
+												"credit_card",
+												"loan",
+												"investment",
+												"crypto",
+												"property",
+												"vehicle",
+												"other_asset",
+												"other_liability"
+											]
+										},
+										"subtype": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"status": {
+											"type": "string",
+											"enum": [
+												"active",
+												"disabled"
+											]
+										},
+										"exclude_from_reports": {
+											"type": "boolean"
+										},
+										"institution_name": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"institution_domain": {
+											"type": [
+												"string",
+												"null"
+											]
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										},
+										"updated_at": {
+											"type": "string",
+											"format": "date-time",
+											"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+										}
+									},
+									"required": [
+										"id",
+										"name",
+										"balance",
+										"balance_cents",
+										"cash_balance",
+										"cash_balance_cents",
+										"currency",
+										"classification",
+										"account_type",
+										"subtype",
+										"status",
+										"exclude_from_reports",
+										"institution_name",
+										"institution_domain",
+										"created_at",
+										"updated_at"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The body is not JSON, or lacks its resource's key.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The key is missing, unknown or revoked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The key is read-only, or its owner may not change this resource.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Nothing the key's owner can read has this id.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "A value is refused; errors says which.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"error": {
+											"type": "string",
+											"description": "A stable code, such as validation_failed."
+										},
+										"message": {
+											"type": "string"
+										},
+										"errors": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

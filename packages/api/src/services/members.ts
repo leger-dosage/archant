@@ -4,6 +4,7 @@ import type { ServiceDeps } from "./deps.ts";
 import { and, inArray, asc, count, eq, gt, isNull, ne, or } from "drizzle-orm";
 
 import { accounts } from "@archant/data/schema/accounts";
+import { apiKeys } from "@archant/data/schema/api-keys";
 import { users } from "@archant/data/schema/auth";
 import { invitations } from "@archant/data/schema/invitations";
 import { oauthAccessTokens, oauthConsents, oauthRefreshTokens } from "@archant/data/schema/oauth";
@@ -83,9 +84,10 @@ const lastAdmin = () =>
  * `requireSession` reads the role on each one; their sessions stay. A
  * demotion to member or guest also deletes, in the same transaction, the
  * invitations they sent that are still pending and every assistant they
- * connected, consents and tokens: a later promotion must not revive a link
- * or an assistant granted under the role they lost, as Sure revokes tokens
- * on deactivation. The same role changes nothing.
+ * connected, consents and tokens, and revokes their API keys: a later
+ * promotion must not revive a link, an assistant or a key granted under the
+ * role they lost, as Sure revokes tokens on deactivation. The same role
+ * changes nothing.
  */
 export async function setMemberRole(
 	deps: MemberDeps,
@@ -117,6 +119,10 @@ export async function setMemberRole(
 				await tx
 					.delete(invitations)
 					.where(and(eq(invitations.inviterId, memberId), isNull(invitations.acceptedAt)));
+				await tx
+					.update(apiKeys)
+					.set({ revokedAt: Date.now() })
+					.where(and(eq(apiKeys.userId, memberId), isNull(apiKeys.revokedAt)));
 				await tx.delete(oauthConsents).where(eq(oauthConsents.userId, memberId));
 				await tx.delete(oauthAccessTokens).where(eq(oauthAccessTokens.userId, memberId));
 				await tx.delete(oauthRefreshTokens).where(eq(oauthRefreshTokens.userId, memberId));
@@ -138,7 +144,7 @@ export async function setMemberRole(
 /**
  * Removes `memberId`: deleting the user cascades to their sessions, so they
  * are signed out everywhere at once, to their credentials, two-factor
- * secret, invitations sent, assistant consents and tokens. The invitations
+ * secret, invitations sent, API keys, assistant consents and tokens. The invitations
  * addressed to their email go too, accepted ones included, as Sure's
  * `profiles_controller#destroy`. Nothing in the household's data names a
  * user, so the accounts and transactions stay.
