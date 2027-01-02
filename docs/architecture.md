@@ -307,7 +307,7 @@ The Once preset for a bill or income uses one yearly rule on its anchor with `en
   - The method decides the scope: `GET` and `HEAD` need `read`, any other `read_write`. The route then runs as the key's owner, through the services the interface calls, so account permissions apply unchanged.
   - Sure's order of refusals is part of the contract, so a route reads the resource and checks the permission before it reads the values, then calls one service to write, which checks the permission again in its transaction. This is the exception to AD-1's single call.
   - Lists answer split parents beside their lines, marked `split_parent`, as Sure; `exclude_split_parents` leaves them out (AD-20).
-  - Requests are served one at a time. SQLite has one writer, and waiting for it blocks the thread, so two writes sent together would stop the server for five seconds and lose one.
+  - Requests are served one at a time. SQLite has one writer, and waiting for it blocks the thread, so two writes sent together would stop the server for five seconds and lose one. A working key is required before the body is read and before the wait; the key is checked again within the turn, so a revocation applies at once.
   - A creation's `external_id` and `source` are an assistant's key in `entry_keys` (AD-7, AD-19): one line per pair and account, whoever sent it.
   - Sure's rate limit is left out: Sure turns it off when self-hosted.
   - Responses are described by Zod schemas in `schemas/v1/`, which type the routes. `routes/v1/openapi.spec.ts` writes `docs/api/openapi.json` from them and fails when it is stale.

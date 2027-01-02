@@ -1,0 +1,5 @@
+- [x] 1. Write the specs, then check the key before the body and the queue, with the limit on each body applied after it.
+- [x] 2. Write the specs, then read a form and an amount in a time that follows their size.
+- [x] 3. Write the spec, then refuse moving a balance onto the bank's day.
+- [x] 4. Write the specs, then answer 400 on an unreadable form, log no interrupted body, and forbid caching.
+- [x] 5. Update AD-27 and `docs/security-model.md`, run the verification gate, then sync and archive this change.

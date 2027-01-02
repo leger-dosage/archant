@@ -1,9 +1,11 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import { apiKeys as apiKeysTable } from "@archant/data/schema/api-keys";
 import { users } from "@archant/data/schema/auth";
 
 import { publicAccountListSchema, publicAccountSchema } from "../../schemas/v1/accounts.ts";
+import * as apiKeys from "../../services/api-keys.ts";
 import * as publicAccounts from "../../services/public-accounts.ts";
 import { apiKey, callApi, foreignAccount, publicErrorSchema } from "../../testing/api-key.ts";
 import {
@@ -33,6 +35,25 @@ const list = async (query = "") => {
 	return publicAccountListSchema.parse(body);
 };
 
+/** A request whose body is `body`, sent in pieces. */
+const streamed = async (apiKeySent: string, body: ReadableStream) =>
+	buildTestApp(temp.db).request(
+		new Request("http://localhost/api/v1/accounts/x", {
+			method: "PATCH",
+			headers: { "x-api-key": apiKeySent, "content-type": "application/json" },
+			body,
+			duplex: "half",
+		}),
+	);
+
+/** A creation, which reads its body before it looks anything up. */
+const sendForm = async (contentType: string, body: string) =>
+	buildTestApp(temp.db).request("/api/v1/transactions", {
+		method: "POST",
+		headers: { "x-api-key": key, "content-type": contentType },
+		body,
+	});
+
 describe("the key's check", () => {
 	it.each(["/accounts", "/accounts/x", "/nope", "/"])(
 		"answers 401 on %s without a valid key, even with a session",
@@ -44,6 +65,14 @@ describe("the key's check", () => {
 			expect((await callApi("0".repeat(64), "GET", path)).status).toBe(401);
 		},
 	);
+
+	it("lets no cache keep an answer", async () => {
+		const response = await buildTestApp(temp.db).request("/api/v1/accounts", {
+			headers: { "x-api-key": key },
+		});
+
+		expect(response.headers.get("cache-control")).toBe("private, no-store");
+	});
 
 	it("answers Sure's 404 on an unknown path with a key", async () => {
 		const { status, body } = await callApi(key, "GET", "/nope");
@@ -105,6 +134,62 @@ describe("the key's check", () => {
 
 		expect(status).toBe(413);
 		expect(publicErrorSchema.parse(body).error).toBe("payload_too_large");
+	});
+
+	it("refuses an unknown key without waiting for the body", async () => {
+		const neverEnding = new ReadableStream({ pull: async () => new Promise(() => {}) });
+
+		expect((await streamed("0".repeat(64), neverEnding)).status).toBe(401);
+	});
+
+	it("limits a body sent in pieces, without its length", async () => {
+		const endless = new ReadableStream({
+			pull: (controller) => controller.enqueue(new Uint8Array(16 * 1024)),
+		});
+		const response = await streamed(key, endless);
+
+		expect(response.status).toBe(413);
+		expect(publicErrorSchema.parse(await response.json()).error).toBe("payload_too_large");
+	});
+
+	it("logs no failure when the client leaves before the end of its body", async () => {
+		clearLogLines();
+		const cut = new ReadableStream({
+			pull: (controller) => controller.error(new Error("aborted")),
+		});
+
+		expect((await streamed(key, cut)).status).toBe(400);
+		expect(logLines.join()).not.toContain("request failed");
+	});
+
+	it("refuses a key revoked while the request waited", async () => {
+		const other = await apiKey("read");
+		const check = vi.spyOn(apiKeys, "isWorkingApiKey").mockImplementationOnce(async () => {
+			await temp.db.update(apiKeysTable).set({ revokedAt: 1 }).where(eq(apiKeysTable.id, other.id));
+
+			return true;
+		});
+
+		expect((await callApi(other.key, "GET", "/accounts")).status).toBe(401);
+		check.mockRestore();
+	});
+
+	it("answers 400 on a form it cannot read", async () => {
+		const response = await sendForm("multipart/form-data; boundary=x", "no boundary");
+
+		expect(response.status).toBe(400);
+		expect(publicErrorSchema.parse(await response.json()).error).toBe("bad_request");
+	});
+
+	it("reads a form of thousands of fields at once", async () => {
+		const fields = Array.from({ length: 5000 }, (_, index) => `t[${index.toString(36)}]=1`);
+		const startedAt = performance.now();
+		const response = await sendForm("application/x-www-form-urlencoded", fields.join("&"));
+
+		expect(response.status).toBe(422);
+
+		// Four seconds when each field copied the ones before it.
+		expect(performance.now() - startedAt).toBeLessThan(1000);
 	});
 
 	it("stops when its owner is no longer an administrator", async () => {

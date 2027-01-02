@@ -25,6 +25,7 @@ import { z } from "zod";
 
 import type { Database } from "@archant/data/client";
 
+import { MAX_BODY_BYTES } from "./lib/body-limit.ts";
 import { withForwardedFor } from "./lib/client-address.ts";
 import {
 	attachmentContentSecurityPolicy,
@@ -140,7 +141,6 @@ export type AppDeps = ServiceDeps &
  * `/api/mcp`, where a statement arrives inside an assistant's tool call,
  * checked once its token is.
  */
-const MAX_BODY_BYTES = 64 * 1024;
 
 /** Where an attachment's bytes are served, under a policy of their own. */
 const ATTACHMENT_FILE = "/api/transactions/:id/attachments/:attachmentId";
@@ -458,6 +458,9 @@ export function createApp(defaults: AppDeps) {
 					"/api/sure-imports/preflight",
 					"/api/transactions/:id/attachments",
 					"/api/mcp",
+					// Its own limit comes after the key's check.
+					"/api/v1",
+					"/api/v1/*",
 				],
 				bodyLimit({ maxSize: MAX_BODY_BYTES, onError: tooLarge }),
 			),

@@ -279,6 +279,12 @@ describe("PATCH /api/v1/valuations/:id", () => {
 			create({ account_id: account.id, amount: 1, date: "2026-09-20" }),
 		).resolves.toMatchObject(refused);
 		expect((await list(`account_id=${account.id}`)).valuations).toHaveLength(2);
+
+		const other = await recorded({ account_id: account.id, amount: 1, date: "2026-09-19" });
+		await expect(
+			call("PATCH", `/${other.id}`, { valuation: { amount: 1, date: "2026-09-20" } }),
+		).resolves.toMatchObject(refused);
+		expect((await call("GET", `/${other.id}`)).body).toEqual(other);
 	});
 
 	it("answers 403 on a balance its owner only reads", async () => {

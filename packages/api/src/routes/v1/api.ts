@@ -5,11 +5,13 @@ import type { Context, MiddlewareHandler } from "hono";
 import type { AsyncLocalStorage } from "node:async_hooks";
 
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 
-import { authenticateApiKey } from "../../services/api-keys.ts";
+import { MAX_BODY_BYTES } from "../../lib/body-limit.ts";
+import { authenticateApiKey, isWorkingApiKey } from "../../services/api-keys.ts";
 import { publicAccountsRoutes } from "./accounts.ts";
-import { PublicApiError, publicErrorOf } from "./errors.ts";
+import { PublicApiError, badRequest, publicErrorOf } from "./errors.ts";
 import { publicTransactionsRoutes } from "./transactions.ts";
 import { publicValuationsRoutes } from "./valuations.ts";
 
@@ -37,6 +39,55 @@ export function publicApiErrorResponse(logger: Logger, error: unknown, c: Contex
 	return c.json({ error: "internal_server_error", message: "An unexpected error occurred" }, 500);
 }
 
+const unauthorized = () =>
+	new PublicApiError(401, "unauthorized", "API key is invalid, revoked, or missing");
+
+/**
+ * Refuses a request without a working key before its body is read and before
+ * it takes a turn, so nobody without one fills the memory or the queue. It
+ * reads alone: `requireApiKey` checks again within the turn, where a key
+ * revoked meanwhile is refused.
+ */
+function refuseUnknownKey(deps: PublicApiDeps): MiddlewareHandler {
+	return async (c, next) => {
+		const key = c.req.header("x-api-key");
+
+		if (key === undefined || !(await isWorkingApiKey(deps, key))) {
+			throw unauthorized();
+		}
+
+		await next();
+	};
+}
+
+/**
+ * Reads the whole body, which Hono keeps, before the request takes its turn: a
+ * slow client holds up no other. One that leaves halfway is its own mistake,
+ * not a failure to log.
+ */
+function readBody(): MiddlewareHandler {
+	const limit = bodyLimit({
+		maxSize: MAX_BODY_BYTES,
+		onError: () => {
+			throw new PublicApiError(413, "payload_too_large", "The request body is larger than 64 KB.");
+		},
+	});
+
+	return async (c, next) => {
+		let read = false;
+
+		try {
+			return await limit(c, async () => {
+				await c.req.arrayBuffer();
+				read = true;
+				await next();
+			});
+		} catch (error) {
+			throw read || error instanceof PublicApiError ? error : badRequest();
+		}
+	};
+}
+
 /**
  * The one check in front of `/api/v1` (AD-27), unknown paths included, so an
  * answer reveals nothing without a key. The method decides the scope, not the
@@ -50,7 +101,7 @@ function requireApiKey(deps: PublicApiDeps, requestActor: AsyncLocalStorage<Acco
 		const caller = key === undefined ? null : await authenticateApiKey(deps, key);
 
 		if (caller === null) {
-			throw new PublicApiError(401, "unauthorized", "API key is invalid, revoked, or missing");
+			throw unauthorized();
 		}
 
 		if (caller.scope === "read" && !READING_METHODS.has(c.req.method)) {
@@ -71,9 +122,7 @@ function requireApiKey(deps: PublicApiDeps, requestActor: AsyncLocalStorage<Acco
 function oneAtATime(): MiddlewareHandler {
 	let last: Promise<unknown> = Promise.resolve();
 
-	return async (c, next) => {
-		// Read before taking a turn, and kept by Hono: a slow client holds up no other.
-		await c.req.arrayBuffer();
+	return async (_c, next) => {
 		const previous = last;
 		const serve = async () => {
 			await previous;
@@ -93,6 +142,13 @@ export function publicApi(
 ) {
 	return new Hono()
 		.onError((error, c) => publicApiErrorResponse(deps.logger, error, c))
+		.use("*", async (c, next) => {
+			await next();
+			// A shared cache keeps apart the answers of `Authorization`, not of `X-Api-Key`.
+			c.header("Cache-Control", "private, no-store");
+		})
+		.use("*", refuseUnknownKey(deps))
+		.use("*", readBody())
 		.use("*", oneAtATime())
 		.use("*", requireApiKey(deps, requestActor))
 		.use("*", inHouseholdTimeZone)

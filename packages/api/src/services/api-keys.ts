@@ -118,15 +118,12 @@ export async function revokeApiKey(deps: ApiKeyDeps, userId: string, id: string)
 }
 
 /**
- * Who `key` acts as, `null` when it is unknown or revoked, or when its owner
- * is no longer an administrator. Like `grantedScopes` for an assistant, it
- * reads the role itself, since the request has no session (AD-21).
+ * The row of `key`, `undefined` when it is unknown or revoked, or when its
+ * owner is no longer an administrator. Like `grantedScopes` for an assistant,
+ * it reads the role itself, since the request has no session (AD-21).
  */
-export async function authenticateApiKey(
-	deps: ApiKeyDeps,
-	key: string,
-): Promise<ApiKeyCaller | null> {
-	const found = await deps.db
+async function workingKey(deps: ApiKeyDeps, key: string) {
+	return deps.db
 		.select({
 			id: apiKeys.id,
 			userId: apiKeys.userId,
@@ -139,6 +136,18 @@ export async function authenticateApiKey(
 			and(eq(apiKeys.keyHash, hashApiKey(key)), isNull(apiKeys.revokedAt), eq(users.role, "admin")),
 		)
 		.get();
+}
+
+/** Whether `key` works now; reads alone, so it may run beside a write. */
+export const isWorkingApiKey = async (deps: ApiKeyDeps, key: string): Promise<boolean> =>
+	(await workingKey(deps, key)) !== undefined;
+
+/** Who `key` acts as, `null` when it does not work; notes its use. */
+export async function authenticateApiKey(
+	deps: ApiKeyDeps,
+	key: string,
+): Promise<ApiKeyCaller | null> {
+	const found = await workingKey(deps, key);
 
 	if (found === undefined) {
 		return null;
